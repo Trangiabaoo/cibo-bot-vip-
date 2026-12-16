@@ -11,7 +11,7 @@ const defaultData = {
         botName: "CIBO BOT",
         version: "2.0.0 VIP",
         prefix: "!",
-        owners: [],
+        owners: ["100048899777855"],
         admins: [],
         dashboardPass: process.env.DASHBOARD_PASS || "cibo2026",
         disabledModules: [],
