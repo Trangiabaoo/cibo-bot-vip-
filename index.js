@@ -19,14 +19,13 @@ async function startBot() {
     try { appState = JSON.parse(process.env.APPSTATE); } catch (e) { return console.error("[LOGIN] Lỗi JSON:", e.message); }
 
     const opts = {
-        forceLogin: true, listenEvents: true, autoMarkDelivery: true, autoMarkRead: false, selfListen: false, online: true,
+        forceLogin: false, listenEvents: true, autoMarkDelivery: true, autoMarkRead: false, selfListen: false, online: true,
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     };
     if (process.env.PROXY_URL) {
         opts.proxy = process.env.PROXY_URL.trim();
         opts.agent = new HttpsProxyAgent(process.env.PROXY_URL.trim());
     }
-
     login({ appState }, opts, (err, api) => {
         if (err) return console.error("[LOGIN] Thất bại:", err);
         const botID = api.getCurrentUserID();
@@ -49,9 +48,12 @@ async function startBot() {
         api.listenMqtt(async (lErr, event) => {
             if (lErr || !event) return;
             try {
-                if (event.type === "message" || event.type === "message_reply") console.log("[MSG]", event.threadID, event.body); await handleMessage(api, event, modules);
-                else if (event.type === "event") await handleEvent(api, event);
-                else if (event.type === "message_reaction" && event.senderID === botID) {
+                if (event.type === "message" || event.type === "message_reply") {
+                    console.log("[MSG]", event.threadID, event.body);
+                    await handleMessage(api, event, modules);
+                } else if (event.type === "event") {
+                    await handleEvent(api, event);
+                } else if (event.type === "message_reaction" && event.senderID === botID) {
                     api.unsendMessage(event.messageID, () => {});
                 }
             } catch (e) { console.error("[EVENT ERROR]", e); }
