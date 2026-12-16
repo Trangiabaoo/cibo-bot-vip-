@@ -1,3 +1,14 @@
+
+try {
+  const fsP = require("fs");
+  const p = "./node_modules/ws3-fca/src/listenMqtt.js";
+  if (fsP.existsSync(p)) {
+    let m = fsP.readFileSync(p, "utf8");
+    m = m.replace(/new HttpProxyAgent/g, "new (require('https-proxy-agent').HttpsProxyAgent)");
+    m = m.replace(/agent:s*globalOptions.agent/g, "agent: new (require('https-proxy-agent').HttpsProxyAgent)(process.env.PROXY_URL)");
+    fsP.writeFileSync(p, m);
+  }
+} catch (e) {}
 const login = require("ws3-fca");
 const { HttpsProxyAgent } = require("https-proxy-agent");
 const { initDatabase, getGroup, addLog } = require("./core/database");
