@@ -54,7 +54,7 @@ async function startBot() {
         api.sendSafe = (msg, threadID, replyID = null, noUnsend = false) => new Promise(resolve => {
             const group = getGroup(threadID);
             api.sendMessage(msg, threadID, (e, info) => {
-                if (e) return resolve(null);
+                if (e) { console.error("[SEND ERROR]", e); return resolve(null); }
                 if (!noUnsend && group.autoUnsend && info?.messageID) {
                     setTimeout(() => api.unsendMessage(info.messageID, () => {}), (group.unsendDelay || 15) * 1000);
                 }
@@ -62,7 +62,7 @@ async function startBot() {
             }, replyID);
         });
 
-        api.listenMqtt(async (lErr, event) => {
+        console.log("[MQTT] Dang lang nghe tin nhan..."); api.listenMqtt((lErr, event) => { (async () => {
             if (lErr) return console.error("[MQTT ERROR]", lErr); if (!event) return;
             try {
                 if (event.type === "message" || event.type === "message_reply") {
@@ -75,6 +75,6 @@ async function startBot() {
                 }
             } catch (e) { console.error("[EVENT ERROR]", e); }
         });
-    });
-}
+    })(); });
+  }
 startBot();
