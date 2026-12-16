@@ -1,0 +1,71 @@
+const { saveDB, addLog } = require("../core/database");
+
+module.exports = {
+    name: "botcontrol",
+    title: "Quyền Bot & Tự Thu Hồi",
+    description: "Bật/tắt quyền dùng bot, chỉnh tự động thu hồi 15s và quản trị bot",
+    usage: ["!bot on/off/status", "!unsend on/off/time <giây>", "!uptime", "!prefix <ký tự>", "!module <tên> <on/off>", "!backup"],
+    commands: { bot: handleBot, unsend: handleUnsend, uptime: handleUptime, prefix: handlePrefix, module: handleMod, backup: handleBackup }
+};
+
+async function handleBot({ api, event, args, isStaff, group }) {
+    const act = (args[0] || "status").toLowerCase();
+    if (act === "status") {
+        return api.sendSafe(`🤖 TRẠNG THÁI BOT:\n• Quyền thành viên: ${group.botEnabled ? "🟢 ON" : "🔴 OFF"}\n• Tự thu hồi: ${group.autoUnsend ? `🟢 ${group.unsendDelay}s` : "🔴 OFF"}\n• Prefix: [${group.prefix}]`, event.threadID, event.messageID);
+    }
+    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới được chỉnh quyền bot!", event.threadID, event.messageID);
+    group.botEnabled = act === "on"; saveDB();
+    return api.sendSafe(group.botEnabled ? "🟢 ĐÃ MỞ QUYỀN DÙNG BOT CHO THÀNH VIÊN!" : "🔴 ĐÃ KHÓA QUYỀN DÙNG BOT CỦA THÀNH VIÊN!", event.threadID, event.messageID);
+}
+
+async function handleUnsend({ api, event, args, isStaff, group }) {
+    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới chỉnh được!", event.threadID, event.messageID);
+    const sub = (args[0] || "").toLowerCase();
+    if (sub === "on" || sub === "off") {
+        group.autoUnsend = sub === "on"; saveDB();
+        return api.sendSafe(`✅ Đã ${group.autoUnsend ? "BẬT" : "TẮT"} tự thu hồi tin nhắn bot!`, event.threadID, event.messageID, true);
+    }
+    if (sub === "time") {
+        const sec = parseInt(args[1], 10);
+        if (isNaN(sec) || sec < 3 || sec > 300) return api.sendSafe("⚠️ Nhập số giây từ 3 đến 300!", event.threadID, event.messageID);
+        group.unsendDelay = sec; saveDB();
+        return api.sendSafe(`⏱️ Đã đặt tự thu hồi sau ${sec} giây!`, event.threadID, event.messageID);
+    }
+    return api.sendSafe("⚠️ Dùng: !unsend on | off | time <giây>", event.threadID, event.messageID);
+}
+
+async function handleUptime({ api, event, db }) {
+    const ms = Date.now() - global.BOT_STATUS.startTime;
+    const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
+    const ram = (process.memoryUsage().rss / 1048576).toFixed(1);
+    return api.sendSafe(`⚡ UPTIME: ${h}h ${m}m ${s}s\n🧠 RAM: ${ram} MB\n📊 Lệnh xử lý: ${global.BOT_STATUS.commandsUsed}\n👥 Users: ${Object.keys(db.users).length} | 💎 Thuê: ${Object.keys(db.rentals).length}`, event.threadID, event.messageID);
+}
+
+async function handlePrefix({ api, event, args, isStaff, group }) {
+    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới đổi được prefix!", event.threadID, event.messageID);
+    if (!args[0] || args[0].length > 3) return api.sendSafe("⚠️ Prefix tối đa 3 ký tự!", event.threadID, event.messageID);
+    group.prefix = args[0]; saveDB();
+    return api.sendSafe(`✅ Prefix mới của nhóm: [${args[0]}]`, event.threadID, event.messageID);
+}
+
+async function handleMod({ api, event, args, isStaff, isBotAdmin, group, db, modules }) {
+    if (!isStaff) return api.sendSafe("⛔ Không đủ quyền!", event.threadID, event.messageID);
+    const name = (args[0] || "").toLowerCase(), st = (args[1] || "").toLowerCase();
+    if (!modules[name] || (st !== "on" && st !== "off")) return api.sendSafe("⚠️ Dùng: !module <tên> <on/off>", event.threadID, event.messageID);
+    const en = st === "on";
+    if (isBotAdmin) {
+        db.config.disabledModules = db.config.disabledModules.filter(m => m !== name);
+        if (!en) db.config.disabledModules.push(name);
+    } else {
+        group.disabledModules = group.disabledModules.filter(m => m !== name);
+        if (!en) group.disabledModules.push(name);
+    }
+    saveDB();
+    return api.sendSafe(`✅ Module [${name}] -> ${en ? "🟢 ON" : "🔴 OFF"}`, event.threadID, event.messageID);
+}
+
+async function handleBackup({ api, event, isBotAdmin }) {
+    if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner/Admin Bot!", event.threadID, event.messageID);
+    saveDB();
+    return api.sendSafe("💾 Đã kích hoạt sao lưu dữ liệu thành công!", event.threadID, event.messageID);
+}

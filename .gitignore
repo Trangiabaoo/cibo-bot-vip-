@@ -1,0 +1,4 @@
+node_modules/
+temp_*.jpg
+*.log
+.DS_Store

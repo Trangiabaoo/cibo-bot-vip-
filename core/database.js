@@ -1,0 +1,121 @@
+const fs = require("fs");
+const path = require("path");
+const axios = require("axios");
+
+const DATA_DIR = path.join(__dirname, "../data");
+const DB_FILE = path.join(DATA_DIR, "cibo_database.json");
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const defaultData = {
+    config: {
+        botName: "CIBO BOT",
+        version: "2.0.0 VIP",
+        prefix: "!",
+        owners: [],
+        admins: [],
+        dashboardPass: process.env.DASHBOARD_PASS || "cibo2026",
+        disabledModules: [],
+        autoReplies: [
+            { keyword: "cibo ơi", reply: "Dạ, CIBO BOT nghe đây! Gõ !menu để xem bảng lệnh VIP nhé ✨" }
+        ]
+    },
+    ownerShortcut: {
+        videoUrl: "",
+        message: "👑 Đây là thông tin chính thức của Owner CIBO BOT!"
+    },
+    rentals: {},
+    groups: {},
+    users: {},
+    logs: []
+};
+
+let db = JSON.parse(JSON.stringify(defaultData));
+let isDirty = false;
+
+async function initDatabase() {
+    try {
+        if (fs.existsSync(DB_FILE)) {
+            const parsed = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+            db = { ...defaultData, ...parsed, config: { ...defaultData.config, ...(parsed.config || {}) } };
+        }
+        if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
+            const res = await axios.get(`https://jsonbin.io{process.env.JSONBIN_ID}/latest`, {
+                headers: { "X-Master-Key": process.env.JSONBIN_KEY }
+            });
+            if (res.data?.record?.users) {
+                db = { ...defaultData, ...res.data.record };
+                fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+            }
+        }
+    } catch (err) {
+        console.error("[DATABASE] Lỗi tải dữ liệu:", err.message);
+    }
+
+    if (process.env.OWNER_UID) {
+        process.env.OWNER_UID.split(",").map(s => s.trim()).filter(Boolean).forEach(id => {
+            if (!db.config.owners.includes(id)) db.config.owners.push(id);
+        });
+    }
+}
+
+setInterval(async () => {
+    if (!isDirty) return;
+    isDirty = false;
+    try {
+        fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+        if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
+            await axios.put(`https://jsonbin.io{process.env.JSONBIN_ID}`, db, {
+                headers: { "Content-Type": "application/json", "X-Master-Key": process.env.JSONBIN_KEY }
+            });
+        }
+    } catch (err) {
+        console.error("[DATABASE] Lỗi lưu tự động:", err.message);
+    }
+}, 5000);
+
+function saveDB() { isDirty = true; }
+
+function addLog(type, message) {
+    const time = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+    db.logs.unshift({ time, type, message });
+    if (db.logs.length > 150) db.logs.pop();
+    saveDB();
+}
+
+function getGroup(threadID) {
+    if (!db.groups[threadID]) {
+        db.groups[threadID] = {
+            threadID,
+            name: "Nhóm Messenger",
+            botEnabled: true,
+            prefix: db.config.prefix || "!",
+            autoUnsend: true,
+            unsendDelay: 15,
+            welcomeEnabled: true,
+            welcomeMsg: "🎉 Chào mừng {name} đã gia nhập {boxName}! Chúc bạn vui vẻ!",
+            goodbyeMsg: "👋 Tạm biệt {name}, hẹn gặp lại!",
+            antispam: { msg: false, char: false, link: false, ad: false, tagAll: false, sticker: false, image: false },
+            warnings: {},
+            qtvList: {},
+            disabledModules: []
+        };
+        saveDB();
+    }
+    return db.groups[threadID];
+}
+
+function getUser(uid, name = "Đạo Hữu") {
+    if (!db.users[uid]) {
+        db.users[uid] = {
+            uid, name, balance: 1000, bank: 0, transactions: [], gamePoints: 0, lastDaily: 0, lastWork: 0,
+            tutien: { created: false, dao: "Chính Đạo", realmIndex: 0, level: 1, exp: 0, hp: 150, atk: 30, def: 15, weapon: "Mộc Kiếm", armor: "Bố Y", inventory: [], lastCultivate: 0 }
+        };
+        saveDB();
+    } else if (name && name !== "Đạo Hữu" && db.users[uid].name !== name) {
+        db.users[uid].name = name;
+        saveDB();
+    }
+    return db.users[uid];
+}
+
+module.exports = { getDB: () => db, initDatabase, saveDB, addLog, getGroup, getUser };

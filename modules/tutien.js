@@ -1,0 +1,122 @@
+const { saveDB, getUser } = require("../core/database");
+
+const REALMS = [
+    { name: "Luyện Khí Kỳ", reqExp: 200, hp: 150, atk: 30, def: 15 },
+    { name: "Trúc Cơ Kỳ", reqExp: 600, hp: 400, atk: 75, def: 40 },
+    { name: "Kim Đan Kỳ", reqExp: 1500, hp: 1000, atk: 180, def: 95 },
+    { name: "Nguyên Anh Kỳ", reqExp: 3500, hp: 2500, atk: 420, def: 220 },
+    { name: "Hóa Thần Kỳ", reqExp: 8000, hp: 6000, atk: 950, def: 500 },
+    { name: "Luyện Hư Kỳ", reqExp: 18000, hp: 14000, atk: 2100, def: 1100 },
+    { name: "Hợp Thể Kỳ", reqExp: 40000, hp: 32000, atk: 4800, def: 2500 },
+    { name: "Đại Thừa Kỳ", reqExp: 90000, hp: 75000, atk: 11000, def: 5800 },
+    { name: "Độ Kiếp Kỳ", reqExp: 200000, hp: 180000, atk: 25000, def: 13000 },
+    { name: "Chân Tiên", reqExp: 500000, hp: 500000, atk: 65000, def: 35000 }
+];
+
+const ITEMS = [
+    { id: 1, name: "Huyền Thiết Kiếm", type: "weapon", atk: 60, def: 10, price: 2500 },
+    { id: 2, name: "Thanh Vân Kiếm", type: "weapon", atk: 220, def: 40, price: 8000 },
+    { id: 3, name: "Tru Tiên Thần Kiếm", type: "weapon", atk: 850, def: 150, price: 30000 },
+    { id: 4, name: "Huyền Vũ Chiến Giáp", type: "armor", atk: 15, def: 90, price: 3000 },
+    { id: 5, name: "Thiên Tằm Bảo Y", type: "armor", atk: 50, def: 320, price: 12000 }
+];
+
+module.exports = {
+    name: "tutien",
+    title: "Hệ Thống Tu Tiên VIP",
+    description: "Tạo nhân vật Chính/Ma Đạo, tu luyện, đột phá, PK, săn Boss và mua trang bị",
+    usage: ["!tutien create <Chính/Ma>", "!tutien info", "!tuluyen", "!dotpha", "!pk @tag", "!boss", "!trangbi [mua <ID>]", "!toptutien"],
+    commands: { tutien: mainTutien, tuluyen: cultivate, dotpha: breakthrough, pk: pkPlayer, boss: huntBoss, trangbi: shopEquip, toptutien: topTutien }
+};
+
+function hasChar(api, event, user) {
+    if (!user.tutien?.created) {
+        api.sendSafe("⚠️ Bạn chưa nhập môn Tu Tiên! Gõ: !tutien create Chính (hoặc Ma)", event.threadID, event.messageID);
+        return false;
+    }
+    return true;
+}
+
+async function mainTutien({ api, event, args, user }) {
+    const sub = (args[0] || "info").toLowerCase();
+    if (sub === "create" || sub === "tao") {
+        if (user.tutien?.created) return api.sendSafe(`ℹ️ Bạn đã thuộc [${user.tutien.dao}] rồi!`, event.threadID, event.messageID);
+        const dao = (args[1] || "").toLowerCase().includes("ma") ? "Ma Đạo" : "Chính Đạo";
+        user.tutien = { created: true, dao, realmIndex: 0, level: 1, exp: 0, hp: 150, atk: 30, def: 15, weapon: "Mộc Kiếm", armor: "Bố Y", inventory: [], lastCultivate: 0 };
+        saveDB();
+        return api.sendSafe(`✨ KHAI MỞ LINH CĂN THÀNH CÔNG!\n👤 ${user.name} [${dao}]\n🏔️ Luyện Khí Kỳ (Tầng 1)\n👉 Gõ !tuluyen để tu luyện!`, event.threadID, event.messageID);
+    }
+    if (!hasChar(api, event, user)) return;
+    const t = user.tutien, r = REALMS[t.realmIndex] || REALMS[0];
+    return api.sendSafe(`⚔️ HỒ SƠ TU TIÊN\n👤 ${user.name} [${t.dao}]\n🏔️ ${r.name} (Tầng ${t.level})\n✨ Tu vi: ${t.exp}/${r.reqExp}\n❤️ HP: ${t.hp} | ⚔️ Công: ${t.atk} | 🛡️ Thủ: ${t.def}\n🗡️ ${t.weapon} | 👘 ${t.armor}`, event.threadID, event.messageID);
+}
+
+async function cultivate({ api, event, user }) {
+    if (!hasChar(api, event, user)) return;
+    const t = user.tutien, now = Date.now();
+    if (now - (t.lastCultivate || 0) < 30000) return api.sendSafe(`⏳ Chờ ${Math.ceil((30000 - (now - t.lastCultivate)) / 1000)}s nữa!`, event.threadID, event.messageID);
+    const gain = Math.floor(Math.random() * 120) + 80 + t.realmIndex * 50;
+    t.exp += gain; t.lastCultivate = now;
+    const r = REALMS[t.realmIndex] || REALMS[0];
+    if (t.exp >= r.reqExp * (t.level / 3) && t.level < 9) { t.level += 1; t.hp += Math.floor(r.hp * 0.1); t.atk += Math.floor(r.atk * 0.1); t.def += Math.floor(r.def * 0.1); }
+    saveDB();
+    return api.sendSafe(`🧘 Hấp thụ +${gain} Tu Vi!\n🏔️ ${r.name} (Tầng ${t.level}) — ${t.exp}/${r.reqExp}${t.exp >= r.reqExp ? "\n🔥 Đã đủ tu vi! Gõ !dotpha ngay!" : ""}`, event.threadID, event.messageID);
+}
+
+async function breakthrough({ api, event, user }) {
+    if (!hasChar(api, event, user)) return;
+    const t = user.tutien, cur = REALMS[t.realmIndex];
+    if (t.realmIndex >= REALMS.length - 1) return api.sendSafe("👑 Bạn đã đạt Chân Tiên đỉnh phong!", event.threadID, event.messageID);
+    if (t.exp < cur.reqExp) return api.sendSafe(`❌ Chưa đủ tu vi (${t.exp}/${cur.reqExp})!`, event.threadID, event.messageID);
+    if (Math.random() * 100 <= Math.max(45, 90 - t.realmIndex * 5)) {
+        t.exp -= cur.reqExp; t.realmIndex += 1; t.level = 1;
+        const nxt = REALMS[t.realmIndex]; t.hp += nxt.hp; t.atk += nxt.atk; t.def += nxt.def; saveDB();
+        return api.sendSafe(`⚡ ĐỘT PHÁ THÀNH CÔNG lên 【${nxt.name}】!`, event.threadID, event.messageID);
+    }
+    t.exp = Math.max(0, t.exp - Math.floor(cur.reqExp * 0.25)); saveDB();
+    return api.sendSafe("💥 Đột phá thất bại, tổn thất 25% tu vi!", event.threadID, event.messageID);
+}
+
+async function pkPlayer({ api, event, user }) {
+    if (!hasChar(api, event, user)) return;
+    const m = Object.keys(event.mentions || {});
+    if (!m.length || m[0] === event.senderID) return api.sendSafe("⚠️ Hãy @tag đối thủ hợp lệ!", event.threadID, event.messageID);
+    const enemy = getUser(m[0], (event.mentions[m[0]] || "Đối thủ").replace(/^@/, ""));
+    if (!enemy.tutien?.created) return api.sendSafe(`❌ ${enemy.name} chưa nhập môn Tu Tiên!`, event.threadID, event.messageID);
+    const win = (user.tutien.atk * 2 + user.tutien.def + Math.random() * 50) >= (enemy.tutien.atk * 2 + enemy.tutien.def + Math.random() * 50);
+    if (win) { user.tutien.exp += 120; user.balance += 500; } else { enemy.tutien.exp += 120; enemy.balance += 500; }
+    saveDB();
+    return api.sendSafe(`⚔️ ${user.name} vs ${enemy.name}\n🏆 Thắng: ${win ? user.name : enemy.name} (+120 Tu Vi & +500 💎)`, event.threadID, event.messageID);
+}
+
+async function huntBoss({ api, event, user }) {
+    if (!hasChar(api, event, user)) return;
+    const t = user.tutien;
+    const bosses = [{ name: "Hỏa Kỳ Lân", req: 120, exp: 350, stone: 1500 }, { name: "Cửu Vĩ Yêu Hồ", req: 600, exp: 1200, stone: 4500 }, { name: "Thượng Cổ Hắc Long", req: 3000, exp: 4500, stone: 15000 }];
+    const b = bosses[Math.min(2, Math.floor(t.realmIndex / 2))];
+    const pwr = t.atk * 2 + t.def + Math.floor(Math.random() * 80);
+    if (pwr >= b.req) {
+        t.exp += b.exp; user.balance += b.stone; saveDB();
+        return api.sendSafe(`🐉 Trảm diệt ${b.name} thành công! Nhận +${b.exp} Tu Vi & +${b.stone} 💎`, event.threadID, event.messageID);
+    }
+    return api.sendSafe(`💀 Thất bại trước ${b.name} (Chiến lực ${pwr}/${b.req})!`, event.threadID, event.messageID);
+}
+
+async function shopEquip({ api, event, args, user }) {
+    if (!hasChar(api, event, user)) return;
+    if ((args[0] || "").toLowerCase() === "mua") {
+        const it = ITEMS.find(i => i.id === parseInt(args[1], 10));
+        if (!it || user.balance < it.price) return api.sendSafe("❌ Không tìm thấy vật phẩm hoặc không đủ 💎!", event.threadID, event.messageID);
+        user.balance -= it.price; user.tutien.atk += it.atk; user.tutien.def += it.def;
+        if (it.type === "weapon") user.tutien.weapon = it.name; else user.tutien.armor = it.name;
+        saveDB();
+        return api.sendSafe(`✅ Đã trang bị [${it.name}] (+${it.atk} Công, +${it.def} Thủ)!`, event.threadID, event.messageID);
+    }
+    return api.sendSafe(`🏪 TÀNG BẢO CÁC\n` + ITEMS.map(i => `[ID ${i.id}] ${i.name} (+${i.atk} Công, +${i.def} Thủ) — ${i.price} 💎`).join("\n") + `\n👉 Dùng: !trangbi mua <ID>`, event.threadID, event.messageID);
+}
+
+async function topTutien({ api, event, db }) {
+    const list = Object.values(db.users).filter(u => u.tutien?.created).sort((a, b) => (b.tutien.realmIndex * 1e6 + b.tutien.exp) - (a.tutien.realmIndex * 1e6 + a.tutien.exp)).slice(0, 10);
+    if (!list.length) return api.sendSafe("📋 Chưa có đạo hữu nào tu tiên.", event.threadID, event.messageID);
+    return api.sendSafe(`🏔️ BXH TU TIÊN\n━━━━━━━━━━\n` + list.map((u, i) => `#${i + 1} ${u.name} [${u.tutien.dao}] — ${REALMS[u.tutien.realmIndex]?.name} (Tầng ${u.tutien.level})`).join("\n"), event.threadID, event.messageID);
+}

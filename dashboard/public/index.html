@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CIBO BOT - Dashboard</title>
+  <style>
+    body { background: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+    .container { max-width: 600px; margin: auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 15px; }
+    .badge { background: #10b981; color: #022c22; padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 20px; }
+    .card { background: #1e293b; padding: 15px; border-radius: 12px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .card h3 { margin: 0; font-size: 13px; color: #94a3b8; }
+    .card p { margin: 8px 0 0; font-size: 22px; font-weight: bold; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>🤖 CIBO BOT PANEL</h2>
+      <span class="badge" id="status">● Đang kết nối...</span>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Uptime (giây)</h3><p id="uptime">0</p></div>
+      <div class="card"><h3>Nhóm (Box)</h3><p id="threads">0</p></div>
+      <div class="card"><h3>Thành viên</h3><p id="users">0</p></div>
+    </div>
+  </div>
+  <script>
+    async function loadStats() {
+      const res = await fetch('/api/stats');
+      const d = await res.json();
+      document.getElementById('status').innerText = '● ' + d.status;
+      document.getElementById('uptime').innerText = d.uptime;
+      document.getElementById('threads').innerText = d.threads;
+      document.getElementById('users').innerText = d.users;
+    }
+    loadStats(); setInterval(loadStats, 5000);
+  </script>
+</body>
+</html>

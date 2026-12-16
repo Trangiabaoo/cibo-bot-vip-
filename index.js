@@ -1,0 +1,61 @@
+const login = require("ws3-fca");
+const { HttpsProxyAgent } = require("https-proxy-agent");
+const { initDatabase, getGroup, addLog } = require("./core/database");
+const { handleMessage, handleEvent, loadModules } = require("./core/handler");
+const { startDashboard } = require("./dashboard/server");
+
+process.on("unhandledRejection", r => console.error("[ANTI-CRASH]", r));
+process.on("uncaughtException", e => console.error("[ANTI-CRASH]", e));
+
+global.BOT_STATUS = { online: false, botID: null, startTime: Date.now(), commandsUsed: 0, api: null };
+
+async function startBot() {
+    await initDatabase();
+    const modules = loadModules();
+    startDashboard(modules);
+
+    if (!process.env.APPSTATE) return console.error("[LOGIN] Thiếu APPSTATE!");
+    let appState;
+    try { appState = JSON.parse(process.env.APPSTATE); } catch (e) { return console.error("[LOGIN] Lỗi JSON:", e.message); }
+
+    const opts = {
+        forceLogin: true, listenEvents: true, autoMarkDelivery: true, autoMarkRead: false, selfListen: false, online: true,
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    };
+    if (process.env.PROXY_URL) {
+        opts.proxy = process.env.PROXY_URL.trim();
+        opts.agent = new HttpsProxyAgent(process.env.PROXY_URL.trim());
+    }
+
+    login({ appState }, opts, (err, api) => {
+        if (err) return console.error("[LOGIN] Thất bại:", err);
+        const botID = api.getCurrentUserID();
+        global.BOT_STATUS.online = true; global.BOT_STATUS.botID = botID; global.BOT_STATUS.api = api;
+        console.log(`[CIBO BOT] Đăng nhập thành công! UID: ${botID}`);
+        addLog("SYSTEM", `Bot online (UID: ${botID})`);
+
+        api.setOptions({ listenEvents: true, selfListen: false, updatePresence: true });
+        api.sendSafe = (msg, threadID, replyID = null, noUnsend = false) => new Promise(resolve => {
+            const group = getGroup(threadID);
+            api.sendMessage(msg, threadID, (e, info) => {
+                if (e) return resolve(null);
+                if (!noUnsend && group.autoUnsend && info?.messageID) {
+                    setTimeout(() => api.unsendMessage(info.messageID, () => {}), (group.unsendDelay || 15) * 1000);
+                }
+                resolve(info);
+            }, replyID);
+        });
+
+        api.listenMqtt(async (lErr, event) => {
+            if (lErr || !event) return;
+            try {
+                if (event.type === "message" || event.type === "message_reply") await handleMessage(api, event, modules);
+                else if (event.type === "event") await handleEvent(api, event);
+                else if (event.type === "message_reaction" && event.senderID === botID) {
+                    api.unsendMessage(event.messageID, () => {});
+                }
+            } catch (e) { console.error("[EVENT ERROR]", e); }
+        });
+    });
+}
+startBot();
