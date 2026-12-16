@@ -1,3 +1,13 @@
+
+try {
+  const fsM = require("fs");
+  const pM = "./node_modules/ws3-fca/src/listenMqtt.js";
+  if (fsM.existsSync(pM)) {
+    let s = fsM.readFileSync(pM, "utf8");
+    s = s.replace(/globalOptions.proxy/g, "false");
+    fsM.writeFileSync(pM, s);
+  }
+} catch (e) {}
 try { console.log("=== MQTT CODE ===\n" + require("fs").readFileSync("./node_modules/ws3-fca/src/listenMqtt.js", "utf8").split("\n").slice(80, 115).join("\n")); } catch(e) {}
 
 try {
@@ -56,7 +66,7 @@ async function startBot() {
             }, replyID);
         });
 
-        api.setOptions({ proxy: "" });
+        api.setOptions({ proxy: undefined });
   api.listenMqtt(async (lErr, event) => {
             if (lErr) console.error("[MQTT ERR]", lErr);
   if (lErr || !event) return;
