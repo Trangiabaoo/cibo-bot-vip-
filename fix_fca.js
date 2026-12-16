@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+
 function walk(dir) {
   if (!fs.existsSync(dir)) return;
   for (const f of fs.readdirSync(dir)) {
@@ -13,9 +15,8 @@ function walk(dir) {
         c = '// PATCHED_REACTION\n' + c.replace(/api\.setPostReaction\s*\(/g, 'if(false) api.setPostReaction(');
         changed = true;
       }
-      if ((p.includes('listenMqtt') || c.includes('https://facebook.com')) && !c.includes('HttpsProxyAgent')) {
-        const header = `const { HttpsProxyAgent } = require('https-proxy-agent');\nconst _fs = require('fs');\nconst _getAgent = () => _fs.existsSync('./proxy.txt') ? new HttpsProxyAgent(_fs.readFileSync('./proxy.txt','utf8').trim()) : undefined;\n`;
-        c = header + c.replace(/new WebSocket\(([^,]+),\s*\{/g, 'new WebSocket($1, { agent: _getAgent(), ');
+      if (/Mozilla\/5\.0/.test(c) && !c.includes('PATCHED_UA')) {
+        c = '// PATCHED_UA\n' + c.replace(/Mozilla\/5\.0[^"'`]+/g, ua);
         changed = true;
       }
       if (changed) {
@@ -26,4 +27,4 @@ function walk(dir) {
   }
 }
 walk('./node_modules/ws3-fca');
-console.log('Hoan tat chuan bi fix_fca.js!');
+console.log('Hoan tat va ws3-fca!');

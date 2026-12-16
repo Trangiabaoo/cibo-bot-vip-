@@ -1,3 +1,4 @@
+require("./fix_fca.js");
 const _fs = require('fs');
 const _WS = require('ws');
 const { HttpsProxyAgent: _Agent } = require('https-proxy-agent');
