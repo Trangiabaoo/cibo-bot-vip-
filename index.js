@@ -56,7 +56,8 @@ async function startBot() {
             }, replyID);
         });
 
-        api.listenMqtt(async (lErr, event) => {
+        api.setOptions({ proxy: "" });
+  api.listenMqtt(async (lErr, event) => {
             if (lErr) console.error("[MQTT ERR]", lErr);
   if (lErr || !event) return;
             try {
