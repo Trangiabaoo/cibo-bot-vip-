@@ -32,7 +32,7 @@ async function startBot() {
         console.log(`[CIBO BOT] Đăng nhập thành công! UID: ${botID}`);
         addLog("SYSTEM", `Bot online (UID: ${botID})`);
 
-        api.setOptions({ listenEvents: true, selfListen: false, updatePresence: true });
+        api.setOptions({ proxy: null, listenEvents: true, selfListen: false, updatePresence: true });
         api.sendSafe = (msg, threadID, replyID = null, noUnsend = false) => new Promise(resolve => {
             const group = getGroup(threadID);
             api.sendMessage(msg, threadID, (e, info) => {
