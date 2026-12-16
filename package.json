@@ -13,7 +13,7 @@
     "https-proxy-agent": "^7.0.5",
     "moment-timezone": "^0.5.45",
     "qrcode": "^1.5.3",
-    "ws3-fca": "latest"
+    "ws3-fca": "^2.0.3"
   },
   "engines": {
     "node": "20.x"
