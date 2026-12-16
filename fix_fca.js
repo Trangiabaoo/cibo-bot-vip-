@@ -19,6 +19,10 @@ function walk(dir) {
         c = '// PATCHED_UA\n' + c.replace(/Mozilla\/5\.0[^"'`]+/g, ua);
         changed = true;
       }
+      if (p.includes('buildAPI.js') && !c.includes('PATCHED_BUILDAPI')) {
+        c = '// PATCHED_BUILDAPI\n' + c.replace(/Array\.from\(([^)]+)\)/g, 'Array.from(($1) || [])');
+        changed = true;
+      }
       if (changed) {
         fs.writeFileSync(p, c);
         console.log('Da va:', p);
