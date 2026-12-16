@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
+    "start": "node fix_fca.js && node index.js",
     "postinstall": "node fix_fca.js"
   },
   "dependencies": {
