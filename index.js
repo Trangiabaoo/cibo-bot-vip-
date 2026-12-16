@@ -1,3 +1,4 @@
+try { console.log("=== MQTT CODE ===\n" + require("fs").readFileSync("./node_modules/ws3-fca/src/listenMqtt.js", "utf8").split("\n").slice(80, 115).join("\n")); } catch(e) {}
 
 try {
   const fsP = require("fs");
