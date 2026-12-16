@@ -23,7 +23,7 @@ async function startBot() {
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     };
     if (process.env.PROXY_URL) {
-  opts.proxy = process.env.PROXY_URL.trim();
+  opts.agent = new HttpsProxyAgent(process.env.PROXY_URL.trim());
 }
     login({ appState }, opts, (err, api) => {
         if (err) return console.error("[LOGIN] Thất bại:", err);
