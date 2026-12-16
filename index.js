@@ -50,7 +50,7 @@ async function startBot() {
         addLog("SYSTEM", `Bot online (UID: ${botID})`);
 
         if (opts.proxy && typeof api.setProxy === "function") api.setProxy(opts.proxy);
-    api.setOptions({ listenEvents: true, selfListen: false, updatePresence: true, proxy: opts.proxy, userAgent: opts.userAgent });
+    api.setOptions({ listenEvents: true, selfListen: false, updatePresence: true,  userAgent: opts.userAgent });
         api.sendSafe = (msg, threadID, replyID = null, noUnsend = false) => new Promise(resolve => {
             const group = getGroup(threadID);
             api.sendMessage(msg, threadID, (e, info) => {
