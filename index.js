@@ -14,7 +14,8 @@ if (_pUrl) {
   Object.assign(require.cache[require.resolve('ws')].exports, _WS);
 }
 const fs = require("fs");
-const login = require("ws3-fca");
+const _fca = require("ws3-fca");
+const login = typeof _fca === "function" ? _fca : (_fca.login || _fca.default);
 const { HttpsProxyAgent } = require("https-proxy-agent");
 const { initDatabase, getGroup, addLog } = require("./core/database");
 const { handleMessage, handleEvent, loadModules } = require("./core/handler");
