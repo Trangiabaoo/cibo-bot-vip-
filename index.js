@@ -49,7 +49,7 @@ async function startBot() {
         api.listenMqtt(async (lErr, event) => {
             if (lErr || !event) return;
             try {
-                if (event.type === "message" || event.type === "message_reply") await handleMessage(api, event, modules);
+                if (event.type === "message" || event.type === "message_reply") console.log("[MSG]", event.threadID, event.body); await handleMessage(api, event, modules);
                 else if (event.type === "event") await handleEvent(api, event);
                 else if (event.type === "message_reaction" && event.senderID === botID) {
                     api.unsendMessage(event.messageID, () => {});
