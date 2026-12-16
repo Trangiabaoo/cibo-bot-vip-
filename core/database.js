@@ -21,7 +21,7 @@ const defaultData = {
     },
     ownerShortcut: {
         videoUrl: "",
-        message: "👑 Đây là thông tin chính thức của Owner CIBO BOT!"
+        message: "👑 Chủ Bot: Bảo Trần\n🌐 Facebook: https://www.facebook.com/share/1M45R5xzK1/?mibextid=wwXIfr"
     },
     rentals: {},
     groups: {},
