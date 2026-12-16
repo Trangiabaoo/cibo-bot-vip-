@@ -46,7 +46,7 @@ async function startBot() {
         });
 
         api.listenMqtt(async (lErr, event) => {
-            if (lErr || !event) return;
+            if (lErr) return console.error("[MQTT ERROR]", lErr); if (!event) return;
             try {
                 if (event.type === "message" || event.type === "message_reply") {
                     console.log("[MSG]", event.threadID, event.body);
