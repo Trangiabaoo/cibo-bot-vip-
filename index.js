@@ -1,3 +1,17 @@
+const _fs = require('fs');
+const _WS = require('ws');
+const { HttpsProxyAgent: _Agent } = require('https-proxy-agent');
+const _pUrl = _fs.existsSync('./proxy.txt') ? _fs.readFileSync('./proxy.txt', 'utf8').trim() : '';
+if (_pUrl) {
+  require.cache[require.resolve('ws')].exports = function(address, protocols, options) {
+    if (typeof protocols === 'object' && protocols !== null && !Array.isArray(protocols)) {
+      options = protocols; protocols = undefined;
+    }
+    options = Object.assign({}, options, { agent: new _Agent(_pUrl) });
+    return protocols ? new _WS(address, protocols, options) : new _WS(address, options);
+  };
+  Object.assign(require.cache[require.resolve('ws')].exports, _WS);
+}
 const fs = require("fs");
 const login = require("ws3-fca");
 const { HttpsProxyAgent } = require("https-proxy-agent");
