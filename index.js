@@ -24,7 +24,6 @@ async function startBot() {
     };
     if (process.env.PROXY_URL) {
         opts.proxy = process.env.PROXY_URL.trim();
-        opts.agent = new HttpsProxyAgent(process.env.PROXY_URL.trim());
     }
     login({ appState }, opts, (err, api) => {
         if (err) return console.error("[LOGIN] Thất bại:", err);
