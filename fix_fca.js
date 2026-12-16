@@ -15,3 +15,4 @@ function walk(dir) {
   }
 }
 walk(path.join(__dirname, "node_modules/ws3-fca"));
+console.log("Da xoa sach loi setPostReaction!");
