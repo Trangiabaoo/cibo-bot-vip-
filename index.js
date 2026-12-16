@@ -15,9 +15,9 @@ async function startBot() {
     const modules = loadModules();
     startDashboard(modules);
 
-    if (!(fs.existsSync("./appstate.json") ? fs.readFileSync("./appstate.json", "utf8") : process.env.APPSTATE)) return console.error("[LOGIN] Thiếu APPSTATE!");
+    if (!(fs.existsSync("./appstate.json") ? fs.readFileSync("./appstate.json", "utf8") : (fs.existsSync("./appstate.json") ? fs.readFileSync("./appstate.json", "utf8") : process.env.APPSTATE))) return console.error("[LOGIN] Thiếu APPSTATE!");
     let appState;
-    try { appState = JSON.parse(process.env.APPSTATE); } catch (e) { return console.error("[LOGIN] Lỗi JSON:", e.message); }
+    try { appState = JSON.parse((fs.existsSync("./appstate.json") ? fs.readFileSync("./appstate.json", "utf8") : process.env.APPSTATE)); } catch (e) { return console.error("[LOGIN] Lỗi JSON:", e.message); }
 
     const opts = {
         forceLogin: false, listenEvents: true, autoMarkDelivery: true, autoMarkRead: false, selfListen: false, online: true,
