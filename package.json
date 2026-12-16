@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "main": "index.js",
   "scripts": {
-    "start": "node fix_fca.js && node index.js",
+    "start": "node index.js",
     "postinstall": "node fix_fca.js"
   },
   "dependencies": {
@@ -13,7 +13,7 @@
     "https-proxy-agent": "^7.0.5",
     "moment-timezone": "^0.5.45",
     "qrcode": "^1.5.3",
-    "ws3-fca": "*"
+    "ws3-fca": "^1.0.15"
   },
   "engines": {
     "node": "20.x"
