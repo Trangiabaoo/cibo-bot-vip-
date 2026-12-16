@@ -1,21 +1,17 @@
 const axios = require("axios");
-
 module.exports = {
   name: "ai",
-  aliases: ["gpt", "ask", "hoi"],
-  description: "Hỏi đáp trí tuệ nhân tạo",
-  execute: async ({ api, event, args }) => {
-    const query = args.join(" ");
-    if (!query) return api.sendMessage("⚠️ Nhập câu hỏi cho AI. VD: !ai Viết thơ về tình bạn", event.threadID, event.messageID);
-
-    api.sendMessage("🤖 Đang suy nghĩ...", event.threadID, async (err, info) => {
+  title: "Trí tuệ nhân tạo",
+  commands: {
+    ai: async ({ api, event, args }) => {
+      const q = args.join(" ");
+      if (!q) return api.sendSafe("⚠️ Nhập câu hỏi cho AI!", event.threadID, event.messageID);
       try {
-        const res = await axios.get(`https://pollinations.ai{encodeURIComponent(query)}`, { timeout: 15000 });
-        const reply = res.data || "AI không có phản hồi.";
-        api.editMessage ? api.editMessage(`🤖 **CIBO AI:**\n\n${reply}`, info.messageID) : api.sendMessage(`🤖 **CIBO AI:**\n\n${reply}`, event.threadID, event.messageID);
+        const res = await axios.get(`https://pollinations.ai{encodeURIComponent(q)}`, { timeout: 15000 });
+        return api.sendSafe(`🤖 CIBO AI:\n\n${res.data || "Không có phản hồi."}`, event.threadID, event.messageID, true);
       } catch (e) {
-        api.sendMessage("❌ Lỗi kết nối máy chủ AI, vui lòng thử lại sau.", event.threadID, event.messageID);
+        return api.sendSafe("❌ Lỗi kết nối AI, thử lại sau.", event.threadID, event.messageID);
       }
-    }, event.messageID);
+    }
   }
 };
