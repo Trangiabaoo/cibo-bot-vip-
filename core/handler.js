@@ -118,7 +118,7 @@ async function handleMessage(api, event, modules) {
     if (!commandName) return;
 
     let isFbAdmin = false; if (isGroup) { if (!group._fbAdmins || Date.now() - (group._fbAdminsTime || 0) > 60000) { try { const ti = await api.getThreadInfo(threadID); group._fbAdmins = (ti?.adminIDs || []).map(a => String(a.id || a)); group._fbAdminsTime = Date.now(); } catch (_) {} } isFbAdmin = (group._fbAdmins || []).includes(String(senderID)); }
-    if (isFbAdmin && role === "MEMBER") role = "QTV_BOX";
+    if (isFbAdmin) { if (role === "MEMBER") role = "QTV_BOX"; if (!group.admins) group.admins = []; if (!group.admins.includes(String(senderID))) group.admins.push(String(senderID)); }
     const isStaff = ["OWNER", "ADMIN_BOT", "QTV_BOX"].includes(role);
     const isBotAdmin = ["OWNER", "ADMIN_BOT"].includes(role);
     const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner"];
