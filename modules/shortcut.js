@@ -2,7 +2,7 @@ const axios = require("axios"), fs = require("fs"), path = require("path"), { sa
 const DIR = path.join(__dirname, "../data/cache"); if (!fs.existsSync(DIR)) fs.mkdirSync(DIR, { recursive: true });
 module.exports = { name: "shortcut", title: "Shortcut QTV & Owner", usage: ["!shortcut", "!owner", "!owner video", "!owner msg <nd>", "!qtv add @tag", "!qtv video @tag", "!qtv msg @tag <nd>"], commands: { shortcut: help, qtv, owner } };
 function getVid(e, g, a) { const l = (a || []).find(x => /^https?:\/\//i.test(x)); if (l) return l; const v = [...(e.attachments || []), ...(e.messageReply?.attachments || [])].find(x => x && (x.type === "video" || x.type === "animated_image" || x.playableUrl || x.url)); return v ? (v.playableUrl || v.url || v.previewUrl) : (g?.lastVideoUrl || ""); }
-async function sendVid(api, tid, mid, txt, url) { if (!url) return api.sendSafe(txt, tid, mid); const f = path.join(DIR, `v_${Date.now()}.mp4`); try { const r = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 }); fs.writeFileSync(f, Buffer.from(r.data)); await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid); } catch (_) { await api.sendSafe(`${txt}\n🎬 ${url}`, tid, mid); } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); } }
+async function sendVid(api, tid, mid, txt, url) { if (!url) return api.sendSafe(txt, tid, mid, true); const f = path.join(DIR, `v_${Date.now()}.mp4`); try { const r = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 }); fs.writeFileSync(f, Buffer.from(r.data)); await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid, true); } catch (_) { await api.sendSafe(`${txt}\n🎬 ${url}`, tid, mid, true); } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); } }
 async function qtv({ api, event, args, prefix, isStaff, group }) {
   const { threadID: t, messageID: m, mentions } = event, s = (args[0] || "").toLowerCase(), tag = Object.keys(mentions || {});
   if (!group.qtvList) group.qtvList = {};
@@ -31,7 +31,7 @@ async function owner({ api, event, args, isBotAdmin, isTagTrigger, db, group }) 
     }
     const box = `👑 ══『 OWNER PROFILE 』══ 👑\n${info.join("\n────────────\n")}`;
     if (isTagTrigger) return sendVid(api, event.threadID, event.messageID, `👑 SHORTCUT OWNER\n────────────\n${db.ownerShortcut?.message || "Chủ sở hữu CIBO BOT VIP!"}\n────────────\n${box}`, db.ownerShortcut?.videoUrl);
-    return api.sendSafe(`${box}\n────────────\n⚜️ CIBO BOT VIP • SUPREME`, event.threadID, event.messageID);
+    return api.sendSafe(`${box}\n────────────\n⚜️ CIBO BOT VIP • SUPREME`, event.threadID, event.messageID, true);
   }
   if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner!", event.threadID, event.messageID);
   if (s === "video") { const u = getVid(event, group, args); if (!u) return api.sendSafe("⚠️ Gửi video lên box rồi gõ !owner video!", event.threadID, event.messageID); db.ownerShortcut.videoUrl = u; saveDB(); return api.sendSafe("🎬 Đã lưu video Owner!", event.threadID, event.messageID); }
