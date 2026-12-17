@@ -132,7 +132,7 @@ async function handleMessage(api, event, modules) {
         }
         try {
             global.BOT_STATUS.commandsUsed += 1;
-            await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", group, user, db, modules });
+            await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", group, user, db, modules }); if (!global._nickSynced) global._nickSynced = {}; if (!global._nickSynced[threadID]) { global._nickSynced[threadID] = true; api.changeNickname(`[ ${prefix} ] CIBO BOT VIP`, threadID, api.getCurrentUserID(), () => {}); } // );
         } catch (cmdErr) {
             addLog("CMD_ERROR", `Lỗi ${prefix}${commandName}: ${cmdErr.message}`);
             api.sendSafe(`❌ Lỗi thực thi lệnh ${prefix}${commandName}.`, threadID, event.messageID);
