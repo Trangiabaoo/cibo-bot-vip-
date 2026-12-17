@@ -16,10 +16,25 @@ function addTx(u, type, amt, note) {
 }
 const fmt = n => Number(n || 0).toLocaleString("vi-VN");
 
-async function checkBal({ api, event, user }) {
-    const m = Object.keys(event.mentions || {});
-    const t = m.length ? getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, "")) : user;
-    return api.sendSafe(`💎 TÀI SẢN LINH THẠCH\n👤 Đạo hữu: ${t.name}\n💰 Ví: ${fmt(t.balance)} 💎\n🏦 Ngân hàng: ${fmt(t.bank)} 💎\n📊 Tổng: ${fmt(t.balance + t.bank)} 💎`, event.threadID, event.messageID);
+async function getFbName(api, group, uid) {
+  if (group?.interact?.names?.[uid]) return group.interact.names[uid];
+  try {
+    const info = await api.getUserInfo(uid);
+    if (info?.[uid]?.name) {
+      if (group?.interact?.names) group.interact.names[uid] = info[uid].name;
+      return info[uid].name;
+    }
+  } catch (_) {}
+  return "Thành viên Facebook";
+}
+
+async function checkBal({ api, event, user, group }) {
+  const m = Object.keys(event.mentions || {});
+  const targetID = String(m[0] || event.messageReply?.senderID || event.senderID);
+  const t = targetID === String(event.senderID) ? user : getUser(targetID);
+  const fbName = await getFbName(api, group, targetID);
+  const total = (t.balance || 0) + (t.bank || 0);
+  return api.sendSafe(`💰 ══『 TÀI KHOẢN THÀNH VIÊN 』══ 💰\n\n👤 Tên FB: ${fbName}\n🆔 UID: ${targetID}\n────────────────────\n💵 Ví hiện có: ${fmt(t.balance)} Xu\n🏦 Ngân hàng: ${fmt(t.bank)} Xu\n💎 Tổng tài sản: ${fmt(total)} Xu\n💬 Tương tác hợp lệ: ${t.validMsgs || 0} tin\n────────────────────\n💡 Gõ !moc để kiểm tra & nhận quà cột mốc!`, event.threadID, event.messageID);
 }
 
 async function claimDaily({ api, event, user }) {
@@ -120,4 +135,45 @@ module.exports.commands.buy = ({ api, event, args, user }) => {
   }
   saveDB();
   return api.sendSafe(`✅ Mua thành công: ${item.name}!\n💰 Số dư còn lại: ${fmt(user.balance)} Xu`, event.threadID, event.messageID);
+};
+
+const MILESTONES = [
+  { msgs: 50, xu: 500, exp: 50, title: "Tân Binh Tích Cực" },
+  { msgs: 100, xu: 1500, exp: 150, title: "Thành Viên Năng Động" },
+  { msgs: 300, xu: 5000, exp: 400, title: "Chiến Thần Giao Tiếp" },
+  { msgs: 500, xu: 10000, exp: 800, title: "Trụ Cột Cộng Đồng" },
+  { msgs: 1000, xu: 25000, exp: 1500, title: "Huyền Thoại Tương Tác" },
+  { msgs: 2000, xu: 60000, exp: 3500, title: "Chí Tôn Bất Diệt" }
+];
+
+module.exports.commands.moc = async ({ api, event, user, group }) => {
+  const uid = String(event.senderID);
+  const fbName = await getFbName(api, group, uid);
+  const cur = user.validMsgs || 0;
+  if (!Array.isArray(user.claimedMocs)) user.claimedMocs = [];
+  let totalXu = 0, totalExp = 0, newly = [];
+  for (const m of MILESTONES) {
+    if (cur >= m.msgs && !user.claimedMocs.includes(m.msgs)) {
+      user.claimedMocs.push(m.msgs);
+      user.balance = (user.balance || 0) + m.xu;
+      user.exp = (user.exp || 0) + m.exp;
+      totalXu += m.xu;
+      totalExp += m.exp;
+      newly.push(`🎉 Mốc ${m.msgs} tin (${m.title}): +${fmt(m.xu)} Xu & +${m.exp} EXP`);
+    }
+  }
+  if (newly.length > 0) {
+    addTx("SYSTEM", fbName, totalXu, "Thưởng cột mốc tương tác");
+    saveDB();
+  }
+  const lines = MILESTONES.map(m => {
+    const done = user.claimedMocs.includes(m.msgs);
+    const st = done ? "✅ Đã nhận" : (cur >= m.msgs ? "🎁 Sẵn sàng" : `⏳ (${cur}/${m.msgs})`);
+    return `• Mốc ${m.msgs} tin [${m.title}]: +${fmt(m.xu)} Xu | ${st}`;
+  }).join("\n");
+  let msg = `🏆 ══『 CỘT MỐC NHẬN QUÀ 』══ 🏆\n\n👤 Thành viên: ${fbName}\n🆔 UID: ${uid}\n💬 Tương tác hợp lệ: ${cur} tin\n────────────────────\n${lines}`;
+  if (newly.length > 0) {
+    msg += `\n────────────────────\n✨ VỪA NHẬN THƯỞNG MỚI:\n${newly.join("\n")}`;
+  }
+  return api.sendSafe(msg, event.threadID, event.messageID);
 };
