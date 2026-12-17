@@ -142,50 +142,54 @@ async function handleMessage(api, event, modules) {
 }
 
 async function handleEvent(api, event) {
-
-  if (event.logMessageType === "log:subscribe") {
-    const botID = api.getCurrentUserID();
-    const added = (event.logMessageData?.addedParticipants || []).some(p => p.userFbId === botID);
-    if (added) {
-      const p = db.groups[event.threadID]?.prefix || db.config.prefix || "!";
-      api.changeNickname(`[ ${p} ] CIBO BOT VIP`, event.threadID, botID, () => {});
-      api.sendSafe(`🖤❤️💛 CIBO BOT VIP ĐÃ KẾT NỐI! 🖤❤️💛\n⚜️ Gõ ${p}menu để mở bảng điều khiển tối cao!`, event.threadID);
-    }
-    if (!added) {
-      const g = db.groups[event.threadID];
-      if (g?.sec?.ruleOn && g.sec.rule && g.sec.rule !== "Chưa cài đặt nội quy nhóm.") {
-        api.sendSafe(`📜 NỘI QUY NHÓM DÀNH CHO THÀNH VIÊN MỚI:\n━━━━━━━━━━━━━━━━━━\n${g.sec.rule}`, event.threadID);
-      }
-    }
-  }
-
+  try {
     const { threadID, logMessageType, logMessageData } = event;
     const db = getDB();
-    const group = getGroup(threadID); await require("./mentions").normalizeMentions(api, event, group);
-    if (!group.welcomeEnabled || db.config.disabledModules.includes("group") || group.disabledModules.includes("group")) return;
+    const group = getGroup(threadID);
+    const botID = String(api.getCurrentUserID());
+    const owners = db.config?.owners || [];
 
     if (logMessageType === "log:subscribe") {
-        for (const p of (logMessageData.addedParticipants || [])) {
-            if (p.userFbId === global.BOT_STATUS.botID) {
-                api.sendSafe(`✨ CIBO BOT ĐÃ VÀO NHÓM!\n🆔 ID Box: ${threadID}\n👉 Gõ !menu để xem bảng lệnh VIP.`, threadID);
-                continue;
-            }
-            const owners = db.config.owners || [];
-      const memberName = p.fullName || "Thành viên mới";
-      const boxTitle = group.name || "Cộng Đồng VIP";
-      if (owners.includes(String(p.userFbId))) {
-        const fbUrl = "https://www.facebook." + "com/" + p.userFbId;
-        api.sendSafe(`👑 ══『 NGHÊNH ĐÓN TỐI CAO 』══ 👑\n\n✨ Nhiệt liệt chào mừng Chủ Sở Hữu ${memberName} đã giá lâm tại ${boxTitle}!\n🆔 UID: ${p.userFbId}\n🔗 Link FB: ${fbUrl}\n────────────────────\n⚜️ CIBO BOT VIP • PEAK SUPREME`, threadID);
-      } else {
-        api.sendSafe(`🎊 ══『 CHÀO MỪNG THÀNH VIÊN 』══ 🎊\n\n🌸 Trân trọng chào đón ${memberName} đã gia nhập gia đình ${boxTitle}!\n📌 Chúc bạn có những phút giây giao lưu vui vẻ. Gõ !rule để xem nội quy nhóm nhé!\n────────────────────\n⚜️ CIBO BOT VIP • SUPREME`, threadID);
+      const added = logMessageData?.addedParticipants || [];
+      let boxTitle = group.name;
+      if (!boxTitle) {
+        try { const ti = await api.getThreadInfo(threadID); boxTitle = ti?.threadName || "Cộng Đồng VIP"; group.name = boxTitle; } catch (_) { boxTitle = "Cộng Đồng VIP"; }
       }
+      for (const p of added) {
+        const uid = String(p.userFbId || "");
+        if (!uid) continue;
+        if (uid === botID) {
+          const pref = group.prefix || db.config.prefix || "!";
+          api.changeNickname(`[ ${pref} ] CIBO BOT VIP`, threadID, botID, () => {});
+          await api.sendSafe(`👑 ══『 CIBO BOT VIP KẾT NỐI 』══ 👑\n🆔 ID Box: ${threadID}\n👉 Gõ ${pref}menu để mở bảng điều khiển tối cao!`, threadID);
+          continue;
         }
+        if (group.welcomeEnabled === false) continue;
+        let mName = p.fullName;
+        if (!mName) {
+          try { const ui = await api.getUserInfo(uid); mName = ui?.[uid]?.name || "Thành viên mới"; } catch (_) { mName = "Thành viên mới"; }
+        }
+        if (owners.includes(uid)) {
+          const fbUrl = "https://www.facebook." + "com/" + uid;
+          await api.sendSafe(`👑 ══『 NGHÊNH ĐÓN TỐI CAO 』══ 👑\n\n✨ Nhiệt liệt chào mừng Chủ Sở Hữu ${mName} đã giá lâm tại ${boxTitle}!\n🆔 UID: ${uid}\n🔗 Link FB: ${fbUrl}\n────────────────────\n⚜️ CIBO BOT VIP • PEAK SUPREME`, threadID);
+        } else {
+          const ruleTxt = (group?.sec?.ruleOn && group?.sec?.rule && group.sec.rule !== "Chưa cài đặt nội quy nhóm.") ? `\n────────────────────\n📜 NỘI QUY NHÓM:\n${group.sec.rule}` : "";
+          await api.sendSafe(`🎊 ══『 CHÀO MỪNG THÀNH VIÊN 』══ 🎊\n\n🌸 Trân trọng chào đón ${mName} đã gia nhập gia đình ${boxTitle}!\n📌 Chúc bạn có những phút giây giao lưu vui vẻ tại nhóm.${ruleTxt}\n────────────────────\n⚜️ CIBO BOT VIP • SUPREME`, threadID);
+        }
+      }
     } else if (logMessageType === "log:unsubscribe") {
-        const leftID = logMessageData.leftParticipantFbId;
-        if (leftID === global.BOT_STATUS.botID) return;
-        const u = getUser(leftID);
-        api.sendSafe(group.goodbyeMsg.replace(/{name}/g, u.name || "Thành viên").replace(/{boxName}/g, group.name || "nhóm"), threadID);
+      if (group.welcomeEnabled === false) return;
+      const leftID = String(logMessageData?.leftParticipantFbId || "");
+      if (!leftID || leftID === botID) return;
+      let lName = group?.interact?.names?.[leftID];
+      if (!lName) {
+        try { const ui = await api.getUserInfo(leftID); lName = ui?.[leftID]?.name || "Thành viên"; } catch (_) { lName = "Thành viên"; }
+      }
+      await api.sendSafe(`👋 Tạm biệt ${lName} đã rời khỏi ${group.name || "nhóm"}. Hẹn gặp lại!`, threadID);
     }
+  } catch (e) {
+    addLog("EVENT_ERR", e.message);
+  }
 }
 
-module.exports = { loadModules, handleMessage, handleEvent, getUserRole };
+module.exports = { handleMessage, handleEvent };
