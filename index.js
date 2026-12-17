@@ -57,16 +57,16 @@ async function startBot() {
         api.setOptions({ listenEvents: true, selfListen: false, updatePresence: true });
         api.sendSafe = (msg, threadID, replyID = null, noUnsend = false) => new Promise(resolve => {
             const group = getGroup(threadID);
-            api.sendMessage(msg, threadID, (e, info) => {
+            setTimeout(() => { try { api.sendTypingIndicator(threadID, () => {}); } catch (_) {} api.sendMessage(msg, threadID, (e, info) => {
                 if (e) return resolve(null);
                 if (!noUnsend && group.autoUnsend && info?.messageID) {
                     setTimeout(() => api.unsendMessage(info.messageID, () => {}), (group.unsendDelay || 60) * 1000);
                 }
                 resolve(info);
-            }, replyID);
+            }, replyID); }, 1300 + Math.floor(Math.random() * 900));
         });
 
-        api.setOptions({ proxy: undefined });
+        if (opts.proxy) api.setOptions({ proxy: opts.proxy });
   api.listenMqtt(async (lErr, event) => {
             if (lErr) console.error("[MQTT ERR]", lErr);
   if (lErr || !event) return;
