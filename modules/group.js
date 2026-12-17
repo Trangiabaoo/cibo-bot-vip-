@@ -23,7 +23,7 @@ async function addMember({ api, event, args, isStaff }) {
 async function kickMember({ api, event, isStaff }) {
     if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới được dùng lệnh này!", event.threadID, event.messageID);
     const targets = Object.keys(event.mentions || {});
-    if (!targets.length && event.messageReply) targets.push(event.messageReply.senderID); args.forEach(a => { if (/^\d{8,20}$/.test(a) && !targets.includes(a)) targets.push(a); });
+    if (!targets.length && event.messageReply) targets.push(event.messageReply.senderID); args.forEach(a => { if (/^\d{8,20}$/.test(a) && !targets.includes(a)) targets.push(a); }); args.forEach(a => { if (/^\d{8,20}$/.test(a) && !targets.includes(a)) targets.push(a); });
     if (!targets.length) return api.sendSafe("⚠️ Hãy @tag hoặc reply người cần xóa!", event.threadID, event.messageID); const owners = require("../core/database").getDB().config.owners || []; if (targets.some(id => owners.includes(String(id)) || String(id) === String(api.getCurrentUserID()))) return api.sendSafe("🛡️ CẢNH BÁO TỐI CAO: Không thể kick Chủ Sở Hữu (Owner) hoặc Bot!", event.threadID, event.messageID);
     targets.forEach(uid => { if (uid !== global.BOT_STATUS.botID) api.removeUserFromGroup(uid, event.threadID, () => {}); });
     api.sendSafe(`⚡ Đã mời ${targets.length} thành viên rời nhóm!`, event.threadID, event.messageID);
