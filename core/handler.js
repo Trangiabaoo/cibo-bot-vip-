@@ -161,12 +161,22 @@ async function handleMessage(api, event, modules) {
   const isBotAdmin = ["OWNER", "ADMIN_BOT"].includes(role);
 
   if ((commandName === "addqtv" || (commandName === "qtv" && args[0] === "add")) && isStaff) {
-    const uid = Object.keys(event.mentions || {})[0] || args[0];
-    if (!uid) return api.sendSafe("⚠️ Hãy @tag người cần thêm làm QTV box!", threadID, event.messageID);
+    let uid = event.messageReply?.senderID || Object.keys(event.mentions || {})[0] || "";
+    const rawArg = (commandName === "qtv" ? args.slice(1) : args).join(" ").replace(/^@/, "").trim();
+    if (!uid && /^d{6,}$/.test(rawArg)) uid = rawArg;
+    if (!uid && rawArg && db.users) {
+      const low = rawArg.toLowerCase();
+      const found = Object.entries(db.users).find(([, u]) => u?.name && (u.name.toLowerCase().includes(low) || low.includes(u.name.toLowerCase())));
+      if (found) uid = found[0];
+    }
+    if (!uid) return api.sendSafe("⚠️ Hãy REPLY tin nhắn của QTV rồi gõ !addqtv (hoặc nhập đúng UID số)!", threadID, event.messageID);
+    uid = String(uid);
     if (!group.qtvList) group.qtvList = {};
-    group.qtvList[String(uid)] = true;
+    if (!group.qtvList[uid]) group.qtvList[uid] = true;
+    if (!Array.isArray(group.admins)) group.admins = [];
+    if (!group.admins.map(String).includes(uid)) group.admins.push(uid);
     saveDB();
-    return api.sendSafe(`✅ Đã thêm UID ${uid} vào danh sách QTV box!`, threadID, event.messageID);
+    return api.sendSafe(`✅ Đã cấp quyền QTV box vĩnh viễn cho UID: ${uid}!`, threadID, event.messageID);
   }
 
   const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];
