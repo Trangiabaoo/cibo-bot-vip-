@@ -77,26 +77,36 @@ async function handleQtv({ api, event, args, prefix, isStaff, group }) {
     }
 }
 
-async function handleOwner({ api, event, args, isBotAdmin, db }) {
-    const sub = (args[0] || "").toLowerCase();
-    if (!sub) {
+async function handleOwner({ api, event, args, isBotAdmin, isTagTrigger, db }) {
+  const sub = (args[0] || "").toLowerCase();
+  if (!sub) {
     const owners = db.config.owners || [];
     let ownerInfo = [];
     for (const uid of owners) {
       let name = "Bảo Trần";
-      try {
-        const info = await api.getUserInfo(uid);
-        if (info && info[uid] && info[uid].name) name = info[uid].name;
-      } catch (e) {}
-      ownerInfo.push(`👤 Tên: ${name}\n🆔 UID: ${uid}\n🔗 Link FB: https://www.facebook.com/${uid}`);
+      try { const info = await api.getUserInfo(uid); if (info?.[uid]?.name) name = info[uid].name; } catch (e) {}
+      const fbUrl = "https://www.facebook." + "com/" + uid;
+      ownerInfo.push(`👤 Tên: ${name}\n🆔 UID: ${uid}\n🔗 Link FB: ${fbUrl}`);
     }
-    const videoStatus = db.ownerShortcut.videoUrl ? `🎬 Video Shortcut: ${db.ownerShortcut.videoUrl}` : "🎬 Video Shortcut: Đang đính kèm trực tiếp";
-    const msgBody = `👑 ═══『 OWNER CIBO BOT VIP 』═══ 👑\n\n${ownerInfo.join("\n────────────────────\n")}\n\n💬 Lời nhắn: ${db.ownerShortcut.message || "Không có"}\n${videoStatus}\n⚜️ Phiên bản: PEAK SUPREME EDITION`;
-    return sendVideo(api, event.threadID, event.messageID, msgBody, db.ownerShortcut.videoUrl);
+    const profileBox = `👑 ══『 OWNER PROFILE 』══ 👑\n${ownerInfo.join("\n────────────────────\n")}`;
+    if (isTagTrigger) {
+      const scMsg = db.ownerShortcut?.message || "Chủ sở hữu CIBO BOT VIP!";
+      const fullTagMsg = `👑 SHORTCUT OWNER\n────────────────────\n${scMsg}\n────────────────────\n${profileBox}`;
+      return sendVideo(api, event.threadID, event.messageID, fullTagMsg, db.ownerShortcut?.videoUrl);
+    }
+    return api.sendSafe(`${profileBox}\n────────────────────\n⚜️ CIBO BOT VIP • SUPREME`, event.threadID, event.messageID);
   }
-    if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner được chỉnh!", event.threadID, event.messageID);
-    if (sub === "video") { db.ownerShortcut.videoUrl = args[1] || ""; saveDB(); return api.sendSafe("🎬 Đã lưu video Owner!", event.threadID, event.messageID); }
-    if (sub === "msg" || sub === "set") { db.ownerShortcut.message = args.slice(1).join(" "); saveDB(); return api.sendSafe("📝 Đã lưu tin nhắn Owner!", event.threadID, event.messageID); }
+  if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner được chỉnh!", event.threadID, event.messageID);
+  if (sub === "video") {
+    const vUrl = extractVideoUrl(event, args[1]);
+    if (!vUrl) return api.sendSafe("⚠️ Hãy gửi video lên box rồi Reply video đó kèm lệnh !owner video!", event.threadID, event.messageID);
+    db.ownerShortcut.videoUrl = vUrl; saveDB();
+    return api.sendSafe("✅ Đã lưu video Shortcut cho Owner!", event.threadID, event.messageID);
+  }
+  if (sub === "msg" || sub === "set") {
+    db.ownerShortcut.message = args.slice(1).join(" "); saveDB();
+    return api.sendSafe("✅ Đã lưu lời nhắn Shortcut cho Owner!", event.threadID, event.messageID);
+  }
 }
 
 async function handleShortcutHelp({ api, event, prefix }) {
