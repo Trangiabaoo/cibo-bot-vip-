@@ -1,32 +1,51 @@
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
+const { db, saveDB } = require("../core/database");
 
 function startDashboard(modules) {
   const app = express();
   const PORT = process.env.PORT || 3000;
-
-  app.use(express.json());
+  const PIN = process.env.DASHBOARD_PIN || "2026";
+  app.use(express.json({ limit: "5mb" }));
   app.use(express.static(path.join(__dirname, "public")));
 
+  const auth = (req, res, next) => (req.headers["x-pin"] === PIN || req.query.pin === PIN) ? next() : res.status(401).json({ error: "Sai mã PIN Owner!" });
+
   app.get("/api/stats", (req, res) => {
-    try {
-      const dbPath = path.join(__dirname, "../data/cibo_database.json");
-      const data = fs.existsSync(dbPath) ? JSON.parse(fs.readFileSync(dbPath, "utf8")) : {};
-      res.json({
-        status: global.BOT_STATUS?.online ? "Online" : "Đang kết nối",
-        uptime: Math.floor(process.uptime()),
-        users: Object.keys(data.users || {}).length,
-        threads: Object.keys(data.groups || {}).length
-      });
-    } catch (e) {
-      res.json({ status: "Online", uptime: Math.floor(process.uptime()), users: 0, threads: 0 });
+    res.json({
+      status: global.BOT_STATUS?.online ? "ONLINE • PROXY VN" : "ĐANG CHỜ KẾT NỐI",
+      uptime: Math.floor(process.uptime()),
+      users: Object.keys(db.users || {}).length,
+      threads: Object.keys(db.groups || {}).length,
+      rentals: Object.keys(db.rentals || {}).length,
+      prefix: db.config?.prefix || "!"
+    });
+  });
+
+  app.get("/api/admin/data", auth, (req, res) => {
+    res.json({ groups: db.groups || {}, rentals: db.rentals || {}, admins: db.config?.admins || [], logs: (db.logs || []).slice(0, 20), prefix: db.config?.prefix || "!" });
+  });
+  app.post("/api/admin/action", auth, (req, res) => {
+    const { action, id, val } = req.body || {};
+    if (action === "prefix" && val) db.config.prefix = val.trim();
+    if (action === "toggleGroup" && db.groups[id]) db.groups[id].botEnabled = db.groups[id].botEnabled === false;
+    if (action === "rentAdd" && id) {
+      const days = parseInt(val, 10) || 30;
+      const base = Math.max(Date.now(), db.rentals[id]?.expireAt || 0);
+      db.rentals[id] = { boxName: db.groups[id]?.name || `Box ${id}`, renterName: "Dashboard VIP", expireAt: base + days * 86400000 };
     }
+    saveDB(); res.json({ ok: true });
+  });
+  app.get("/api/admin/backup", auth, (req, res) => {
+    res.setHeader("Content-Disposition", `attachment; filename="cibo_backup_${Date.now()}.json"`);
+    res.json(db);
+  });
+  app.post("/api/admin/restore", auth, (req, res) => {
+    if (!req.body?.users || !req.body?.groups) return res.status(400).json({ error: "File backup không hợp lệ!" });
+    Object.assign(db, req.body); saveDB(); res.json({ ok: true });
   });
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`[DASHBOARD] Web server đang chạy tại cổng ${PORT}`);
-  });
+  app.listen(PORT, "0.0.0.0", () => console.log(`[DASHBOARD] Dark Luxury chạy tại cổng ${PORT}`));
 }
-
 module.exports = { startDashboard };

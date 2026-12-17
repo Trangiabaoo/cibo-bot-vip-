@@ -1,42 +1,56 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CIBO BOT - Dashboard</title>
-  <style>
-    body { background: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
-    .container { max-width: 600px; margin: auto; }
-    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 15px; }
-    .badge { background: #10b981; color: #022c22; padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 14px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 20px; }
-    .card { background: #1e293b; padding: 15px; border-radius: 12px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
-    .card h3 { margin: 0; font-size: 13px; color: #94a3b8; }
-    .card p { margin: 8px 0 0; font-size: 22px; font-weight: bold; color: #38bdf8; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h2>🤖 CIBO BOT PANEL</h2>
-      <span class="badge" id="status">● Đang kết nối...</span>
-    </div>
-    <div class="grid">
-      <div class="card"><h3>Uptime (giây)</h3><p id="uptime">0</p></div>
-      <div class="card"><h3>Nhóm (Box)</h3><p id="threads">0</p></div>
-      <div class="card"><h3>Thành viên</h3><p id="users">0</p></div>
-    </div>
+<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIBO BOT VIP • PEAK SUPREME</title><style>
+body{background:#09090b;color:#f4f4f5;font-family:system-ui,sans-serif;margin:0;padding:16px}
+.wrap{max-width:780px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #3f1219;padding-bottom:14px}
+h1{font-size:19px;margin:0;color:#f5d78e;letter-spacing:1px}.badge{background:#7f1d1d;color:#fef08a;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;border:1px solid #d97706}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.card{background:linear-gradient(145deg,#121216,#1e090d);border:1px solid #451a1a;padding:12px;border-radius:12px;text-align:center}
+.card small{color:#a1a1aa;font-size:11px;display:block}.card b{font-size:20px;color:#f5d78e;margin-top:4px;display:block}
+.panel{background:#121216;border:1px solid #27272a;border-radius:12px;padding:14px;margin-bottom:14px}
+h3{margin:0 0 10px;font-size:14px;color:#f5d78e;border-left:3px solid #dc2626;padding-left:8px}
+input,button{background:#18181b;color:#f5d78e;border:1px solid #52525b;padding:8px 12px;border-radius:8px;font-size:13px}
+button{background:#991b1b;color:#fff;border-color:#dc2626;font-weight:600;cursor:pointer}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1f1f23;font-size:13px}
+</style></head>
+<body><div class="wrap">
+<div class="top"><h1>👑 CIBO BOT VIP • SUPREME</h1><span class="badge" id="st">● Đang tải...</span></div>
+<div class="grid">
+  <div class="card"><small>UPTIME (GIÂY)</small><b id="up">0</b></div>
+  <div class="card"><small>NHÓM (BOX)</small><b id="th">0</b></div>
+  <div class="card"><small>THÀNH VIÊN</small><b id="us">0</b></div>
+  <div class="card"><small>BOX THUÊ</small><b id="rn">0</b></div>
+</div>
+<div class="panel"><h3>🔐 XÁC THỰC QUẢN TRỊ OWNER (Mặc định PIN: 2026)</h3>
+  <input id="pin" type="password" placeholder="Nhập mã PIN..."> <button onclick="unlock()">Mở khóa quản trị</button>
+</div>
+<div id="adminBox" style="display:none">
+  <div class="panel"><h3>⚙️ CẤU HÌNH & BACKUP / RESTORE DỮ LIỆU</h3>
+    <input id="pfx" placeholder="Prefix mới (!)" style="width:110px"> <button onclick="act('prefix','',pfx.value)">Đổi Prefix</button>
+    <button onclick="dlBackup()" style="background:#854d0e;border-color:#eab308">⬇️ Tải Backup</button>
+    <input type="file" id="rf" accept=".json" onchange="upRestore(this)" style="margin-top:8px">
   </div>
-  <script>
-    async function loadStats() {
-      const res = await fetch('/api/stats');
-      const d = await res.json();
-      document.getElementById('status').innerText = '● ' + d.status;
-      document.getElementById('uptime').innerText = d.uptime;
-      document.getElementById('threads').innerText = d.threads;
-      document.getElementById('users').innerText = d.users;
-    }
-    loadStats(); setInterval(loadStats, 5000);
-  </script>
-</body>
-</html>
+  <div class="panel"><h3>📦 QUẢN LÝ NHÓM & GIA HẠN THUÊ BOT (+30 NGÀY)</h3><div id="gList"></div></div>
+  <div class="panel"><h3>📜 NHẬT KÝ HỆ THỐNG</h3><div id="lList" style="font-size:12px;color:#a1a1aa"></div></div>
+</div></div>
+<script>
+let curPin = "";
+async function loadStats(){
+  const d = await (await fetch('/api/stats')).json();
+  st.innerText = '● ' + d.status; up.innerText = d.uptime; th.innerText = d.threads; us.innerText = d.users; rn.innerText = d.rentals;
+}
+async function unlock(){
+  curPin = pin.value;
+  const r = await fetch('/api/admin/data', { headers: { 'x-pin': curPin } });
+  if(!r.ok) return alert('Sai mã PIN Owner!');
+  const d = await r.json(); adminBox.style.display = 'block';
+  gList.innerHTML = Object.entries(d.groups).map(([id, g]) => {
+    const exp = d.rentals[id]?.expireAt ? new Date(d.rentals[id].expireAt).toLocaleDateString('vi-VN') : 'Chưa thuê';
+    return `<div class="row"><span><b>${g.name || id}</b><br><small>ID: ${id} | Hạn: ${exp}</small></span><div><button onclick="act('toggleGroup','${id}')">${g.botEnabled===false?'🔴 Tắt':'🟢 Bật'}</button> <button onclick="act('rentAdd','${id}',30)">+30d</button></div></div>`;
+  }).join('') || 'Chưa có nhóm nào.';
+  lList.innerHTML = d.logs.map(l => `<div>• ${l}</div>`).join('') || 'Trống.';
+}
+async function act(action, id, val){ await fetch('/api/admin/action', { method:'POST', headers:{'Content-Type':'application/json','x-pin':curPin}, body:JSON.stringify({action,id,val}) }); unlock(); }
+function dlBackup(){ window.location.href = '/api/admin/backup?pin=' + encodeURIComponent(curPin); }
+async function upRestore(el){ const txt = await el.files[0].text(); const r = await fetch('/api/admin/restore', { method:'POST', headers:{'Content-Type':'application/json','x-pin':curPin}, body:txt }); alert(r.ok ? 'Khôi phục dữ liệu thành công!' : 'Lỗi file backup!'); unlock(); }
+loadStats(); setInterval(loadStats, 5000);
+</script></body></html>
