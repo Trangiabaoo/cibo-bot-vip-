@@ -31,7 +31,8 @@ async function getUserRole(api, threadID, senderID, isGroup) {
 }
 
 async function handleMessage(api, event, modules) {
-  if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) { const p = db.groups[event.threadID]?.prefix || db.config.prefix || "!"; if (await modules.menu.handleMenuReply(api, event, db.config.owners.includes(event.senderID), p)) return; }
+  if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
+    if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) { const p = db.groups[event.threadID]?.prefix || db.config.prefix || "!"; if (await modules.menu.handleMenuReply(api, event, db.config.owners.includes(event.senderID), p)) return; }
 
   
     const { threadID, senderID, body, isGroup } = event;
@@ -67,7 +68,8 @@ async function handleMessage(api, event, modules) {
 
   const prefix = group.prefix || db.config.prefix || "!";
     const text = (body || "").trim();
-      if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, db.config.owners.includes(senderID), prefix)) return;
+      if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
+    if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, db.config.owners.includes(senderID), prefix)) return;
   
   if (event.isGroup && text && !text.startsWith(prefix)) {
     const now = Date.now();
