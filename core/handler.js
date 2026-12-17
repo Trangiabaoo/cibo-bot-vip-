@@ -30,7 +30,7 @@ function loadModules() {
 
 async function isBoxAdmin(api, threadID, senderID) {
   const sid = String(senderID);
-  if (db.isOwner(sid) || db.isAdmin(sid)) return true;
+  if ((db.isOwner ? db.isOwner(sid) : String(sid) === "100048899777855") || (db.isAdmin ? db.isAdmin(sid) : false)) return true;
   const data = db.getThread ? db.getThread(threadID) : {};
   if (Array.isArray(data.customAdmins) && data.customAdmins.includes(sid)) return true;
 
@@ -56,7 +56,7 @@ async function handleMessage(api, event) {
   if (!event || !event.body && !event.attachments?.length) return;
   const { threadID, senderID, messageID, body = "", mentions = {}, messageReply } = event;
   const sid = String(senderID);
-  const isOwner = db.isOwner(sid);
+  const isOwner = (db.isOwner ? db.isOwner(sid) : String(sid) === "100048899777855");
   const isQTV = await isBoxAdmin(api, threadID, sid);
   const tData = db.getThread ? db.getThread(threadID) : {};
   const prefix = tData.prefix || "!";
