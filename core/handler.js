@@ -105,7 +105,7 @@ async function handleMessage(api, event, modules) {
         return;
     }
 
-    const args = text.slice(prefix.length).trim().split(/\s+/);
+    if (isGroup && !text.startsWith(prefix)) { const mKeys = Object.keys(event.mentions || {}); if (mKeys.length) { const qtvHit = mKeys.find(id => group.qtvList?.[id]); if (qtvHit && modules.shortcut?.commands?.qtv) await modules.shortcut.commands.qtv({ api, event, args: [], isStaff: false, group, isTagTrigger: true, targetQtvId: qtvHit }); const ownerHit = mKeys.find(id => (db.config.owners || []).includes(String(id))); if (ownerHit && (db.ownerShortcut?.videoUrl || db.ownerShortcut?.message) && modules.shortcut?.commands?.owner) await modules.shortcut.commands.owner({ api, event, args: [], isBotAdmin: false, isTagTrigger: true, db, group }); } } const args = text.slice(prefix.length).trim().split(/\s+/);
     const commandName = (args.shift() || "").toLowerCase();
     if (!commandName) return;
 
