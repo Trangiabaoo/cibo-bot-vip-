@@ -1,4 +1,4 @@
-async function normalizeMentions(api, event, group) {
+async function normalizeMentions(api, event, group, prefix = "!") {
   const raw = event.mentions;
   const fixed = {};
   if (Array.isArray(raw)) {
@@ -9,30 +9,23 @@ async function normalizeMentions(api, event, group) {
       else if (/^\d+$/.test(k)) fixed[k] = typeof v === "string" ? v : "@Thành viên";
     }
   }
-  const body = event.body || "";
-  if (Object.keys(fixed).length === 0 && body.includes("@") && event.isGroup) {
-    let names = (group && group.interact && group.interact.names) ? { ...group.interact.names } : {};
-    if (Object.keys(names).length === 0) {
-      try {
-        const info = await api.getThreadInfo(event.threadID);
-        (info?.userInfo || []).forEach(u => { if (u.id && u.name) names[u.id] = u.name; });
-      } catch (e) {}
-    }
-    const lower = body.toLowerCase();
-    for (const [uid, name] of Object.entries(names)) {
-      if (name && lower.includes("@" + name.toLowerCase())) {
-        fixed[uid] = "@" + name;
-        break;
-      }
-    }
-  }
-  if (Object.keys(fixed).length === 0 && event.messageReply && event.messageReply.senderID) {
+  const body = (event.body || "").trim();
+  const isCmd = body.startsWith(prefix);
+  if (Object.keys(fixed).length === 0 && isCmd && event.messageReply && event.messageReply.senderID) {
     const rUid = String(event.messageReply.senderID);
     const botId = String(global.BOT_STATUS?.botID || "");
     if (rUid && rUid !== botId && rUid !== String(event.senderID)) {
-      const rName = group?.interact?.names?.[rUid] || "Thành viên";
-      fixed[rUid] = "@" + rName;
+      fixed[rUid] = "@" + (group?.interact?.names?.[rUid] || "Thành viên");
     }
+  }
+  if (Object.keys(fixed).length === 0 && body.includes("@") && event.isGroup) {
+    const owners = require("./database").getDB().config?.owners || [];
+    const names = (group && group.interact && group.interact.names) ? group.interact.names : {};
+    const lower = body.toLowerCase();
+    const matches = Object.entries(names).filter(([, n]) => n && lower.includes("@" + n.toLowerCase()));
+    const nonOwner = matches.find(([uid]) => !owners.includes(String(uid)));
+    const picked = nonOwner || matches[0];
+    if (picked) fixed[picked[0]] = "@" + picked[1];
   }
   event.mentions = fixed;
 }

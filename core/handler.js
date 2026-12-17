@@ -37,7 +37,7 @@ async function handleMessage(api, event, modules) {
     const { threadID, senderID, body, isGroup } = event;
     if (!senderID || senderID === global.BOT_STATUS.botID) return;
     const db = getDB();
-    const group = getGroup(threadID); await require("./mentions").normalizeMentions(api, event, group);
+    const group = getGroup(threadID); await require("./mentions").normalizeMentions(api, event, group, prefix);
 
   
     const user = getUser(senderID);
