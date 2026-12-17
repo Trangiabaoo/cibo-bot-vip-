@@ -55,7 +55,7 @@ async function ruleCmd({ api, event, args, isStaff, group }) {
   if (["set", "edit", "on", "off"].includes(sub)) {
     if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới được sửa nội quy!", event.threadID, event.messageID);
     if (sub === "on" || sub === "off") sec.ruleOn = sub === "on";
-    else sec.rule = args.slice(1).join(" ") || sec.rule;
+    else { const raw = (event.body || "").replace(/^\S+\s+\S+\s*/, "").trim(); if (raw) sec.rule = raw; }
     saveDB();
     return api.sendSafe(`✅ Đã cập nhật Nội Quy nhóm! (Trạng thái: ${sec.ruleOn ? "BẬT" : "TẮT"})`, event.threadID, event.messageID);
   }
