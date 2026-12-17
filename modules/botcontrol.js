@@ -73,9 +73,21 @@ async function handleBackup({ api, event, isBotAdmin }) {
 module.exports.commands.admin = async ({ api, event, args, isOwner, db }) => {
   const sub = (args[0] || "list").toLowerCase();
   const list = db.config.admins || [];
-  if (sub === "list") {
-    const out = list.length ? list.map((id, i) => `${i + 1}. ${id}`).join("\n") : "Chưa có Admin phụ nào.";
-    return api.sendSafe(`👑 DANH SÁCH ADMIN BOT:\n${out}`, event.threadID, event.messageID);
+  if (!sub || sub === "list") {
+    const getName = async (id) => {
+      let n = db.users?.[id]?.name;
+      if (!n || n === "Thành viên" || n === "Đạo Hữu") {
+        try { const u = await api.getUserInfo(id); n = u?.[id]?.name || id; if (db.users?.[id]) { db.users[id].name = n; saveDB(); } } catch { n = id; }
+      }
+      return n;
+    };
+    const oIds = [...new Set([...(db.config?.owners || []).map(String), "100048899777855"])];
+    const oLines = [];
+    for (let i = 0; i < oIds.length; i++) oLines.push((i + 1) + ". " + (await getName(oIds[i])) + " (" + oIds[i] + ")");
+    const aIds = (db.config?.admins || []).map(String).filter(x => /^\d+$/.test(x));
+    const aLines = [];
+    for (let i = 0; i < aIds.length; i++) aLines.push((i + 1) + ". " + (await getName(aIds[i])) + " (" + aIds[i] + ")");
+    return api.sendSafe("👑 OWNER BOT (TỐI CAO):\n" + oLines.join("\n") + "\n\n🛡️ DANH SÁCH ADMIN BOT:\n" + (aLines.length ? aLines.join("\n") : "Chưa có Admin Bot nào."), threadID, event.messageID);
   }
   if (!isOwner) return api.sendSafe("⛔ Chỉ Owner mới được cấp/gỡ quyền Admin!", event.threadID, event.messageID);
   const target = Object.keys(event.mentions || {})[0] || (args[1] || "").replace(/\D/g, "");
