@@ -117,9 +117,16 @@ async function handleMessage(api, event, modules) {
   if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
   if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, (db.config?.owners || []).map(String).includes(String(senderID)), prefix)) return;
 
-  if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0) {
-    if (modules.shortcut?.handleTag) await modules.shortcut.handleTag({ api, event, group, db, noAutoUnsend: true });
-    else if (modules.shortcut?.handleMention) await modules.shortcut.handleMention({ api, event, group, db, noAutoUnsend: true });
+  if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
+    const ownersList = (db.config?.owners || []).map(String);
+    for (const mUid of Object.keys(event.mentions || {})) {
+      const uidStr = String(mUid);
+      if (ownersList.includes(uidStr)) {
+        await modules.shortcut.triggerTag(api, event, group, db, uidStr, true);
+      } else if (group.qtvList?.[uidStr] && (group.qtvList[uidStr].message || group.qtvList[uidStr].videoUrl)) {
+        await modules.shortcut.triggerTag(api, event, group, db, uidStr, false);
+      }
+    }
   }
 
   if (isGroup && text && !text.startsWith(prefix)) {
