@@ -135,3 +135,13 @@ async function configAntiSpam({ api, event, args, isStaff, group }) {
     saveDB();
     return api.sendSafe(`✅ Đã ${en ? "BẬT" : "TẮT"} chống spam [${type.toUpperCase()}]!`, event.threadID, event.messageID);
 }
+module.exports.commands.addqtv = async ({ api, event, isBotAdmin, group }) => {
+  if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner mới được cấp quyền QTV Bot!", event.threadID, event.messageID);
+  const uids = Object.keys(event.mentions || {});
+  if (!uids.length && event.messageReply?.senderID) uids.push(String(event.messageReply.senderID));
+  if (!uids.length) return api.sendSafe("⚠️ Hãy @tag hoặc Reply tin nhắn của QTV cần cấp quyền!", event.threadID, event.messageID);
+  if (!group.admins) group.admins = [];
+  uids.forEach(u => { if (!group.admins.includes(String(u))) group.admins.push(String(u)); });
+  require("../core/database").saveDB();
+  return api.sendSafe(`✅ Đã lưu quyền QTV Box vĩnh viễn cho ${uids.length} người!`, event.threadID, event.messageID);
+};

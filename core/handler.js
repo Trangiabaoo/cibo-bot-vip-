@@ -92,39 +92,12 @@ async function handleMessage(api, event, modules) {
       if (!allTags.length) {
         try {
           const ti = await api.getThreadInfo(threadID);
-          const low = text.toLowerCase();
-          const checkList = [...new Set([...(db.config?.owners || []).map(String), ...Object.keys(group.qtvList || {}).map(String)])];
-          for (const u of checkList) {
-            const info = (ti?.userInfo || []).find(x => String(x.id) === u);
-            if ([info?.name, ti?.nicknames?.[u], group?.interact?.names?.[u]].some(n => n && low.includes("@" + n.toLowerCase()))) allTags.push(u);
+          let admins = Array.isArray(ti?.adminIDs) ? ti.adminIDs : (ti?.adminIDs && typeof ti.adminIDs === "object" ? Object.keys(ti.adminIDs) : []);
+          if (!admins.length && ti?.parentThreadID) {
+            try { const pti = await api.getThreadInfo(ti.parentThreadID); if (Array.isArray(pti?.adminIDs)) admins = pti.adminIDs; } catch (_) {}
           }
-        } catch (_) {} }
-      const oHit = allTags.find(id => (db.config.owners || []).includes(String(id)));
-      const qHit = allTags.find(id => group.qtvList?.[String(id)]);
-      if (oHit && modules.shortcut?.triggerTag) await modules.shortcut.triggerTag(api, event, group, db, String(oHit), true);
-      else if (qHit && modules.shortcut?.triggerTag) await modules.shortcut.triggerTag(api, event, group, db, String(qHit), false);
-    }
-
-  if (!text.startsWith(prefix)) {
-        if (group.botEnabled && !db.config.disabledModules.includes("ai") && !group.disabledModules.includes("ai")) {
-            const matched = db.config.autoReplies.find(r => text.toLowerCase().includes(r.keyword.toLowerCase()));
-            if (matched) return api.sendSafe(matched.reply, threadID, event.messageID);
-        }
-        return;
-    }
-
-    const args = text.slice(prefix.length).trim().split(/\s+/);
-    const commandName = (args.shift() || "").toLowerCase();
-    if (!commandName) return;
-
-    let isFbAdmin = false;
-    if (isGroup) {
-      if (!(group._fbAdmins && group._fbAdmins.length) || Date.now() - (group._fbAdminsTime || 0) > 30000) {
-        try {
-          const ti = await api.getThreadInfo(threadID);
-          const raw = Array.isArray(ti?.adminIDs) ? ti.adminIDs : (ti?.adminIDs && typeof ti.adminIDs === "object" ? Object.keys(ti.adminIDs) : []);
           const extra = (ti?.userInfo || []).filter(u => u?.isAdmin).map(u => String(u.id));
-          group._fbAdmins = [...new Set([...raw.map(a => String(a?.id || a)), ...extra])].filter(Boolean);
+          group._fbAdmins = [...new Set([...admins.map(a => String(a?.id || a)), ...extra])].filter(Boolean);
           group._fbAdminsTime = Date.now();
         } catch (_) {}
       }
