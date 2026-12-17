@@ -38,6 +38,15 @@ async function handleMessage(api, event, modules) {
     if (!senderID || senderID === global.BOT_STATUS.botID) return;
     const db = getDB();
     const group = getGroup(threadID);
+
+  if (event.isGroup && !group.nickSet) {
+    group.nickSet = true;
+    const botID = api.getCurrentUserID();
+    const p = group.prefix || db.config.prefix || "!";
+    api.changeNickname(`[ ${p} ] CIBO BOT VIP`, event.threadID, botID, () => {});
+    require("./database").saveDB();
+  }
+
     const user = getUser(senderID);
     if (isGroup && modules.checktt) modules.checktt.trackMessage(group, senderID);
 
@@ -140,6 +149,17 @@ async function handleMessage(api, event, modules) {
 }
 
 async function handleEvent(api, event) {
+
+  if (event.logMessageType === "log:subscribe") {
+    const botID = api.getCurrentUserID();
+    const added = (event.logMessageData?.addedParticipants || []).some(p => p.userFbId === botID);
+    if (added) {
+      const p = db.groups[event.threadID]?.prefix || db.config.prefix || "!";
+      api.changeNickname(`[ ${p} ] CIBO BOT VIP`, event.threadID, botID, () => {});
+      api.sendSafe(`🖤❤️💛 CIBO BOT VIP ĐÃ KẾT NỐI! 🖤❤️💛\n⚜️ Gõ ${p}menu để mở bảng điều khiển tối cao!`, event.threadID);
+    }
+  }
+
     const { threadID, logMessageType, logMessageData } = event;
     const db = getDB();
     const group = getGroup(threadID);
