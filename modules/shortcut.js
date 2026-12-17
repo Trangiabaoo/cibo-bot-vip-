@@ -14,7 +14,7 @@ async function qtv({ api, event, args, isStaff, group, isTagTrigger, targetQtvId
   if (!s) { const e = Object.entries(group.qtvList); return api.sendSafe(e.length ? e.map(([id, q], i) => `${i + 1}. ${q.name} (${q.videoUrl ? "✅" : "❌"})`).join("\n") : "📋 QTV dùng: !qtv video hoặc !qtv msg <ghi chú>", t, m, true); }
   if (s === "list") { const e = Object.entries(group.qtvList); return api.sendSafe(e.length ? e.map(([id, q], i) => `${i + 1}. ${q.name} (${id})`).join("\n") : "📋 Trống.", t, m, true); }
   if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner!", t, m);
-  if (s === "remove" || s === "del") { delete group.qtvList[tag[0] || String(event.senderID)]; saveDB(); return api.sendSafe("🗑️ Đã xóa Shortcut QTV!", t, m); }
+  if (s === "remove" || s === "del") { delete group.qtvList[tag[0] || String(event.senderID)]; saveDB(); return api.sendSafe("🗑️ Đã xóa Shortcut QTV!", t, m, true); }
   const uid = String(tag[0] || event.senderID);
   if (!group.qtvList[uid]) { const n = await getFbName(api, group, uid); group.qtvList[uid] = { name: n, videoUrl: "", message: `Xin chào! Tôi là ${n} - QTV nhóm.` }; }
   if (s === "video") { const u = getVid(event, group, args); if (!u) return api.sendSafe("⚠️ Gửi video lên box rồi gõ !qtv video!", t, m); group.qtvList[uid].videoUrl = u; saveDB(); return api.sendSafe(`🎬 Đã lưu video QTV ${group.qtvList[uid].name}!`, t, m); }
