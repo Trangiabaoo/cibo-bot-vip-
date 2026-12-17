@@ -60,7 +60,7 @@ async function startBot() {
             api.sendMessage(msg, threadID, (e, info) => {
                 if (e) return resolve(null);
                 if (!noUnsend && group.autoUnsend && info?.messageID) {
-                    setTimeout(() => api.unsendMessage(info.messageID, () => {}), (group.unsendDelay || 15) * 1000);
+                    setTimeout(() => api.unsendMessage(info.messageID, () => {}), (group.unsendDelay || 60) * 1000);
                 }
                 resolve(info);
             }, replyID);

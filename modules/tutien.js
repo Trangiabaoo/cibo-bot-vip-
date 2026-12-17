@@ -120,3 +120,16 @@ async function topTutien({ api, event, db }) {
     if (!list.length) return api.sendSafe("📋 Chưa có đạo hữu nào tu tiên.", event.threadID, event.messageID);
     return api.sendSafe(`🏔️ BXH TU TIÊN\n━━━━━━━━━━\n` + list.map((u, i) => `#${i + 1} ${u.name} [${u.tutien.dao}] — ${REALMS[u.tutien.realmIndex]?.name} (Tầng ${u.tutien.level})`).join("\n"), event.threadID, event.messageID);
 }
+
+module.exports.commands.breakthrough = breakthrough;
+module.exports.commands.cultivation = mainTutien;
+module.exports.commands.tuvi = mainTutien;
+
+module.exports.commands.exp = ({ api, event, user }) => {
+  if (!user.tutien?.created) return api.sendSafe("⚠️ Bạn chưa nhập môn! Gõ: !tutien create Chính (hoặc Ma)", event.threadID, event.messageID);
+  const t = user.tutien;
+  const r = REALMS[t.realmIndex] || REALMS[0];
+  const next = REALMS[t.realmIndex + 1];
+  const req = next ? next.reqExp : r.reqExp;
+  return api.sendSafe(`✨ TU VI & KINH NGHIỆM\n• Cảnh giới: ${r.name} (Tầng ${t.level || 1})\n• EXP hiện tại: ${t.exp || 0} / ${req}\n• Trạng thái: ${(t.exp || 0) >= req ? "✅ Đủ EXP! Gõ !breakthrough để đột phá" : "⏳ Tiếp tục tương tác hoặc !tuluyen"}`, event.threadID, event.messageID);
+};

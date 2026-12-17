@@ -86,3 +86,38 @@ async function setBalAdmin({ api, event, args, isBotAdmin }) {
     t.balance = amt; saveDB();
     return api.sendSafe(`✅ Đã đặt số dư của ${t.name} thành ${fmt(amt)} 💎!`, event.threadID, event.messageID);
 }
+
+module.exports.commands.balance = checkBal;
+module.exports.commands.transfer = payUser;
+module.exports.commands.rich = topRich;
+module.exports.commands.coin = ({ api, event, user }) => {
+  return api.sendSafe(`💰 TÀI KHOẢN XU VIP\n• Ví hiện có: ${fmt(user.balance)} Xu\n• Ngân hàng: ${fmt(user.bank)} Xu\n• Tương tác hợp lệ: ${user.validMsgs || 0} tin\n💡 Mốc thưởng: Mỗi 50 tin hợp lệ nhận ngay +500 Xu & +50 EXP!`, event.threadID, event.messageID);
+};
+
+const VIP_SHOP = [
+  { id: 1, name: "Tụ Khí Đan (+300 EXP)", price: 2000, type: "exp", val: 300 },
+  { id: 2, name: "Trúc Cơ Đan (+1000 EXP)", price: 6000, type: "exp", val: 1000 },
+  { id: 3, name: "Hộ Thân Phù VIP", price: 5000, type: "item", val: "Hộ Thân Phù" },
+  { id: 4, name: "Lệnh Bài Chí Tôn", price: 15000, type: "item", val: "Lệnh Bài Chí Tôn" }
+];
+
+module.exports.commands.shop = ({ api, event }) => {
+  const list = VIP_SHOP.map(i => `[${i.id}] ${i.name} — 💎 ${fmt(i.price)} Xu`).join("\n");
+  return api.sendSafe(`🏪 CỬA HÀNG VẬT PHẨM VIP\n━━━━━━━━━━━━━━━━━━\n${list}\n━━━━━━━━━━━━━━━━━━\n🛒 Gõ: !buy <ID> để mua vật phẩm`, event.threadID, event.messageID);
+};
+
+module.exports.commands.buy = ({ api, event, args, user }) => {
+  const id = parseInt(args[0], 10);
+  const item = VIP_SHOP.find(i => i.id === id);
+  if (!item) return api.sendSafe("⚠️ Nhập ID vật phẩm hợp lệ! Gõ !shop để xem.", event.threadID, event.messageID);
+  if ((user.balance || 0) < item.price) return api.sendSafe("❌ Số dư không đủ (không cho phép số dư âm)!", event.threadID, event.messageID);
+  user.balance -= item.price;
+  addTx(user, "-", item.price, `Mua ${item.name}`);
+  if (item.type === "exp" && user.tutien?.created) user.tutien.exp = (user.tutien.exp || 0) + item.val;
+  else {
+    if (!Array.isArray(user.items)) user.items = [];
+    user.items.push({ name: item.val || item.name, boughtAt: Date.now() });
+  }
+  saveDB();
+  return api.sendSafe(`✅ Mua thành công: ${item.name}!\n💰 Số dư còn lại: ${fmt(user.balance)} Xu`, event.threadID, event.messageID);
+};

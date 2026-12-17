@@ -66,3 +66,39 @@ async function handleRent({ api, event, args, prefix, isBotAdmin, db }) {
         return api.sendSafe(`🗑️ Đã xóa hợp đồng thuê của Box ${id}.`, threadID, messageID);
     }
 }
+
+const fs = require("fs");
+const path = require("path");
+const _baseRent = module.exports.commands.rent;
+module.exports.commands.rent = async (ctx) => {
+  const { api, event, args, isOwner, db } = ctx;
+  const sub = (args[0] || "check").toLowerCase();
+  if (!["check", "info"].includes(sub) && !isOwner) return api.sendSafe("⛔ Hệ thống Thuê Bot chỉ dành riêng cho OWNER!", event.threadID, event.messageID);
+  if (sub === "remove") { ctx.args[0] = "del"; return _baseRent(ctx); }
+  if (sub === "price") {
+    if (args[1]) { db.config.rentPrice = args.slice(1).join(" "); saveDB(); }
+    return api.sendSafe(`💎 BẢNG GIÁ THUÊ CIBO BOT VIP:\n${db.config.rentPrice || "30.000đ / 30 ngày (Liên hệ Owner Bảo Trần)"}`, event.threadID, event.messageID);
+  }
+  if (sub === "stats" || sub === "storage") {
+    const total = Object.keys(db.rentals).length;
+    const active = Object.values(db.rentals).filter(r => r.expireAt > Date.now()).length;
+    return api.sendSafe(`📊 THỐNG KÊ THUÊ BOT:\n• Tổng nhóm thuê: ${total} | Đang hoạt động: ${active}\n• Tổng Box lưu trữ: ${Object.keys(db.groups).length} | Users: ${Object.keys(db.users).length}`, event.threadID, event.messageID);
+  }
+  if (sub === "data" || sub === "history") {
+    const logs = (db.logs || []).slice(0, 10).join("\n") || "Chưa có lịch sử giao dịch thuê.";
+    return api.sendSafe(`📜 LỊCH SỬ & DỮ LIỆU THUÊ:\n${logs}`, event.threadID, event.messageID);
+  }
+  if (sub === "backup") {
+    const bk = path.join(__dirname, "../data/rent_backup.json");
+    fs.writeFileSync(bk, JSON.stringify({ rentals: db.rentals, groups: db.groups, users: db.users }, null, 2));
+    return api.sendSafe("💾 Đã sao lưu toàn bộ dữ liệu Thuê Bot & Nhóm thành công!", event.threadID, event.messageID);
+  }
+  if (sub === "restore") {
+    const bk = path.join(__dirname, "../data/rent_backup.json");
+    if (!fs.existsSync(bk)) return api.sendSafe("❌ Chưa có bản sao lưu nào!", event.threadID, event.messageID);
+    const d = JSON.parse(fs.readFileSync(bk, "utf8"));
+    Object.assign(db.rentals, d.rentals); Object.assign(db.groups, d.groups); Object.assign(db.users, d.users); saveDB();
+    return api.sendSafe("♻️ Đã khôi phục dữ liệu Thuê Bot & Nhóm từ bản sao lưu!", event.threadID, event.messageID);
+  }
+  return _baseRent(ctx);
+};

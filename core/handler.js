@@ -47,9 +47,52 @@ async function handleMessage(api, event, modules) {
     const role = await getUserRole(api, threadID, senderID, isGroup);
     if (isGroup && role === "MEMBER" && await checkAntiSpam(api, event, group)) return;
 
-    const prefix = group.prefix || db.config.prefix || "!";
+    
+  if (event.isGroup && !isStaff && !isBotAdmin && !isOwner && group.sec) {
+    const s = group.sec;
+    if (s.banned?.includes(senderID)) { api.removeUserFromGroup(senderID, threadID, () => {}); return; }
+    if (s.muted?.includes(senderID)) { api.sendSafe(`🔇 ${user.name} đang bị MUTE trong nhóm này!`, threadID, event.messageID); return; }
+    if (s.antilink && /(https?:\/\/|www\.|zalo\.me|t\.me|fb\.com)/i.test(text)) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG GỬI LINK!`, threadID, event.messageID); return; }
+    if (s.antitag && Object.keys(event.mentions || {}).length >= 5) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG TAG ALL!`, threadID, event.messageID); return; }
+    const atts = event.attachments || [];
+    if (s.antisticker && atts.some(a => a.type === "sticker")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Sticker!", threadID, event.messageID);
+    if (s.antiimage && atts.some(a => a.type === "photo")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Hình ảnh!", threadID, event.messageID);
+    if (s.antivideo && atts.some(a => a.type === "video")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Video!", threadID, event.messageID);
+  }
+
+  const prefix = group.prefix || db.config.prefix || "!";
     const text = (body || "").trim();
-    if (!text.startsWith(prefix)) {
+      if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, db.config.owners.includes(senderID), prefix)) return;
+  
+  if (event.isGroup && text && !text.startsWith(prefix)) {
+    const now = Date.now();
+    if (now - (user.lastValidInteract || 0) >= 30000) {
+      user.lastValidInteract = now;
+      user.validMsgs = (user.validMsgs || 0) + 1;
+      user.balance = (user.balance || 0) + 50;
+      if (user.tutien?.created) user.tutien.exp = (user.tutien.exp || 0) + 10;
+      if (user.validMsgs % 50 === 0) {
+        user.balance += 500;
+        if (user.tutien?.created) user.tutien.exp += 50;
+        api.sendSafe(`🎉 Chúc mừng ${user.name} đạt mốc ${user.validMsgs} tương tác hợp lệ! Thưởng +500 Xu & +50 EXP!`, threadID);
+      }
+      saveDB();
+    }
+  }
+
+  
+  if (event.isGroup && event.mentions && Object.keys(event.mentions).length && !text.startsWith(prefix)) {
+    const taggedIds = Object.keys(event.mentions);
+    const ownerHit = taggedIds.find(id => db.config.owners.includes(id));
+    if (ownerHit && db.ownerShortcut?.videoUrl && modules.shortcut?.commands?.owner) {
+      modules.shortcut.commands.owner({ api, event, args: [], isOwner: false, db });
+    } else if (group.qtvList) {
+      const qtvHit = taggedIds.find(id => group.qtvList[id]);
+      if (qtvHit && modules.shortcut?.commands?.qtv) modules.shortcut.commands.qtv({ api, event, args: [], prefix, isStaff: false, group });
+    }
+  }
+
+  if (!text.startsWith(prefix)) {
         if (group.botEnabled && !db.config.disabledModules.includes("ai") && !group.disabledModules.includes("ai")) {
             const matched = db.config.autoReplies.find(r => text.toLowerCase().includes(r.keyword.toLowerCase()));
             if (matched) return api.sendSafe(matched.reply, threadID, event.messageID);

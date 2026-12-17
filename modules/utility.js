@@ -62,3 +62,42 @@ async function wikiSearch({ api, event, args }) {
     } catch (_) {}
     return api.sendSafe("❌ Không tìm thấy thông tin!", event.threadID, event.messageID);
 }
+
+module.exports.commands.translate = translateTxt;
+module.exports.commands.date = showTime;
+
+module.exports.commands.ping = async ({ api, event }) => {
+  const t0 = Date.now();
+  const info = await api.sendSafe("🏓 Đang đo độ trễ...", event.threadID, event.messageID);
+  const ms = Date.now() - t0;
+  return api.sendSafe(`⚡ PONG! Tốc độ phản hồi: ${ms}ms (Proxy VN Active)`, event.threadID, info?.messageID || event.messageID);
+};
+
+module.exports.commands.info = ({ api, event, prefix }) => {
+  return api.sendSafe(`🖤❤️💛 CIBO BOT VIP 🖤❤️💛\n✦ PEAK SUPREME EDITION ✦\n• Prefix: ${prefix}\n• Engine: Node.js + ws3-fca + Proxy VN\n• Gõ ${prefix}menu để mở bảng điều khiển`, event.threadID, event.messageID);
+};
+
+module.exports.commands.random = ({ api, event, args }) => {
+  const raw = args.join(" ");
+  if (raw.includes(",")) {
+    const items = raw.split(",").map(s => s.trim()).filter(Boolean);
+    const pick = items[Math.floor(Math.random() * items.length)];
+    return api.sendSafe(`🎲 Kết quả ngẫu nhiên: ${pick}`, event.threadID, event.messageID);
+  }
+  const min = parseInt(args[0]) || 1, max = parseInt(args[1]) || 100;
+  const val = Math.floor(Math.random() * (max - min + 1)) + min;
+  return api.sendSafe(`🎲 Số ngẫu nhiên (${min}-${max}): ${val}`, event.threadID, event.messageID);
+};
+
+module.exports.commands.weather = async ({ api, event, args }) => {
+  const city = args.join(" ") || "Ho Chi Minh";
+  try {
+    const res = await axios.get(`https://wttr.in{encodeURIComponent(city)}?format=j1`, { timeout: 10000 });
+    const cur = res.data?.current_condition?.[0];
+    if (!cur) return api.sendSafe("❌ Không tìm thấy địa điểm này!", event.threadID, event.messageID);
+    const desc = cur.lang_vi?.[0]?.value || cur.weatherDesc?.[0]?.value || "";
+    return api.sendSafe(`🌤️ THỜI TIẾT: ${city.toUpperCase()}\n• Nhiệt độ: ${cur.temp_C}°C (Cảm giác: ${cur.FeelsLikeC}°C)\n• Trạng thái: ${desc}\n• Độ ẩm: ${cur.humidity}% | Gió: ${cur.windspeedKmph} km/h`, event.threadID, event.messageID);
+  } catch (_) {
+    return api.sendSafe("❌ Lỗi kết nối máy chủ thời tiết!", event.threadID, event.messageID);
+  }
+};

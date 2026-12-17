@@ -69,3 +69,33 @@ async function handleBackup({ api, event, isBotAdmin }) {
     saveDB();
     return api.sendSafe("💾 Đã kích hoạt sao lưu dữ liệu thành công!", event.threadID, event.messageID);
 }
+
+module.exports.commands.admin = async ({ api, event, args, isOwner, db }) => {
+  const sub = (args[0] || "list").toLowerCase();
+  const list = db.config.admins || [];
+  if (sub === "list") {
+    const out = list.length ? list.map((id, i) => `${i + 1}. ${id}`).join("\n") : "Chưa có Admin phụ nào.";
+    return api.sendSafe(`👑 DANH SÁCH ADMIN BOT:\n${out}`, event.threadID, event.messageID);
+  }
+  if (!isOwner) return api.sendSafe("⛔ Chỉ Owner mới được cấp/gỡ quyền Admin!", event.threadID, event.messageID);
+  const target = Object.keys(event.mentions || {})[0] || (args[1] || "").replace(/\D/g, "");
+  if (!target) return api.sendSafe("⚠️ Hãy @tag hoặc nhập UID!", event.threadID, event.messageID);
+  if (sub === "add") {
+    if (!list.includes(target)) { list.push(target); db.config.admins = list; saveDB(); }
+    return api.sendSafe(`✅ Đã thêm Admin Bot: ${target}`, event.threadID, event.messageID);
+  }
+  if (sub === "remove" || sub === "del") {
+    db.config.admins = list.filter(id => id !== target); saveDB();
+    return api.sendSafe(`🗑️ Đã gỡ Admin Bot: ${target}`, event.threadID, event.messageID);
+  }
+};
+
+module.exports.commands.owner = ({ api, event, db }) => {
+  const owners = (db.config.owners || []).join(", ");
+  return api.sendSafe(`👑 OWNER CIBO BOT VIP:\n• Tên: Bảo Trần\n• UID: ${owners}\n• Phiên bản: PEAK SUPREME EDITION`, event.threadID, event.messageID);
+};
+
+module.exports.commands.permission = ({ api, event, role, isOwner, isBotAdmin, isStaff }) => {
+  return api.sendSafe(`🛡️ QUYỀN HẠN CỦA BẠN:\n• Vai trò: ${role}\n• Owner: ${isOwner ? "✅" : "❌"} | Admin Bot: ${isBotAdmin ? "✅" : "❌"} | QTV Box: ${isStaff ? "✅" : "❌"}`, event.threadID, event.messageID);
+};
+module.exports.commands.perm = module.exports.commands.permission;
