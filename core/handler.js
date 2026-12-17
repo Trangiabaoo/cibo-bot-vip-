@@ -48,7 +48,7 @@ async function handleMessage(api, event, modules) {
     if (isGroup && role === "MEMBER" && await checkAntiSpam(api, event, group)) return;
 
     
-  if (event.isGroup && !isStaff && !isBotAdmin && !isOwner && group.sec) {
+  if (event.isGroup && !db.config.owners.includes(senderID) && !db.config.admins.includes(senderID) && !group.qtvList?.[senderID] && group.sec) {
     const s = group.sec;
     if (s.banned?.includes(senderID)) { api.removeUserFromGroup(senderID, threadID, () => {}); return; }
     if (s.muted?.includes(senderID)) { api.sendSafe(`🔇 ${user.name} đang bị MUTE trong nhóm này!`, threadID, event.messageID); return; }
