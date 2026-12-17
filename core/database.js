@@ -42,7 +42,7 @@ async function initDatabase() {
             const res = await axios.get(`https://jsonbin.io{process.env.JSONBIN_ID}/latest`, {
                 headers: { "X-Master-Key": process.env.JSONBIN_KEY }
             });
-            if (res.data?.record?.users) {
+            if (res.data?.record?.config) {
                 db = { ...defaultData, ...res.data.record };
                 fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
             }
