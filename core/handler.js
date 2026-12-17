@@ -154,8 +154,9 @@ async function handleMessage(api, event, modules) {
 
   if (!text.startsWith(prefix)) return;
   const args = text.slice(prefix.length).trim().split(/\s+/);
-  const commandName = (args.shift() || "").toLowerCase();
+  let commandName = (args.shift() || "").toLowerCase();
   if (!commandName) return;
+  if (commandName === "addmin") commandName = "admin";
 
   const isStaff = ["OWNER", "ADMIN_BOT", "QTV_BOX"].includes(role);
   const isBotAdmin = ["OWNER", "ADMIN_BOT"].includes(role);
@@ -199,7 +200,7 @@ async function handleMessage(api, event, modules) {
   }
 
   const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];
-  if (isGroup && !isBotAdmin && !freeCommands.includes(commandName)) {
+  if (false && isGroup && !isBotAdmin && !freeCommands.includes(commandName)) {
     const rental = db.rentals?.[threadID];
     if (!rental || rental.expireAt < Date.now()) {
       return api.sendSafe(`⏳ NHÓM CHƯA THUÊ BOT HOẶC ĐÃ HẾT HẠN!\n🆔 ID Box: ${threadID}\n👉 Gõ ${prefix}owner để liên hệ kích hoạt.`, threadID, event.messageID);

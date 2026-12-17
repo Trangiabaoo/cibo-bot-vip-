@@ -1,36 +1,44 @@
-async function normalizeMentions(api, event, group, prefix = "!") {
-  const raw = event.mentions, fixed = {};
-  if (Array.isArray(raw)) raw.forEach(m => { if (m?.id) fixed[String(m.id)] = m.tag || "@Thành viên"; });
-  else if (raw && typeof raw === "object") {
-    for (const [k, v] of Object.entries(raw)) {
-      if (v?.id) fixed[String(v.id)] = v.tag || "@Thành viên";
-      else if (/^\d+$/.test(k)) fixed[k] = typeof v === "string" ? v : "@Thành viên";
+const { getDB } = require("./database");
+
+async function normalizeMentions(api, event, group, prefix) {
+  if (!event.mentions) event.mentions = {};
+  if (Object.keys(event.mentions).length > 0) return;
+  const body = (event.body || "").trim();
+  if (!body.startsWith(prefix)) return;
+
+  if (event.messageReply?.senderID) {
+    const rUid = String(event.messageReply.senderID);
+    event.mentions[rUid] = "@" + rUid;
+    return;
+  }
+
+  const atIdx = body.indexOf("@");
+  if (atIdx === -1) return;
+  const query = body.slice(atIdx + 1).trim().toLowerCase();
+  if (!query) return;
+
+  const db = getDB();
+  let foundUid = "";
+  let foundName = "";
+
+  for (const [uid, u] of Object.entries(db.users || {})) {
+    if (u?.name && (query.includes(u.name.toLowerCase()) || u.name.toLowerCase().includes(query))) {
+      foundUid = String(uid); foundName = u.name; break;
     }
   }
-  const body = (event.body || "").trim();
-  const isCmd = body.startsWith(prefix);
-  if (!Object.keys(fixed).length && isCmd && event.messageReply?.senderID) {
-    const r = String(event.messageReply.senderID);
-    if (r && r !== String(global.BOT_STATUS?.botID || "") && r !== String(event.senderID)) fixed[r] = "@Thành viên";
-  }
-  if (!Object.keys(fixed).length && body.includes("@") && event.isGroup) {
-    const owners = require("./database").getDB().config?.owners || [];
-    const qtvIds = Object.keys(group?.qtvList || {});
-    const aliases = [];
+
+  if (!foundUid && event.isGroup) {
     try {
-      const ti = await api.getThreadInfo(event.threadID);
-      (ti?.userInfo || []).forEach(u => { if (u.id && u.name) aliases.push([String(u.id), u.name]); });
-      Object.entries(ti?.nicknames || {}).forEach(([u, nick]) => { if (u && nick) aliases.push([String(u), nick]); });
+      const ti = await new Promise(r => api.getThreadInfo(event.threadID, (e, d) => r(e ? null : d)));
+      const hit = (ti?.userInfo || []).find(u => u?.name && (query.includes(u.name.toLowerCase()) || u.name.toLowerCase().includes(query)));
+      if (hit) { foundUid = String(hit.id); foundName = hit.name; }
     } catch (_) {}
-    Object.entries(group?.interact?.names || {}).forEach(([u, n]) => { if (u && n) aliases.push([String(u), n]); });
-    const lower = body.toLowerCase();
-    const m = aliases.filter(([, n]) => n && lower.includes("@" + n.toLowerCase()));
-    const isKickOrBan = /^!(kick|ban)\b/i.test(body);
-    const p = isKickOrBan
-      ? (m.find(([u]) => !owners.includes(u)) || m[0])
-      : (m.find(([u]) => owners.includes(u) || qtvIds.includes(u)) || m[0]);
-    if (p) fixed[p[0]] = "@" + p[1];
   }
-  event.mentions = fixed;
+
+  if (foundUid) {
+    event.mentions[foundUid] = "@" + (foundName || query);
+    event.body = body.slice(0, atIdx) + foundUid;
+  }
 }
+
 module.exports = { normalizeMentions };
