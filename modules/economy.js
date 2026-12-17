@@ -59,7 +59,7 @@ async function payUser({ api, event, args, user }) {
     if (!m.length || m[0] === event.senderID) return api.sendSafe("⚠️ Hãy @tag người nhận hợp lệ!", event.threadID, event.messageID);
     const amt = parseInt(args.find(a => /^\d+$/.test(a)), 10);
     if (isNaN(amt) || amt <= 0 || user.balance < amt) return api.sendSafe("❌ Số tiền không hợp lệ hoặc không đủ!", event.threadID, event.messageID);
-    const target = getUser(m[0], (event.mentions[m[0]] || "Đạo hữu").replace(/^@/, ""));
+    const target = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""));
     user.balance -= amt; target.balance += amt;
     addTx(user, "-", amt, `Chuyển cho ${target.name}`); addTx(target, "+", amt, `Nhận từ ${user.name}`); saveDB();
     return api.sendSafe(`💸 Đã chuyển ${fmt(amt)} 💎 cho ${target.name}!`, event.threadID, event.messageID);
@@ -97,7 +97,7 @@ async function setBalAdmin({ api, event, args, isBotAdmin }) {
     if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner/Admin Bot!", event.threadID, event.messageID);
     const m = Object.keys(event.mentions || {}), amt = parseInt(args.find(a => /^\d+$/.test(a)), 10);
     if (!m.length || isNaN(amt)) return api.sendSafe("⚠️ Dùng: !setbal @tag <số tiền>", event.threadID, event.messageID);
-    const t = getUser(m[0], (event.mentions[m[0]] || "Đạo hữu").replace(/^@/, ""));
+    const t = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""));
     t.balance = amt; saveDB();
     return api.sendSafe(`✅ Đã đặt số dư của ${t.name} thành ${fmt(amt)} 💎!`, event.threadID, event.messageID);
 }

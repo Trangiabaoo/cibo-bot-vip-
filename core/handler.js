@@ -192,7 +192,7 @@ async function handleMessage(api, event, modules) {
     group.qtvList = group.qtvList || {}; group.qtvList[uid] = group.qtvList[uid] || true;
     group.admins = [...new Set([...(group.admins || []).map(String).filter(x => /^\d+$/.test(x)), uid])];
     saveDB();
-    let qName = db.users?.[uid]?.name; if (!qName || qName === "Đạo Hữu") { try { const ui = await api.getUserInfo(uid); qName = ui?.[uid]?.name || uid; if (db.users?.[uid]) { db.users[uid].name = qName; saveDB(); } } catch {} } return api.sendSafe("✅ Đã thêm QTV: " + qName + " (" + uid + ")", threadID, event.messageID);
+    let qName = db.users?.[uid]?.name; if (!qName || qName === "Thành viên") { try { const ui = await api.getUserInfo(uid); qName = ui?.[uid]?.name || uid; if (db.users?.[uid]) { db.users[uid].name = qName; saveDB(); } } catch {} } return api.sendSafe("✅ Đã thêm QTV: " + qName + " (" + uid + ")", threadID, event.messageID);
   }
   if ((commandName === "delqtv" || (commandName === "qtv" && args[0] === "remove")) && isStaff) {
     const uid = await findUid(commandName === "qtv" ? args.slice(1) : args);
@@ -204,7 +204,7 @@ async function handleMessage(api, event, modules) {
   }
   if (commandName === "listqtv" || (commandName === "qtv" && args[0] === "list")) {
     const ids = [...new Set([...(group.admins || []), ...Object.keys(group.qtvList || {})].map(String).filter(x => /^\d+$/.test(x)))];
-    return api.sendSafe(ids.length ? "👑 QTV BOX:\n" + ids.map((x, i) => (i + 1) + ". " + (db.users?.[x]?.name || "QTV") + " (" + x + ")").join("\n") : "📋 Trống.", threadID, event.messageID);
+    if (!ids.length) return api.sendSafe("📋 Trống.", threadID, event.messageID); const out = []; for (let i = 0; i < ids.length; i++) { const x = ids[i]; let nm = db.users?.[x]?.name; if (!nm || nm === "Thành viên") { try { const ui = await api.getUserInfo(x); nm = ui?.[x]?.name || x; if (db.users?.[x]) db.users[x].name = nm; } catch { nm = x; } } out.push((i + 1) + ". " + nm + " (" + x + ")"); } saveDB(); return api.sendSafe("👑 QTV BOX:\n" + out.join("\n"), threadID, event.messageID);
   }
 
   const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];

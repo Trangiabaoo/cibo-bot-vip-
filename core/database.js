@@ -104,14 +104,14 @@ function getGroup(threadID) {
     return db.groups[threadID];
 }
 
-function getUser(uid, name = "Đạo Hữu") {
+function getUser(uid, name = "Thành viên") {
     if (!db.users[uid]) {
         db.users[uid] = {
             uid, name, balance: 1000, bank: 0, transactions: [], gamePoints: 0, lastDaily: 0, lastWork: 0,
             tutien: { created: false, dao: "Chính Đạo", realmIndex: 0, level: 1, exp: 0, hp: 150, atk: 30, def: 15, weapon: "Mộc Kiếm", armor: "Bố Y", inventory: [], lastCultivate: 0 }
         };
         saveDB();
-    } else if (name && name !== "Đạo Hữu" && db.users[uid].name !== name) {
+    } else if (name && name !== "Thành viên" && db.users[uid].name !== name) {
         db.users[uid].name = name;
         saveDB();
     }
