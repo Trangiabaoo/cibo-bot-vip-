@@ -102,3 +102,18 @@ module.exports.commands.rent = async (ctx) => {
   }
   return _baseRent(ctx);
 };
+
+const _v3Rent = module.exports.commands.rent;
+module.exports.commands.rent = async (ctx) => {
+  const { api, event, args, isOwner, db } = ctx;
+  const sub = (args[0] || "check").toLowerCase();
+  if (sub === "id") return api.sendSafe(`🆔 ID Box hiện tại của bạn là:\n${event.threadID}`, event.threadID, event.messageID);
+  if (sub === "boxes" && isOwner) {
+    const entries = Object.entries(db.groups || {});
+    if (!entries.length) return api.sendSafe("📭 Bot chưa ghi nhận dữ liệu nhóm nào.", event.threadID, event.messageID);
+    const list = entries.map(([id, g], i) => `${i + 1}. ${g.name || "Nhóm chưa rõ tên"}\n   🆔 ID: ${id}`).join("\n");
+    return api.sendSafe(`📦 DANH SÁCH ID CÁC BOX BOT ĐANG Ở (${entries.length}):\n━━━━━━━━━━━━━━━━━━\n${list}`, event.threadID, event.messageID, true);
+  }
+  return _v3Rent(ctx);
+};
+module.exports.commands.thue = module.exports.commands.rent;
