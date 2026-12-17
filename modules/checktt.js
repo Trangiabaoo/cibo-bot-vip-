@@ -34,11 +34,11 @@ async function go(c, m) {
 async function show({ api, event, group }, m) {
   const { threadID: t, messageID: mid, senderID: sid } = event;
   if (!group.interact) group.interact = { keys: keys(), users: {}, names: {} };
-  await names(api, t, group);
+  const inf = await names(api, t, group); const botId = String(api.getCurrentUserID()); (inf?.userInfo || []).forEach(u => { const uid = String(u.id); if (uid && uid !== botId && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
   const T = { day: "TƯƠNG TÁC NGÀY", week: "TƯƠNG TÁC TUẦN", month: "TƯƠNG TÁC THÁNG", all: "TƯƠNG TÁC TỔNG" };
   const l = Object.entries(group.interact.users).map(([id, s]) => ({ id, n: group.interact.names[id] || id, c: s[m] || 0 })).sort((a, b) => b.c - a.c);
   let msg = `📊 ══『 ${T[m]} 』══ 📊\n💬 Tổng: ${l.reduce((a, b) => a + b.c, 0)} tin\n────────────────────\n`;
-  l.slice(0, 20).forEach((u, i) => { msg += `${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1 + "."} ${u.n}: ${u.c} tin\n`; });
+  l.forEach((u, i) => { msg += `${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1 + "."} ${u.n}: ${u.c} tin\n`; });
   const r = l.findIndex(x => x.id === sid) + 1;
   msg += `────────────────────\n👤 Hạng bạn: #${r || "-"} (${(group.interact.users[sid] || {})[m] || 0} tin)\n💡 !profile [@tag/reply] xem hồ sơ`;
   return api.sendSafe(msg, t, mid);
