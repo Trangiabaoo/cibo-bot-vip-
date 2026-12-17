@@ -90,11 +90,13 @@ async function handleMessage(api, event, modules) {
     const taggedIds = Object.keys(event.mentions);
     const ownerHit = taggedIds.find(id => db.config.owners.includes(id));
     if (ownerHit && (db.ownerShortcut?.videoUrl || db.ownerShortcut?.message) && modules.shortcut?.commands?.owner) {
-      modules.shortcut.commands.owner({ api, event, args: [], isOwner: false, isTagTrigger: true, db });
-    } else if (group.qtvList) {
-      const qtvHit = taggedIds.find(id => group.qtvList[id]);
-      if (qtvHit && modules.shortcut?.commands?.qtv) modules.shortcut.commands.qtv({ api, event, args: [], prefix, isStaff: false, group });
-    }
+        await modules.shortcut.commands.owner({ api, event, args: [], isBotAdmin: false, isTagTrigger: true, db, group });
+      } else if (group.qtvList) {
+        const qtvHit = taggedIds.find(id => group.qtvList[id]);
+        if (qtvHit && modules.shortcut?.commands?.qtv) {
+          await modules.shortcut.commands.qtv({ api, event, args: [], isStaff: false, group, isTagTrigger: true, targetQtvId: qtvHit });
+        }
+      }
   }
 
   if (!text.startsWith(prefix)) {
