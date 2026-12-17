@@ -57,6 +57,13 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
     return [...new Set([...raw.map(a => String(a?.id || a?.userID || a)), ...uAdmin])].filter(x => x && x !== "undefined" && x !== "[object Object]");
   };
   const ti = await getInfoSafe(api, threadID);
+  if (ti && !ti.adminIDs?.length && typeof api.getThreadList === "function") {
+    try {
+      const list = await new Promise(r => api.getThreadList(20, null, [], (e, l) => r(e ? [] : l)));
+      const found = (list || []).find(x => String(x.threadID) === String(threadID) || String(x.threadID) === String(ti.parentThreadID || ti.communityThreadID));
+      if (found?.adminIDs?.length) ti.adminIDs = found.adminIDs;
+    } catch (_) {}
+  }
   let allIds = extractAdmins(ti);
   const parentId = ti?.parentThreadID || ti?.communityThreadID || ti?.folderId;
   if (parentId) {
