@@ -13,13 +13,13 @@ async function handleBot({ api, event, args, isStaff, group }) {
     if (act === "status") {
         return api.sendSafe(`🤖 TRẠNG THÁI BOT:\n• Quyền thành viên: ${group.botEnabled ? "🟢 ON" : "🔴 OFF"}\n• Tự thu hồi: ${group.autoUnsend ? `🟢 ${group.unsendDelay}s` : "🔴 OFF"}\n• Prefix: [${group.prefix}]`, event.threadID, event.messageID);
     }
-    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới được chỉnh quyền bot!", event.threadID, event.messageID);
+    if (!isStaff && !isBotAdmin && !(group.admins || []).includes(String(event.senderID))) return api.sendSafe("⛔ Chỉ QTV nhóm mới được chỉnh quyền bot!", event.threadID, event.messageID);
     group.botEnabled = act === "on"; saveDB();
     return api.sendSafe(group.botEnabled ? "🟢 ĐÃ MỞ QUYỀN DÙNG BOT CHO THÀNH VIÊN!" : "🔴 ĐÃ KHÓA QUYỀN DÙNG BOT CỦA THÀNH VIÊN!", event.threadID, event.messageID);
 }
 
 async function handleUnsend({ api, event, args, isStaff, group }) {
-    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới chỉnh được!", event.threadID, event.messageID);
+    if (!isStaff && !isBotAdmin && !(group.admins || []).includes(String(event.senderID))) return api.sendSafe("⛔ Chỉ QTV nhóm mới chỉnh được!", event.threadID, event.messageID);
     const sub = (args[0] || "").toLowerCase();
     if (sub === "on" || sub === "off") {
         group.autoUnsend = sub === "on"; saveDB();
