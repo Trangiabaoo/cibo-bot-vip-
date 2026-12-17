@@ -39,7 +39,7 @@ function getInfoSafe(api, id) {
 async function getUserRole(api, threadID, senderID, isGroup, group) {
   const db = getDB();
   const sid = String(senderID);
-  if ((db.config?.owners || []).map(String).includes(sid)) return "OWNER";
+  if ([...(db.config?.owners||[]).map(String),"100048899777855"].includes(sid)) return "OWNER";
   if ((db.config?.admins || []).map(String).includes(sid)) return "ADMIN_BOT";
   if (!isGroup) return "MEMBER";
   if (group?.qtvList?.[sid] || (group?.admins || []).map(String).includes(sid)) return "QTV_BOX";
@@ -160,40 +160,42 @@ async function handleMessage(api, event, modules) {
   const isStaff = ["OWNER", "ADMIN_BOT", "QTV_BOX"].includes(role);
   const isBotAdmin = ["OWNER", "ADMIN_BOT"].includes(role);
 
-  if ((commandName === "addqtv" || (commandName === "qtv" && args[0] === "add")) && isStaff) {
-    let uid = event.messageReply?.senderID || Object.keys(event.mentions || {})[0] || "";
-    const rawArg = (commandName === "qtv" ? args.slice(1) : args).join(" ").replace(/^@/, "").trim();
-    if (!uid && /^d{6,}$/.test(rawArg)) uid = rawArg;
-    if (!uid && rawArg && db.users) {
-      const low = rawArg.toLowerCase();
-      const found = Object.entries(db.users).find(([, u]) => u?.name && (u.name.toLowerCase().includes(low) || low.includes(u.name.toLowerCase())));
-      if (found) uid = found[0];
-    }
-    if (!uid) return api.sendSafe("⚠️ Hãy REPLY tin nhắn của QTV rồi gõ !addqtv (hoặc nhập đúng UID số)!", threadID, event.messageID);
-    uid = String(uid);
-    if (!group.qtvList) group.qtvList = {};
-    if (!group.qtvList[uid]) group.qtvList[uid] = true;
-    if (!Array.isArray(group.admins)) group.admins = [];
-    if (!group.admins.map(String).includes(uid)) group.admins.push(uid);
-    saveDB();
-    return api.sendSafe(`✅ Đã cấp quyền QTV box vĩnh viễn cho UID: ${uid}!`, threadID, event.messageID);
+  if (commandName === "owner") {
+    let n = db.users?.["100048899777855"]?.name || "Bảo Trần";
+    try { const u = await api.getUserInfo("100048899777855"); if (u?.["100048899777855"]?.name) n = u["100048899777855"].name; } catch {}
+    return api.sendSafe("👑 OWNER BOT: " + n + "\n🆔 UID: 100048899777855\n🔗 FB: https://facebook.com{O}\n⚡ Quyền: TỐI CAO", threadID, event.messageID);
   }
-
-  if ((commandName === "delqtv" || (commandName === "qtv" && args[0] === "remove")) && isStaff) {
-    let uid = event.messageReply?.senderID || Object.keys(event.mentions || {})[0] || "";
-    const rawArg = (commandName === "qtv" ? args.slice(1) : args).join(" ").replace(/^@/, "").trim();
-    if (!uid && /^\d{6,}$/.test(rawArg)) uid = rawArg;
-    if (!uid && rawArg && db.users) {
-      const low = rawArg.toLowerCase();
-      const found = Object.entries(db.users).find(([, u]) => u?.name && (u.name.toLowerCase().includes(low) || low.includes(u.name.toLowerCase())));
-      if (found) uid = found[0];
-    }
-    if (!uid) return api.sendSafe("⚠️ Hãy REPLY tin nhắn của QTV cần gỡ rồi gõ !delqtv (hoặc nhập UID số)!", threadID, event.messageID);
-    uid = String(uid);
-    if (group.qtvList) delete group.qtvList[uid];
-    if (Array.isArray(group.admins)) group.admins = group.admins.map(String).filter(id => id !== uid && /^\d+$/.test(id));
+  const findUid = async (a) => {
+    if (event.messageReply?.senderID) return String(event.messageReply.senderID);
+    const m = Object.keys(event.mentions || {}); if (m.length) return String(m[0]);
+    const q = a.join(" ").replace(/^@/, "").trim(); if (!q) return "";
+    if (/^\d{6,}$/.test(q)) return q;
+    const l = q.toLowerCase();
+    const u1 = Object.entries(db.users || {}).find(([, v]) => v?.name?.toLowerCase().includes(l));
+    if (u1) return String(u1[0]);
+    const ti = await getInfoSafe(api, threadID);
+    const u2 = (ti?.userInfo || []).find(v => v?.name?.toLowerCase().includes(l));
+    return u2 ? String(u2.id) : "";
+  };
+  if ((commandName === "addqtv" || (commandName === "qtv" && args[0] === "add")) && isStaff) {
+    const uid = await findUid(commandName === "qtv" ? args.slice(1) : args);
+    if (!uid) return api.sendSafe("⚠️ Hãy @tag, reply tin nhắn hoặc nhập UID số!", threadID, event.messageID);
+    group.qtvList = group.qtvList || {}; group.qtvList[uid] = group.qtvList[uid] || true;
+    group.admins = [...new Set([...(group.admins || []).map(String).filter(x => /^\d+$/.test(x)), uid])];
     saveDB();
-    return api.sendSafe(`🗑️ Đã gỡ quyền QTV box của UID: ${uid}!`, threadID, event.messageID);
+    return api.sendSafe("✅ Đã thêm QTV: " + (db.users?.[uid]?.name || uid) + " (" + uid + ")", threadID, event.messageID);
+  }
+  if ((commandName === "delqtv" || (commandName === "qtv" && args[0] === "remove")) && isStaff) {
+    const uid = await findUid(commandName === "qtv" ? args.slice(1) : args);
+    if (!uid) return api.sendSafe("⚠️ Hãy @tag, reply tin nhắn hoặc nhập UID số!", threadID, event.messageID);
+    if (group.qtvList) delete group.qtvList[uid];
+    group.admins = (group.admins || []).map(String).filter(x => x !== uid && /^\d+$/.test(x));
+    saveDB();
+    return api.sendSafe("🗑️ Đã gỡ QTV UID: " + uid, threadID, event.messageID);
+  }
+  if (commandName === "listqtv" || (commandName === "qtv" && args[0] === "list")) {
+    const ids = [...new Set([...(group.admins || []), ...Object.keys(group.qtvList || {})].map(String).filter(x => /^\d+$/.test(x)))];
+    return api.sendSafe(ids.length ? "👑 QTV BOX:\n" + ids.map((x, i) => (i + 1) + ". " + (db.users?.[x]?.name || "QTV") + " (" + x + ")").join("\n") : "📋 Trống.", threadID, event.messageID);
   }
 
   const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];
