@@ -89,14 +89,11 @@ async function handleMessage(api, event, modules) {
   if (event.isGroup && event.mentions && Object.keys(event.mentions).length && !text.startsWith(prefix)) {
     const taggedIds = Object.keys(event.mentions);
     const ownerHit = taggedIds.find(id => db.config.owners.includes(id));
-    if (ownerHit && (db.ownerShortcut?.videoUrl || db.ownerShortcut?.message) && modules.shortcut?.commands?.owner) {
-        await modules.shortcut.commands.owner({ api, event, args: [], isBotAdmin: false, isTagTrigger: true, db, group });
-      } else if (group.qtvList) {
-        const qtvHit = taggedIds.find(id => group.qtvList[id]);
-        if (qtvHit && modules.shortcut?.commands?.qtv) {
-          await modules.shortcut.commands.qtv({ api, event, args: [], isStaff: false, group, isTagTrigger: true, targetQtvId: qtvHit });
-        }
-      }
+    const allTags = Object.keys(event.mentions || {});
+      const oHit = allTags.find(id => (db.config.owners || []).includes(String(id)));
+      const qHit = allTags.find(id => group.qtvList?.[String(id)]);
+      if (oHit && modules.shortcut?.triggerTag) await modules.shortcut.triggerTag(api, event, group, db, String(oHit), true);
+      else if (qHit && modules.shortcut?.triggerTag) await modules.shortcut.triggerTag(api, event, group, db, String(qHit), false);
   }
 
   if (!text.startsWith(prefix)) {
