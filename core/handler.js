@@ -43,29 +43,37 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
   if ((db.config?.admins || []).map(String).includes(sid)) return "ADMIN_BOT";
   if (!isGroup) return "MEMBER";
   if (group?.qtvList?.[sid] || (group?.admins || []).map(String).includes(sid)) return "QTV_BOX";
-  if (group?._fbAdmins && Date.now() - (group._fbAdminsTime || 0) < 600000) {
+  if (group?._fbAdmins?.length && Date.now() - (group._fbAdminsTime || 0) < 300000) {
     if (group._fbAdmins.includes(sid)) return "QTV_BOX";
   }
+  const extractAdmins = (t) => {
+    if (!t) return [];
+    let raw = [];
+    if (Array.isArray(t.adminIDs)) raw.push(...t.adminIDs);
+    else if (t.adminIDs && typeof t.adminIDs === "object") raw.push(...Object.keys(t.adminIDs));
+    if (Array.isArray(t.admin_ids)) raw.push(...t.admin_ids);
+    if (Array.isArray(t.threadAdmins)) raw.push(...t.threadAdmins);
+    const uAdmin = (t.userInfo || []).filter(u => u?.isAdmin || u?.admin || u?.type === "ADMIN").map(u => String(u.id || u.userID));
+    return [...new Set([...raw.map(a => String(a?.id || a?.userID || a)), ...uAdmin])].filter(x => x && x !== "undefined" && x !== "[object Object]");
+  };
   const ti = await getInfoSafe(api, threadID);
-  if (ti) {
-    let admins = Array.isArray(ti.adminIDs) ? ti.adminIDs : (ti.adminIDs && typeof ti.adminIDs === "object" ? Object.keys(ti.adminIDs) : []);
-    if (!admins.length && ti.parentThreadID) {
-      const pti = await getInfoSafe(api, ti.parentThreadID);
-      if (Array.isArray(pti?.adminIDs)) admins = pti.adminIDs;
-    }
-    const extra = (ti.userInfo || []).filter(u => u?.isAdmin).map(u => String(u.id));
-    const allIds = [...new Set([...admins.map(a => String(a?.id || a)), ...extra])].filter(Boolean);
-    if (group) {
-      group._fbAdmins = allIds;
-      group._fbAdminsTime = Date.now();
-      if (allIds.includes(sid)) {
-        if (!Array.isArray(group.admins)) group.admins = [];
-        if (!group.admins.map(String).includes(sid)) { group.admins.push(sid); saveDB(); }
-        return "QTV_BOX";
-      }
-    } else if (allIds.includes(sid)) return "QTV_BOX";
+  let allIds = extractAdmins(ti);
+  const parentId = ti?.parentThreadID || ti?.communityThreadID || ti?.folderId;
+  if (parentId) {
+    const pti = await getInfoSafe(api, parentId);
+    allIds = [...new Set([...allIds, ...extractAdmins(pti)])];
   }
-  return "MEMBER";
+  if (group && allIds.length > 0) {
+    group._fbAdmins = allIds;
+    group._fbAdminsTime = Date.now();
+    if (!Array.isArray(group.admins)) group.admins = [];
+    let changed = false;
+    for (const id of allIds) {
+      if (!group.admins.map(String).includes(id)) { group.admins.push(id); changed = true; }
+    }
+    if (changed) saveDB();
+  }
+  return allIds.includes(sid) ? "QTV_BOX" : "MEMBER";
 }
 
 async function handleMessage(api, event, modules) {
