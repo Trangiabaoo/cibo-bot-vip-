@@ -1,131 +1,43 @@
-const axios = require("axios");
-const fs = require("fs");
-const path = require("path");
-const { saveDB } = require("../core/database");
-
-const CACHE_DIR = path.join(__dirname, "../data/cache");
-if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
-
-module.exports = {
-    name: "shortcut",
-    title: "Shortcut Video QTV & Owner",
-    description: "Gọi shortcut video + tin nhắn riêng cho từng QTV và Owner",
-    usage: ["!qtv", "!qtv add @tag", "!qtv remove @tag", "!qtv list", "!qtv video @tag <link>", "!qtv msg @tag <nd>", "!owner", "!owner video <link>", "!owner msg <nd>"],
-    commands: { shortcut: handleShortcutHelp, qtv: handleQtv, owner: handleOwner }
-};
-
-async function sendVideo(api, threadID, messageID, text, url) {
-    if (!url) return api.sendSafe(text, threadID, messageID);
-    const tmp = path.join(CACHE_DIR, `vid_${Date.now()}_${Math.floor(Math.random() * 999)}.mp4`);
-    try {
-        const res = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 });
-        fs.writeFileSync(tmp, Buffer.from(res.data));
-        await api.sendSafe({ body: text, attachment: fs.createReadStream(tmp) }, threadID, messageID);
-    } catch (_) {
-        await api.sendSafe(`${text}\n🎬 Video: ${url}`, threadID, messageID);
-    } finally {
-        if (fs.existsSync(tmp)) fs.unlink(tmp, () => {});
-    }
-}
-
-async function handleQtv({ api, event, args, prefix, isStaff, group }) {
-    const { threadID, messageID, mentions } = event;
-    const sub = (args[0] || "").toLowerCase();
-    if (!group.qtvList) group.qtvList = {};
-    const tagged = Object.keys(mentions || {});
-
-    if (!sub || (sub.startsWith("@") && tagged.length)) {
-        const entries = Object.entries(group.qtvList);
-        if (!entries.length) return api.sendSafe(`ℹ️ Nhóm chưa cài QTV. Dùng: ${prefix}qtv add @tag`, threadID, messageID);
-        if (tagged.length && group.qtvList[tagged[0]]) {
-            const q = group.qtvList[tagged[0]];
-            return sendVideo(api, threadID, messageID, `👑 QTV: ${q.name}\n━━━━━━━━━━\n${q.message}`, q.videoUrl);
-        }
-        for (const [, q] of entries) await sendVideo(api, threadID, messageID, `👑 QTV: ${q.name}\n━━━━━━━━━━\n${q.message}`, q.videoUrl);
-        return;
-    }
-
-    if (sub === "list") {
-        const entries = Object.entries(group.qtvList);
-        if (!entries.length) return api.sendSafe("📋 Danh sách QTV trống.", threadID, messageID);
-        return api.sendSafe(entries.map(([id, q], i) => `${i + 1}. ${q.name} (${id}) — Video: ${q.videoUrl ? "✅" : "❌"}`).join("\n"), threadID, messageID);
-    }
-
-    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV/Admin Bot được chỉnh sửa!", threadID, messageID);
-    if (!tagged.length) return api.sendSafe("⚠️ Hãy @tag QTV cần thao tác!", threadID, messageID);
-    const uid = tagged[0];
-
-    if (sub === "add") {
-        const name = (mentions[uid] || "QTV").replace(/^@/, "");
-        group.qtvList[uid] = { name, videoUrl: "", message: `Xin chào! Tôi là ${name} - Quản trị viên nhóm.` };
-        saveDB(); return api.sendSafe(`✅ Đã thêm QTV ${name}!`, threadID, messageID);
-    }
-    if (sub === "remove" || sub === "del") {
-        delete group.qtvList[uid]; saveDB(); return api.sendSafe("🗑️ Đã xóa QTV!", threadID, messageID);
-    }
-    if (!group.qtvList[uid]) return api.sendSafe(`❌ Chưa có trong danh sách. Dùng ${prefix}qtv add @tag trước!`, threadID, messageID);
-    if (sub === "video") {
-        const url = args.find(a => a.startsWith("http"));
-        if (!url) return api.sendSafe("⚠️ Dán link video hợp lệ!", threadID, messageID);
-        group.qtvList[uid].videoUrl = url; saveDB(); return api.sendSafe("🎬 Đã lưu video riêng cho QTV!", threadID, messageID);
-    }
-    if (sub === "msg") {
-        const tagTxt = mentions[uid];
-        const msg = event.body.slice(event.body.indexOf(tagTxt) + tagTxt.length).trim();
-        if (!msg) return api.sendSafe("⚠️ Nhập nội dung lời nhắn!", threadID, messageID);
-        group.qtvList[uid].message = msg; saveDB(); return api.sendSafe("📝 Đã lưu tin nhắn riêng cho QTV!", threadID, messageID);
-    }
-}
-
-async function handleOwner({ api, event, args, isBotAdmin, isTagTrigger, db }) {
-  const sub = (args[0] || "").toLowerCase();
-  if (!sub) {
-    const owners = db.config.owners || [];
-    let ownerInfo = [];
-    for (const uid of owners) {
-      let name = "Bảo Trần";
-      try { const info = await api.getUserInfo(uid); if (info?.[uid]?.name) name = info[uid].name; } catch (e) {}
-      const fbUrl = "https://www.facebook." + "com/" + uid;
-      ownerInfo.push(`👤 Tên: ${name}\n🆔 UID: ${uid}\n🔗 Link FB: ${fbUrl}`);
-    }
-    const profileBox = `👑 ══『 OWNER PROFILE 』══ 👑\n${ownerInfo.join("\n────────────────────\n")}`;
-    if (isTagTrigger) {
-      const scMsg = db.ownerShortcut?.message || "Chủ sở hữu CIBO BOT VIP!";
-      const fullTagMsg = `👑 SHORTCUT OWNER\n────────────────────\n${scMsg}\n────────────────────\n${profileBox}`;
-      return sendVideo(api, event.threadID, event.messageID, fullTagMsg, db.ownerShortcut?.videoUrl);
-    }
-    return api.sendSafe(`${profileBox}\n────────────────────\n⚜️ CIBO BOT VIP • SUPREME`, event.threadID, event.messageID);
+const axios = require("axios"), fs = require("fs"), path = require("path"), { saveDB } = require("../core/database");
+const DIR = path.join(__dirname, "../data/cache"); if (!fs.existsSync(DIR)) fs.mkdirSync(DIR, { recursive: true });
+module.exports = { name: "shortcut", title: "Shortcut QTV & Owner", usage: ["!shortcut", "!owner", "!owner video", "!owner msg <nd>", "!qtv add @tag", "!qtv video @tag", "!qtv msg @tag <nd>"], commands: { shortcut: help, qtv, owner } };
+function getVid(e, g, a) { const l = (a || []).find(x => /^https?:\/\//i.test(x)); if (l) return l; const v = [...(e.attachments || []), ...(e.messageReply?.attachments || [])].find(x => x && (x.type === "video" || x.type === "animated_image" || x.playableUrl || x.url)); return v ? (v.playableUrl || v.url || v.previewUrl) : (g?.lastVideoUrl || ""); }
+async function sendVid(api, tid, mid, txt, url) { if (!url) return api.sendSafe(txt, tid, mid); const f = path.join(DIR, `v_${Date.now()}.mp4`); try { const r = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 }); fs.writeFileSync(f, Buffer.from(r.data)); await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid); } catch (_) { await api.sendSafe(`${txt}\n🎬 ${url}`, tid, mid); } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); } }
+async function qtv({ api, event, args, prefix, isStaff, group }) {
+  const { threadID: t, messageID: m, mentions } = event, s = (args[0] || "").toLowerCase(), tag = Object.keys(mentions || {});
+  if (!group.qtvList) group.qtvList = {};
+  if (!s || (s.startsWith("@") && tag.length)) {
+    const e = Object.entries(group.qtvList); if (!e.length) return api.sendSafe(`ℹ️ Chưa cài QTV. Dùng: ${prefix}qtv add @tag`, t, m);
+    if (tag.length && group.qtvList[tag[0]]) { const q = group.qtvList[tag[0]]; return sendVid(api, t, m, `🎬 QTV: ${q.name}\n────────────\n${q.message}`, q.videoUrl); }
+    for (const [, q] of e) await sendVid(api, t, m, `🎬 QTV: ${q.name}\n────────────\n${q.message}`, q.videoUrl); return;
   }
-  if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner được chỉnh!", event.threadID, event.messageID);
-  if (sub === "video") {
-    const vUrl = extractVideoUrl(event, args[1]);
-    if (!vUrl) return api.sendSafe("⚠️ Hãy gửi video lên box rồi Reply video đó kèm lệnh !owner video!", event.threadID, event.messageID);
-    db.ownerShortcut.videoUrl = vUrl; saveDB();
-    return api.sendSafe("✅ Đã lưu video Shortcut cho Owner!", event.threadID, event.messageID);
-  }
-  if (sub === "msg" || sub === "set") {
-    db.ownerShortcut.message = args.slice(1).join(" "); saveDB();
-    return api.sendSafe("✅ Đã lưu lời nhắn Shortcut cho Owner!", event.threadID, event.messageID);
-  }
+  if (s === "list") { const e = Object.entries(group.qtvList); return api.sendSafe(e.length ? e.map(([id, q], i) => `${i + 1}. ${q.name} (${q.videoUrl ? "✅" : "❌"})`).join("\n") : "📋 Trống.", t, m); }
+  if (!isStaff) return api.sendSafe("⛔ Chỉ QTV/Owner!", t, m);
+  if (!tag.length) return api.sendSafe("⚠️ Hãy @tag QTV!", t, m);
+  const uid = tag[0];
+  if (s === "add") { const n = (mentions[uid] || "QTV").replace(/^@/, ""); group.qtvList[uid] = { name: n, videoUrl: "", message: `Xin chào! Tôi là ${n} - QTV nhóm.` }; saveDB(); return api.sendSafe(`✅ Đã thêm QTV ${n}!`, t, m); }
+  if (s === "remove" || s === "del") { delete group.qtvList[uid]; saveDB(); return api.sendSafe("🗑️ Đã xóa QTV!", t, m); }
+  if (!group.qtvList[uid]) return api.sendSafe(`❌ Dùng ${prefix}qtv add @tag trước!`, t, m);
+  if (s === "video") { const u = getVid(event, group, args); if (!u) return api.sendSafe("⚠️ Gửi video lên box rồi gõ !qtv video @tag!", t, m); group.qtvList[uid].videoUrl = u; saveDB(); return api.sendSafe("🎬 Đã lưu video QTV!", t, m); }
+  if (s === "msg" || s === "set") { const x = args.slice(1).filter(a => !a.startsWith("@")).join(" "); group.qtvList[uid].message = x || group.qtvList[uid].message; saveDB(); return api.sendSafe("📝 Đã lưu lời nhắn QTV!", t, m); }
 }
-
-async function handleShortcutHelp({ api, event, prefix }) {
+async function owner({ api, event, args, isBotAdmin, isTagTrigger, db, group }) {
+  const s = (args[0] || "").toLowerCase();
+  if (!s) {
+    let info = [];
+    for (const uid of (db.config.owners || [])) {
+      let n = "Bảo Trần"; try { const u = await api.getUserInfo(uid); if (u?.[uid]?.name) n = u[uid].name; } catch (_) {}
+      info.push(`👤 Tên: ${n}\n🆔 UID: ${uid}\n🔗 Link FB: ${"https://www.facebook." + "com/" + uid}`);
+    }
+    const box = `👑 ══『 OWNER PROFILE 』══ 👑\n${info.join("\n────────────\n")}`;
+    if (isTagTrigger) return sendVid(api, event.threadID, event.messageID, `👑 SHORTCUT OWNER\n────────────\n${db.ownerShortcut?.message || "Chủ sở hữu CIBO BOT VIP!"}\n────────────\n${box}`, db.ownerShortcut?.videoUrl);
+    return api.sendSafe(`${box}\n────────────\n⚜️ CIBO BOT VIP • SUPREME`, event.threadID, event.messageID);
+  }
+  if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner!", event.threadID, event.messageID);
+  if (s === "video") { const u = getVid(event, group, args); if (!u) return api.sendSafe("⚠️ Gửi video lên box rồi gõ !owner video!", event.threadID, event.messageID); db.ownerShortcut.videoUrl = u; saveDB(); return api.sendSafe("🎬 Đã lưu video Owner!", event.threadID, event.messageID); }
+  if (s === "msg" || s === "set") { db.ownerShortcut.message = args.slice(1).join(" "); saveDB(); return api.sendSafe("📝 Đã lưu lời nhắn Owner!", event.threadID, event.messageID); }
+}
+async function help({ api, event, prefix }) {
   const p = prefix || "!";
-  const msg = `🎬 ══『 HƯỚNG DẪN SHORTCUT 』══ 🎬
-Tự động gửi Video & Lời nhắn khi bị @tag!
-────────────────────
-👑 DÀNH CHO OWNER (Toàn hệ thống):
-• ${p}owner video <link_mp4> : Cài video riêng
-• ${p}owner msg <nội dung> : Cài lời nhắn riêng
-• ${p}owner : Xem Profile & Test Shortcut Owner
-────────────────────
-🛡️ DÀNH CHO QTV BOX (Riêng từng nhóm):
-• ${p}qtv add @tag : Kích hoạt shortcut cho QTV
-• ${p}qtv video @tag <link_mp4> : Cài video cho QTV
-• ${p}qtv msg @tag <nội dung> : Cài lời nhắn cho QTV
-• ${p}qtv list : Xem danh sách QTV có shortcut
-• ${p}qtv remove @tag : Xóa shortcut của QTV
-────────────────────
-💡 Mẹo: Có thể Reply tin nhắn của QTV thay cho @tag!`;
-  return api.sendSafe(msg, event.threadID, event.messageID);
+  return api.sendSafe(`🎬 ══『 HƯỚNG DẪN SHORTCUT 』══ 🎬\n👑 OWNER:\n• Gửi video lên box -> gõ ${p}owner video\n• ${p}owner msg <nd> | ${p}owner : Profile\n🛡️ QTV BOX:\n• ${p}qtv add @tag | ${p}qtv list | ${p}qtv del @tag\n• Gửi video lên box -> gõ ${p}qtv video @tag\n• ${p}qtv msg @tag <nd>`, event.threadID, event.messageID);
 }
