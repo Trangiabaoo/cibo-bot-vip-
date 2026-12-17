@@ -6,7 +6,7 @@ module.exports = {
     title: "Tiền Tệ & Linh Thạch",
     description: "Số dư Linh Thạch, điểm danh, nhiệm vụ, chuyển khoản, ngân hàng & BXH",
     usage: ["!bal [@tag]", "!daily", "!work", "!pay @tag <tiền>", "!bank <gui|rut> <tiền>", "!topbal", "!lichsu", "!setbal @tag <tiền>"],
-    commands: { bal: checkBal, money: checkBal, daily: claimDaily, work: doWork, pay: payUser, bank: handleBank, topbal: topRich, lichsu: txHistory, setbal: setBalAdmin }
+    commands: { bal: checkBal, money: checkBal, sodu: checkBal, daily: claimDaily, work: doWork, pay: payUser, bank: handleBank, topbal: topRich, topcoin: topRich, lichsu: txHistory, setbal: setBalAdmin }
 };
 
 function addTx(u, type, amt, note) {
@@ -177,3 +177,5 @@ module.exports.commands.moc = async ({ api, event, user, group }) => {
   }
   return api.sendSafe(msg, event.threadID, event.messageID);
 };
+
+module.exports.commands.top = async (ctx) => module.exports.commands.topbal(ctx);

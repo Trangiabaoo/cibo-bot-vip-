@@ -49,3 +49,40 @@ module.exports.commands.design = async ({ api, event, args }) => {
   fs.writeFileSync(out, cv.toBuffer("image/png"));
   return api.sendMessage({ body: `🎨 Thiết kế Dark Luxury (${mode.toUpperCase()}) hoàn tất!`, attachment: fs.createReadStream(out) }, event.threadID, () => fs.existsSync(out) && fs.unlinkSync(out), event.messageID);
 };
+
+module.exports.commands.boximg = async ({ api, event, args, group, db }) => {
+  const { createCanvas } = require("canvas");
+  const fs = require("fs"), path = require("path");
+  const isVert = (args[0] || "ngang").toLowerCase().startsWith("d");
+  let ti = null;
+  try { ti = await new Promise(r => api.getThreadInfo(event.threadID, (e, d) => r(e ? null : d))); } catch {}
+  const memMap = new Map();
+  for (const u of (ti?.userInfo || [])) if (u?.id) memMap.set(String(u.id), u.name || String(u.id));
+  for (const [id, n] of Object.entries(group?.interact?.names || {})) if (!memMap.has(String(id)) && /^\d+$/.test(id)) memMap.set(String(id), n);
+  const members = [...memMap.entries()].map(([id, name]) => ({ id, name }));
+  if (!members.length) return api.sendSafe("⚠️ Không lấy được danh sách thành viên box!", event.threadID, event.messageID);
+  const cols = isVert ? 2 : 4, rows = Math.ceil(members.length / cols);
+  const w = isVert ? 860 : 1440, h = 160 + rows * 72;
+  const cv = createCanvas(w, h), ctx = cv.getContext("2d");
+  ctx.fillStyle = "#0b0f19"; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 6; ctx.strokeRect(14, 14, w - 28, h - 28);
+  ctx.fillStyle = "#fbbf24"; ctx.font = "bold 30px Sans"; ctx.textAlign = "center";
+  ctx.fillText(`SƠ ĐỒ THÀNH VIÊN: ${(ti?.threadName || group?.name || "BOX VIP").toUpperCase()} (${members.length})`, w / 2, 70);
+  ctx.textAlign = "left";
+  const qtvs = new Set([...(group?.admins || []).map(String), ...Object.keys(group?.qtvList || {})]);
+  const cw = (w - 72) / cols;
+  members.forEach((m, i) => {
+    const r = Math.floor(i / cols), c = i % cols, x = 36 + c * cw, y = 110 + r * 72;
+    const isO = m.id === "100048899777855", isQ = qtvs.has(m.id);
+    ctx.fillStyle = isO ? "#422006" : isQ ? "#0c4a6e" : "#1e293b"; ctx.fillRect(x, y, cw - 14, 58);
+    ctx.fillStyle = isO ? "#facc15" : isQ ? "#38bdf8" : "#f8fafc"; ctx.font = "bold 18px Sans";
+    ctx.fillText(`${i + 1}. ${isO ? "[OWNER] " : isQ ? "[QTV] " : ""}${m.name.slice(0, 19)}`, x + 12, y + 26);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "14px Sans"; ctx.fillText(`UID: ${m.id}`, x + 12, y + 48);
+  });
+  const dirCache = path.join(__dirname, "../data/cache");
+  if (!fs.existsSync(dirCache)) fs.mkdirSync(dirCache, { recursive: true });
+  const out = path.join(dirCache, `box_${Date.now()}.png`);
+  fs.writeFileSync(out, cv.toBuffer("image/png"));
+  return api.sendMessage({ body: `🖼️ Sơ đồ thành viên box dạng ${isVert ? "DỌC" : "NGANG"} (${members.length} thành viên)`, attachment: fs.createReadStream(out) }, event.threadID, () => fs.existsSync(out) && fs.unlinkSync(out), event.messageID);
+};
+module.exports.commands.boxmap = module.exports.commands.boximg;

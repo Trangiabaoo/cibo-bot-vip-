@@ -76,7 +76,7 @@ module.exports.commands.admin = async ({ api, event, args, isOwner, db }) => {
   if (!sub || sub === "list") {
     const getName = async (id) => {
       let n = db.users?.[id]?.name;
-      if (!n || n === "Thành viên" || n === "Đạo Hữu") {
+      if (!n || n === "Thành viên" || n === "Thành viên") {
         try { const u = await api.getUserInfo(id); n = u?.[id]?.name || id; if (db.users?.[id]) { db.users[id].name = n; saveDB(); } } catch { n = id; }
       }
       return n;
