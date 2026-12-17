@@ -35,7 +35,7 @@ async function isBoxAdmin(api, threadID, senderID) {
   if (Array.isArray(data.customAdmins) && data.customAdmins.includes(sid)) return true;
 
   const cached = qtvCache.get(threadID);
-  if (cached && Date.now() - cached.time < 300000) return cached.ids.includes(sid);
+  if (cached && Date.now() - cached.time < 1800000) return cached.ids.includes(sid);
 
   try {
     const info = await api.getThreadInfo(threadID);
