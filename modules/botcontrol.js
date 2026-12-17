@@ -8,7 +8,7 @@ module.exports = {
     commands: { bot: handleBot, unsend: handleUnsend, uptime: handleUptime, prefix: handlePrefix, module: handleMod, backup: handleBackup }
 };
 
-async function handleBot({ api, event, args, isStaff, group }) {
+async function handleBot({ api, event, args, isStaff, isBotAdmin, group }) {
     const act = (args[0] || "status").toLowerCase();
     if (act === "status") {
         return api.sendSafe(`🤖 TRẠNG THÁI BOT:\n• Quyền thành viên: ${group.botEnabled ? "🟢 ON" : "🔴 OFF"}\n• Tự thu hồi: ${group.autoUnsend ? `🟢 ${group.unsendDelay}s` : "🔴 OFF"}\n• Prefix: [${group.prefix}]`, event.threadID, event.messageID);
@@ -18,7 +18,7 @@ async function handleBot({ api, event, args, isStaff, group }) {
     return api.sendSafe(group.botEnabled ? "🟢 ĐÃ MỞ QUYỀN DÙNG BOT CHO THÀNH VIÊN!" : "🔴 ĐÃ KHÓA QUYỀN DÙNG BOT CỦA THÀNH VIÊN!", event.threadID, event.messageID);
 }
 
-async function handleUnsend({ api, event, args, isStaff, group }) {
+async function handleUnsend({ api, event, args, isStaff, isBotAdmin, group }) {
     if (!isStaff && !isBotAdmin && !(group.admins || []).includes(String(event.senderID))) return api.sendSafe("⛔ Chỉ QTV nhóm mới chỉnh được!", event.threadID, event.messageID);
     const sub = (args[0] || "").toLowerCase();
     if (sub === "on" || sub === "off") {
@@ -41,7 +41,7 @@ async function handleUptime({ api, event, db }) {
     return api.sendSafe(`⚡ UPTIME: ${h}h ${m}m ${s}s\n🧠 RAM: ${ram} MB\n📊 Lệnh xử lý: ${global.BOT_STATUS.commandsUsed}\n👥 Users: ${Object.keys(db.users).length} | 💎 Thuê: ${Object.keys(db.rentals).length}`, event.threadID, event.messageID);
 }
 
-async function handlePrefix({ api, event, args, isStaff, group }) {
+async function handlePrefix({ api, event, args, isStaff, isBotAdmin, group }) {
     if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới đổi được prefix!", event.threadID, event.messageID);
     if (!args[0] || args[0].length > 3) return api.sendSafe("⚠️ Prefix tối đa 3 ký tự!", event.threadID, event.messageID);
     group.prefix = args[0]; saveDB();
