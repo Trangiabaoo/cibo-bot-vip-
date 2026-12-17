@@ -11,7 +11,7 @@ module.exports = {
     title: "Shortcut Video QTV & Owner",
     description: "Gọi shortcut video + tin nhắn riêng cho từng QTV và Owner",
     usage: ["!qtv", "!qtv add @tag", "!qtv remove @tag", "!qtv list", "!qtv video @tag <link>", "!qtv msg @tag <nd>", "!owner", "!owner video <link>", "!owner msg <nd>"],
-    commands: { qtv: handleQtv, owner: handleOwner }
+    commands: { shortcut: handleShortcutHelp, qtv: handleQtv, owner: handleOwner }
 };
 
 async function sendVideo(api, threadID, messageID, text, url) {
@@ -97,4 +97,25 @@ async function handleOwner({ api, event, args, isBotAdmin, db }) {
     if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner được chỉnh!", event.threadID, event.messageID);
     if (sub === "video") { db.ownerShortcut.videoUrl = args[1] || ""; saveDB(); return api.sendSafe("🎬 Đã lưu video Owner!", event.threadID, event.messageID); }
     if (sub === "msg" || sub === "set") { db.ownerShortcut.message = args.slice(1).join(" "); saveDB(); return api.sendSafe("📝 Đã lưu tin nhắn Owner!", event.threadID, event.messageID); }
+}
+
+async function handleShortcutHelp({ api, event, prefix }) {
+  const p = prefix || "!";
+  const msg = `🎬 ══『 HƯỚNG DẪN SHORTCUT 』══ 🎬
+Tự động gửi Video & Lời nhắn khi bị @tag!
+────────────────────
+👑 DÀNH CHO OWNER (Toàn hệ thống):
+• ${p}owner video <link_mp4> : Cài video riêng
+• ${p}owner msg <nội dung> : Cài lời nhắn riêng
+• ${p}owner : Xem Profile & Test Shortcut Owner
+────────────────────
+🛡️ DÀNH CHO QTV BOX (Riêng từng nhóm):
+• ${p}qtv add @tag : Kích hoạt shortcut cho QTV
+• ${p}qtv video @tag <link_mp4> : Cài video cho QTV
+• ${p}qtv msg @tag <nội dung> : Cài lời nhắn cho QTV
+• ${p}qtv list : Xem danh sách QTV có shortcut
+• ${p}qtv remove @tag : Xóa shortcut của QTV
+────────────────────
+💡 Mẹo: Có thể Reply tin nhắn của QTV thay cho @tag!`;
+  return api.sendSafe(msg, event.threadID, event.messageID);
 }
