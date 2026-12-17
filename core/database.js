@@ -39,7 +39,7 @@ async function initDatabase() {
             db = { ...defaultData, ...parsed, config: { ...defaultData.config, ...(parsed.config || {}) } };
         }
         if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
-            const res = await axios.get(`https://jsonbin.io{process.env.JSONBIN_ID}/latest`, {
+            const res = await axios.get(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}/latest`, {
                 headers: { "X-Master-Key": process.env.JSONBIN_KEY }
             });
             if (res.data?.record?.config) {
@@ -64,7 +64,7 @@ setInterval(async () => {
     try {
         fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
         if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
-            await axios.put(`https://jsonbin.io{process.env.JSONBIN_ID}`, db, {
+            await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, db, {
                 headers: { "Content-Type": "application/json", "X-Master-Key": process.env.JSONBIN_KEY }
             });
         }
