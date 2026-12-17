@@ -163,7 +163,7 @@ async function handleMessage(api, event, modules) {
   if (commandName === "owner") {
     let n = db.users?.["100048899777855"]?.name || "Bảo Trần";
     try { const u = await api.getUserInfo("100048899777855"); if (u?.["100048899777855"]?.name) n = u["100048899777855"].name; } catch {}
-    return api.sendSafe("👑 OWNER BOT: " + n + "\n🆔 UID: 100048899777855\n🔗 FB: https://facebook.com{O}\n⚡ Quyền: TỐI CAO", threadID, event.messageID);
+    return api.sendSafe("👑 OWNER BOT: " + n + "\n🆔 UID: 100048899777855\n🔗 FB: https://facebook.com\n⚡ Quyền: TỐI CAO", threadID, event.messageID);
   }
   const findUid = async (a) => {
     if (event.messageReply?.senderID) return String(event.messageReply.senderID);
