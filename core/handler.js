@@ -92,14 +92,12 @@ async function handleMessage(api, event, modules) {
         try {
           const ti = await api.getThreadInfo(threadID);
           const low = text.toLowerCase();
-          const map = {};
-          (ti?.userInfo || []).forEach(u => { if (u.id && u.name) map[String(u.id)] = [u.name]; });
-          Object.entries(ti?.nicknames || {}).forEach(([u, n]) => { if (u && n) (map[String(u)] = map[String(u)] || []).push(n); });
-          for (const [uid, arr] of Object.entries(map)) {
-            if (arr.some(n => n && low.includes("@" + n.toLowerCase()))) allTags.push(uid);
+          const checkList = [...new Set([...(db.config?.owners || []).map(String), ...Object.keys(group.qtvList || {}).map(String)])];
+          for (const u of checkList) {
+            const info = (ti?.userInfo || []).find(x => String(x.id) === u);
+            if ([info?.name, ti?.nicknames?.[u], group?.interact?.names?.[u]].some(n => n && low.includes("@" + n.toLowerCase()))) allTags.push(u);
           }
-        } catch (_) {}
-      }
+        } catch (_) {} }
       const oHit = allTags.find(id => (db.config.owners || []).includes(String(id)));
       const qHit = allTags.find(id => group.qtvList?.[String(id)]);
       if (oHit && modules.shortcut?.triggerTag) await modules.shortcut.triggerTag(api, event, group, db, String(oHit), true);
