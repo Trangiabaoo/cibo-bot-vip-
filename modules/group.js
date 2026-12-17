@@ -13,11 +13,20 @@ module.exports = {
     }
 };
 
-async function addMember({ api, event, args, isStaff }) {
-    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới được dùng lệnh này!", event.threadID, event.messageID);
-    const uid = args[0];
-    if (!uid) return api.sendSafe("⚠️ Nhập UID cần thêm!", event.threadID, event.messageID);
-    api.addUserToGroup(uid, event.threadID, err => api.sendSafe(err ? "❌ Không thể thêm người này." : `✅ Đã thêm ${uid} vào nhóm!`, event.threadID, event.messageID));
+async function addMember({ api, event, args, isStaff, group }) {
+  if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới được dùng lệnh này!", event.threadID, event.messageID);
+  if ((args[0] || "").toLowerCase() === "qtv") {
+    const target = Object.keys(event.mentions || {})[0] || (event.messageReply?.senderID ? String(event.messageReply.senderID) : "");
+    if (!target) return api.sendSafe("⚠️ Hãy @tag hoặc Reply tin nhắn người muốn phong QTV!", event.threadID, event.messageID);
+    return api.changeAdminStatus(event.threadID, target, true, err => {
+      if (err) return api.sendSafe("❌ Không thể phong QTV (hãy kiểm tra xem bot đã có quyền QTV trong nhóm chưa).", event.threadID, event.messageID);
+      if (group) { if (!group.admins) group.admins = []; if (!group.admins.includes(target)) group.admins.push(target); group._fbAdminsTime = 0; }
+      return api.sendSafe(`👑 Đã phong Quản trị viên nhóm cho ${target}!`, event.threadID, event.messageID);
+    });
+  }
+  const uid = args[0];
+  if (!uid) return api.sendSafe("⚠️ Nhập UID cần thêm (hoặc dùng: !add qtv @tag)!", event.threadID, event.messageID);
+  api.addUserToGroup(uid, event.threadID, err => api.sendSafe(err ? "❌ Không thể thêm người này." : `✅ Đã thêm ${uid} vào nhóm!`, event.threadID, event.messageID));
 }
 
 async function kickMember({ api, event, args, isStaff }) {
