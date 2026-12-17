@@ -102,4 +102,4 @@ async function handleMessage(api, event) {
   }
 }
 
-module.exports = { loadModules, handleMessage, isBoxAdmin, commands, replies };
+const exp = (a, e) => handleMessage(a, e); Object.assign(exp, { loadModules, handleMessage, handleEvent: handleMessage, isBoxAdmin, commands, replies }); module.exports = exp;
