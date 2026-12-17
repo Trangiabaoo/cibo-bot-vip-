@@ -8,7 +8,7 @@ async function banCmd({ api, event, args, isStaff, group }) {
   if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới được dùng lệnh này!", event.threadID, event.messageID);
   const sec = ensureSec(group);
   const uid = Object.keys(event.mentions || {})[0] || (args[0] || "").replace(/\D/g, "");
-  if (!uid) return api.sendSafe("⚠️ Hãy @tag hoặc nhập UID cần Ban!", event.threadID, event.messageID);
+  if (!uid) return api.sendSafe("⚠️ Hãy @tag hoặc nhập UID cần Ban!", event.threadID, event.messageID); const owners = require("../core/database").getDB().config.owners || []; if (owners.includes(String(uid)) || String(uid) === String(api.getCurrentUserID())) return api.sendSafe("🛡️ CẢNH BÁO TỐI CAO: Không thể BAN Chủ Sở Hữu (Owner) hoặc Bot!", event.threadID, event.messageID);
   if (!sec.banned.includes(uid)) sec.banned.push(uid);
   saveDB();
   api.removeUserFromGroup(uid, event.threadID, () => {});

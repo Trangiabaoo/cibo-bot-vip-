@@ -170,7 +170,15 @@ async function handleEvent(api, event) {
                 api.sendSafe(`✨ CIBO BOT ĐÃ VÀO NHÓM!\n🆔 ID Box: ${threadID}\n👉 Gõ !menu để xem bảng lệnh VIP.`, threadID);
                 continue;
             }
-            api.sendSafe(group.welcomeMsg.replace(/{name}/g, p.fullName || "Thành viên mới").replace(/{boxName}/g, group.name || "nhóm"), threadID);
+            const owners = db.config.owners || [];
+      const memberName = p.fullName || "Thành viên mới";
+      const boxTitle = group.name || "Cộng Đồng VIP";
+      if (owners.includes(String(p.userFbId))) {
+        const fbUrl = "https://www.facebook." + "com/" + p.userFbId;
+        api.sendSafe(`👑 ══『 NGHÊNH ĐÓN TỐI CAO 』══ 👑\n\n✨ Nhiệt liệt chào mừng Chủ Sở Hữu ${memberName} đã giá lâm tại ${boxTitle}!\n🆔 UID: ${p.userFbId}\n🔗 Link FB: ${fbUrl}\n────────────────────\n⚜️ CIBO BOT VIP • PEAK SUPREME`, threadID);
+      } else {
+        api.sendSafe(`🎊 ══『 CHÀO MỪNG THÀNH VIÊN 』══ 🎊\n\n🌸 Trân trọng chào đón ${memberName} đã gia nhập gia đình ${boxTitle}!\n📌 Chúc bạn có những phút giây giao lưu vui vẻ. Gõ !rule để xem nội quy nhóm nhé!\n────────────────────\n⚜️ CIBO BOT VIP • SUPREME`, threadID);
+      }
         }
     } else if (logMessageType === "log:unsubscribe") {
         const leftID = logMessageData.leftParticipantFbId;
