@@ -151,6 +151,12 @@ async function handleEvent(api, event) {
       api.changeNickname(`[ ${p} ] CIBO BOT VIP`, event.threadID, botID, () => {});
       api.sendSafe(`🖤❤️💛 CIBO BOT VIP ĐÃ KẾT NỐI! 🖤❤️💛\n⚜️ Gõ ${p}menu để mở bảng điều khiển tối cao!`, event.threadID);
     }
+    if (!added) {
+      const g = db.groups[event.threadID];
+      if (g?.sec?.ruleOn && g.sec.rule && g.sec.rule !== "Chưa cài đặt nội quy nhóm.") {
+        api.sendSafe(`📜 NỘI QUY NHÓM DÀNH CHO THÀNH VIÊN MỚI:\n━━━━━━━━━━━━━━━━━━\n${g.sec.rule}`, event.threadID);
+      }
+    }
   }
 
     const { threadID, logMessageType, logMessageData } = event;
