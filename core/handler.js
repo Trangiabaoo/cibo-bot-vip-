@@ -97,6 +97,14 @@ async function handleMessage(api, event, modules) {
   await require("./mentions").normalizeMentions(api, event, group, prefix);
 
   const user = getUser(senderID);
+  if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
+    api.getUserInfo(senderID, (e, u) => { if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); } });
+  }
+  if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
+    api.getUserInfo(senderID, (e, u) => {
+      if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); }
+    });
+  }
   if (isGroup && modules.checktt) modules.checktt.trackMessage(group, senderID);
 
   if (isGroup && group.name === "Nhóm Messenger") {
@@ -146,7 +154,7 @@ async function handleMessage(api, event, modules) {
       if (user.validMsgs % 50 === 0) {
         user.balance += 500;
         if (user.tutien?.created) user.tutien.exp += 50;
-        api.sendSafe(`🎉 Chúc mừng ${user.name} đạt mốc ${user.validMsgs} tương tác hợp lệ! Thưởng +500 Xu & +50 EXP!`, threadID);
+        api.sendSafe(`🎉 Chúc mừng ${user.name} (${senderID}) đạt mốc ${user.validMsgs} tương tác hợp lệ! Thưởng +500 Xu & +50 EXP!`, threadID);
       }
       saveDB();
     }
@@ -184,7 +192,7 @@ async function handleMessage(api, event, modules) {
     group.qtvList = group.qtvList || {}; group.qtvList[uid] = group.qtvList[uid] || true;
     group.admins = [...new Set([...(group.admins || []).map(String).filter(x => /^\d+$/.test(x)), uid])];
     saveDB();
-    return api.sendSafe("✅ Đã thêm QTV: " + (db.users?.[uid]?.name || uid) + " (" + uid + ")", threadID, event.messageID);
+    let qName = db.users?.[uid]?.name; if (!qName || qName === "Đạo Hữu") { try { const ui = await api.getUserInfo(uid); qName = ui?.[uid]?.name || uid; if (db.users?.[uid]) { db.users[uid].name = qName; saveDB(); } } catch {} } return api.sendSafe("✅ Đã thêm QTV: " + qName + " (" + uid + ")", threadID, event.messageID);
   }
   if ((commandName === "delqtv" || (commandName === "qtv" && args[0] === "remove")) && isStaff) {
     const uid = await findUid(commandName === "qtv" ? args.slice(1) : args);
