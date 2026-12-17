@@ -14,17 +14,20 @@ const CATS = [
   { id: 12, name: "QUẢN TRỊ HỆ THỐNG", cmds: ["!bot on", "!bot off", "!bot status", "!admin add", "!admin remove", "!admin list", "!permission"] }
 ];
 const RENT_CAT = { id: 13, name: "QUẢN LÝ THUÊ BOT (OWNER)", cmds: ["!rent", "!rent add", "!rent remove", "!rent list", "!rent check", "!rent giahan", "!rent set", "!rent info", "!rent price", "!rent stats", "!rent data", "!rent backup", "!rent restore", "!rent history", "!rent storage"] };
-function renderMain(isOwner, prefix) {
+function renderMain(isOwner, prefix, db) {
   const list = isOwner ? [...CATS, RENT_CAT] : CATS;
-  const lines = list.map(c => `♦ [${c.id}] ${c.name}`).join("\n");
-  return `⬛🟥🟨 𝐂𝐈𝐁𝐎 𝐁𝐎𝐓 𝐕𝐈𝐏 🟨🟥⬛\n👑 𝐏𝐄𝐀𝐊 𝐒𝐔𝐏𝐑𝐄𝐌𝐄 𝐄𝐃𝐈𝐓𝐈𝐎𝐍 👑\n━━━━━━━━━━━━━━━━━━━━\n${lines}\n━━━━━━━━━━━━━━━━━━━━\n📌 Nhắn/Reply số (1-${list.length}) hoặc ${prefix}menu <số>\n⚜️ Prefix: ${prefix} | Không tự thu hồi\n© CIBO BOT VIP • SUPREME`;
+  const lines = list.map(c => `🔸 [${c.id}] ${c.name}`).join("\n");
+  const ownerUid = (db && db.config && Array.isArray(db.config.owners) && db.config.owners[0]) ? db.config.owners[0] : "";
+  const fbLink = ownerUid ? ("https://www.facebook." + "com/" + ownerUid) : "https://facebook.com";
+  const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid || "Chưa cấu hình"}\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
+  return `👑 ═══『 CIBO BOT VIP 』═══ 👑\n⚜️ PEAK SUPREME EDITION ⚜️\n────────────────────\n${lines}\n────────────────────\n💡 Nhắn/Reply số (1-${list.length}) hoặc ${prefix}menu <số>\n⚙️ Prefix: ${prefix} | Không tự thu hồi\n────────────────────\n${footer}\n© CIBO BOT VIP • SUPREME`;
 }
 function renderSub(cat, prefix) {
   const cmds = cat.cmds.map(c => `🔸 ${c.replace(/^!/, prefix)}`).join("\n");
   return `⬛🟥🟨 ${cat.name} 🟨🟥⬛\n━━━━━━━━━━━━━━━━━━━━\n${cmds}\n━━━━━━━━━━━━━━━━━━━━\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
 }
 async function openMenu(ctx) {
-  const { api, event, args, isOwner, prefix } = ctx;
+  const { api, event, args, isOwner, prefix, db } = ctx;
   const key = `${event.threadID}_${event.senderID}`;
   const list = isOwner ? [...CATS, RENT_CAT] : CATS;
   const num = parseInt(args?.[0], 10);
@@ -33,9 +36,9 @@ async function openMenu(ctx) {
     const found = list.find(c => c.id === num);
     return api.sendSafe(renderSub(found, prefix), event.threadID, event.messageID, true);
   }
-  return api.sendSafe(renderMain(isOwner, prefix), event.threadID, event.messageID, true);
+  return api.sendSafe(renderMain(isOwner, prefix, db), event.threadID, event.messageID, true);
 }
-async function handleMenuReply(api, event, isOwner, prefix) {
+async function handleMenuReply(api, event, isOwner, prefix, db) {
   const key = `${event.threadID}_${event.senderID}`;
   const sess = sessions.get(key);
   if (!sess || Date.now() - sess.time > 300000) return false;
@@ -44,7 +47,7 @@ async function handleMenuReply(api, event, isOwner, prefix) {
   const choice = parseInt(body, 10);
   const list = isOwner ? [...CATS, RENT_CAT] : CATS;
   let text = null;
-  if (choice === 0) text = renderMain(isOwner, prefix);
+  if (choice === 0) text = renderMain(isOwner, prefix, db);
   else {
     const found = list.find(c => c.id === choice);
     if (!found) return false;
