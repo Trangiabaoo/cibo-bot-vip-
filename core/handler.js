@@ -102,6 +102,19 @@ async function handleMessage(api, event, modules) {
         } catch (_) {}
       }
       isFbAdmin = (group._fbAdmins || []).includes(String(senderID));
+    let isFbAdmin = false;
+    if (isGroup) {
+      if (!(group._fbAdmins && group._fbAdmins.length) || Date.now() - (group._fbAdminsTime || 0) > 30000) {
+        try {
+          const ti = await api.getThreadInfo(threadID);
+          let admins = Array.isArray(ti?.adminIDs) ? ti.adminIDs : (ti?.adminIDs && typeof ti.adminIDs === "object" ? Object.keys(ti.adminIDs) : []);
+          if (!admins.length && ti?.parentThreadID) { try { const pti = await api.getThreadInfo(ti.parentThreadID); if (Array.isArray(pti?.adminIDs)) admins = pti.adminIDs; } catch (_) {} }
+          const extra = (ti?.userInfo || []).filter(u => u?.isAdmin).map(u => String(u.id));
+          group._fbAdmins = [...new Set([...admins.map(a => String(a?.id || a)), ...extra])].filter(Boolean);
+          group._fbAdminsTime = Date.now();
+        } catch (_) {}
+      }
+      isFbAdmin = (group._fbAdmins || []).includes(String(senderID));
       if (isFbAdmin) {
         if (role === "MEMBER") role = "QTV_BOX";
         if (!group.admins) group.admins = [];
@@ -195,3 +208,4 @@ async function handleEvent(api, event) {
 }
 
 module.exports = { handleMessage, handleEvent, loadModules };
+}
