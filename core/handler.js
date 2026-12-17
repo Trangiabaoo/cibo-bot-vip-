@@ -179,6 +179,23 @@ async function handleMessage(api, event, modules) {
     return api.sendSafe(`✅ Đã cấp quyền QTV box vĩnh viễn cho UID: ${uid}!`, threadID, event.messageID);
   }
 
+  if ((commandName === "delqtv" || (commandName === "qtv" && args[0] === "remove")) && isStaff) {
+    let uid = event.messageReply?.senderID || Object.keys(event.mentions || {})[0] || "";
+    const rawArg = (commandName === "qtv" ? args.slice(1) : args).join(" ").replace(/^@/, "").trim();
+    if (!uid && /^\d{6,}$/.test(rawArg)) uid = rawArg;
+    if (!uid && rawArg && db.users) {
+      const low = rawArg.toLowerCase();
+      const found = Object.entries(db.users).find(([, u]) => u?.name && (u.name.toLowerCase().includes(low) || low.includes(u.name.toLowerCase())));
+      if (found) uid = found[0];
+    }
+    if (!uid) return api.sendSafe("⚠️ Hãy REPLY tin nhắn của QTV cần gỡ rồi gõ !delqtv (hoặc nhập UID số)!", threadID, event.messageID);
+    uid = String(uid);
+    if (group.qtvList) delete group.qtvList[uid];
+    if (Array.isArray(group.admins)) group.admins = group.admins.map(String).filter(id => id !== uid && /^\d+$/.test(id));
+    saveDB();
+    return api.sendSafe(`🗑️ Đã gỡ quyền QTV box của UID: ${uid}!`, threadID, event.messageID);
+  }
+
   const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];
   if (isGroup && !isBotAdmin && !freeCommands.includes(commandName)) {
     const rental = db.rentals?.[threadID];
