@@ -31,6 +31,9 @@ async function getUserRole(api, threadID, senderID, isGroup) {
 }
 
 async function handleMessage(api, event, modules) {
+  // topHook
+  if (modules.menu?.handleMenuReply && event.body && /^\d{1,2}$/.test(event.body.trim())) { const p = db.groups[event.threadID]?.prefix || db.config.prefix || "!"; if (await modules.menu.handleMenuReply(api, event, db.config.owners.includes(event.senderID), p)) return; }
+
     const { threadID, senderID, body, isGroup } = event;
     if (!senderID || senderID === global.BOT_STATUS.botID) return;
     const db = getDB();
