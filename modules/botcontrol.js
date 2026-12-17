@@ -90,7 +90,7 @@ module.exports.commands.admin = async ({ api, event, args, isOwner, db }) => {
   }
 };
 
-module.exports.commands.owner = ({ api, event, db }) => {
+module.exports.commands.owner_info = ({ api, event, db }) => {
   const owners = (db.config.owners || []).join(", ");
   return api.sendSafe(`👑 OWNER CIBO BOT VIP:\n• Tên: Bảo Trần\n• UID: ${owners}\n• Phiên bản: PEAK SUPREME EDITION`, event.threadID, event.messageID);
 };
