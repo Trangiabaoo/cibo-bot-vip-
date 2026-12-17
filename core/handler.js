@@ -49,7 +49,7 @@ async function handleMessage(api, event, modules) {
         });
     }
 
-    const role = await getUserRole(api, threadID, senderID, isGroup);
+    let role = await getUserRole(api, threadID, senderID, isGroup);
     if (isGroup && role === "MEMBER" && await checkAntiSpam(api, event, group)) return;
 
     
