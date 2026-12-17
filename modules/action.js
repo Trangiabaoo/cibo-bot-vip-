@@ -1,78 +1,35 @@
-const axios = require("axios");
-const fs = require("fs");
-const path = require("path");
-const { saveDB } = require("../core/database");
-
-const CACHE_DIR = path.join(__dirname, "../data/cache");
-if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
-
-module.exports = {
-    name: "action",
-    title: "Hành Động QTV (Đấm & Đá)",
-    description: "QTV & Owner tung chiêu đấm/đá thành viên kèm GIF Anime và chữ tự chỉnh",
-    usage: ["!dam @tag", "!da @tag", "!setdam <nội dung>", "!setda <nội dung>"],
-    commands: { dam: punchCmd, da: kickCmd, setdam: setDamMsg, setda: setDaMsg }
+const axios = require("axios"), fs = require("fs"), path = require("path"), { saveDB } = require("../core/database");
+const DIR = path.join(__dirname, "../data/cache"); if (!fs.existsSync(DIR)) fs.mkdirSync(DIR, { recursive: true });
+const DEF = {
+  dam: { ep: "punch", txt: "👊 {sender} tung cú đấm sấm sét khiến {target} bay vèo!" },
+  da: { ep: "kick", txt: "🦵 {sender} tung cước đá thẳng {target} văng khỏi Trái Đất!" },
+  tat: { ep: "slap", txt: "🖐️ {sender} vả một cái cực căng vào mặt {target}!" },
+  om: { ep: "hug", txt: "🤗 {sender} chạy tới ôm chầm lấy {target} thật ấm áp!" },
+  hon: { ep: "kiss", txt: "💋 {sender} đặt một nụ hôn ngọt ngào lên má {target}!" }
 };
-
-async function getAnimeGif(type) {
-    try {
-        const r = await axios.get(`https://waifu.pics{type}`, { timeout: 8000 });
-        if (r.data?.url) return r.data.url;
-    } catch (_) {}
-    try {
-        const r2 = await axios.get(`https://nekos.best{type}`, { timeout: 8000 });
-        if (r2.data?.results?.[0]?.url) return r2.data.results[0].url;
-    } catch (_) {}
-    return null;
+module.exports = { name: "action", title: "Hành Động Anime", usage: ["!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction <lệnh> <nd>"], commands: Object.assign({ setaction: setAct }, Object.fromEntries(Object.keys(DEF).map(k => [k, c => run(k, c)]))) };
+async function getGif(ep) {
+  try { const r = await axios.get("https://api.waifu." + "pics/sfw/" + ep, { timeout: 6000 }); if (r.data?.url) return r.data.url; } catch (_) {}
+  try { const r = await axios.get("https://nekos." + "best/api/v2/" + ep, { timeout: 6000 }); if (r.data?.results?.[0]?.url) return r.data.results[0].url; } catch (_) {}
+  return "";
 }
-
-async function runAction(api, event, group, user, type) {
-    const targets = Object.keys(event.mentions || {});
-    if (!targets.length) return api.sendSafe("⚠️ Hãy @tag thành viên muốn thực hiện!", event.threadID, event.messageID);
-    const targetName = (event.mentions[targets[0]] || "Thành viên").replace(/^@/, "");
-    const def = type === "punch"
-        ? "👊 {sender} tung cú đấm sấm sét thẳng mặt {target}! Chừa tội láo nháo nhé!"
-        : "🦵 {sender} tung cước đá bay {target} ra tận ngoài vũ trụ!";
-    const txt = (type === "punch" ? (group.punchMsg || def) : (group.kickMsg || def))
-        .replace(/{sender}/g, user.name || "QTV")
-        .replace(/{target}/g, targetName);
-
-    const url = await getAnimeGif(type);
-    if (!url) return api.sendSafe(txt, event.threadID, event.messageID);
-    const tmp = path.join(CACHE_DIR, `act_${Date.now()}.gif`);
-    try {
-        const res = await axios.get(url, { responseType: "arraybuffer", timeout: 12000 });
-        fs.writeFileSync(tmp, Buffer.from(res.data));
-        await api.sendSafe({ body: txt, attachment: fs.createReadStream(tmp) }, event.threadID, event.messageID);
-    } catch (_) {
-        await api.sendSafe(txt, event.threadID, event.messageID);
-    } finally {
-        if (fs.existsSync(tmp)) fs.unlink(tmp, () => {});
-    }
+async function run(k, { api, event, group }) {
+  const t = Object.keys(event.mentions || {}); if (!t.length) return api.sendSafe("⚠️ Hãy @tag hoặc Reply người muốn tương tác!", event.threadID, event.messageID);
+  let sn = group?.interact?.names?.[event.senderID] || "Thành viên", tn = group?.interact?.names?.[t[0]] || "Thành viên";
+  try { const u = await api.getUserInfo([event.senderID, t[0]]); sn = u?.[event.senderID]?.name || sn; tn = u?.[t[0]]?.name || tn; } catch (_) {}
+  const body = (group?.customActions?.[k] || DEF[k].txt).replace(/\{sender\}/gi, sn).replace(/\{target\}/gi, tn);
+  const url = group?.customActionGifs?.[k] || await getGif(DEF[k].ep);
+  const f = path.join(DIR, `a_${Date.now()}.gif`);
+  try { const img = await axios.get(url, { responseType: "arraybuffer", timeout: 10000 }); fs.writeFileSync(f, Buffer.from(img.data)); await api.sendSafe({ body, attachment: fs.createReadStream(f) }, event.threadID, event.messageID); }
+  catch (_) { await api.sendSafe(body, event.threadID, event.messageID); } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
-
-async function punchCmd({ api, event, isStaff, group, user }) {
-    if (!isStaff) return api.sendSafe("⛔ Chỉ Owner và QTV mới được dùng lệnh Đấm!", event.threadID, event.messageID);
-    return runAction(api, event, group, user, "punch");
-}
-
-async function kickCmd({ api, event, isStaff, group, user }) {
-    if (!isStaff) return api.sendSafe("⛔ Chỉ Owner và QTV mới được dùng lệnh Đá!", event.threadID, event.messageID);
-    return runAction(api, event, group, user, "kick");
-}
-
-async function setDamMsg({ api, event, args, isStaff, group }) {
-    if (!isStaff) return api.sendSafe("⛔ Chỉ Owner và QTV mới được chỉnh!", event.threadID, event.messageID);
-    const m = args.join(" ");
-    if (!m) return api.sendSafe("⚠️ Nhập nội dung ({sender}, {target}).", event.threadID, event.messageID);
-    group.punchMsg = m; saveDB();
-    return api.sendSafe("✅ Đã lưu câu lệnh Đấm mới!", event.threadID, event.messageID);
-}
-
-async function setDaMsg({ api, event, args, isStaff, group }) {
-    if (!isStaff) return api.sendSafe("⛔ Chỉ Owner và QTV mới được chỉnh!", event.threadID, event.messageID);
-    const m = args.join(" ");
-    if (!m) return api.sendSafe("⚠️ Nhập nội dung ({sender}, {target}).", event.threadID, event.messageID);
-    group.kickMsg = m; saveDB();
-    return api.sendSafe("✅ Đã lưu câu lệnh Đá mới!", event.threadID, event.messageID);
+async function setAct({ api, event, args, isStaff, group }) {
+  if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới được chỉnh!", event.threadID, event.messageID);
+  if (!group.customActions) group.customActions = {}; if (!group.customActionGifs) group.customActionGifs = {};
+  const s = (args[0] || "").toLowerCase();
+  if (s === "reset") { const k = (args[1] || "").toLowerCase(); delete group.customActions[k]; delete group.customActionGifs[k]; saveDB(); return api.sendSafe(`🔄 Đã reset !${k}!`, event.threadID, event.messageID); }
+  if (s === "gif") { const k = (args[1] || "").toLowerCase(); if (!DEF[k]) return api.sendSafe("⚠️ Lệnh: da, dam, tat, om, hon", event.threadID, event.messageID); const v = [...(event.attachments || []), ...(event.messageReply?.attachments || [])].find(a => a?.playableUrl || a?.url); const u = v ? (v.playableUrl || v.url) : (group?.lastVideoUrl || ""); if (!u) return api.sendSafe("⚠️ Gửi GIF/Video lên box rồi Reply + !setaction gif " + k, event.threadID, event.messageID); group.customActionGifs[k] = u; saveDB(); return api.sendSafe(`🎬 Đã lưu GIF !${k}!`, event.threadID, event.messageID); }
+  if (!DEF[s]) return api.sendSafe("⚠️ Dùng: !setaction <da|dam|tat|om|hon> <câu thoại>", event.threadID, event.messageID);
+  const txt = args.slice(1).join(" "); if (!txt) return api.sendSafe("⚠️ Nhập câu thoại!", event.threadID, event.messageID);
+  group.customActions[s] = txt; saveDB(); return api.sendSafe(`✅ Đã lưu câu thoại !${s}!`, event.threadID, event.messageID);
 }
