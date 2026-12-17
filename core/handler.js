@@ -86,15 +86,25 @@ async function handleMessage(api, event, modules) {
   }
 
   
-  if (event.isGroup && event.mentions && Object.keys(event.mentions).length && !text.startsWith(prefix)) {
-    const taggedIds = Object.keys(event.mentions);
-    const ownerHit = taggedIds.find(id => db.config.owners.includes(id));
-    const allTags = Object.keys(event.mentions || {});
+  if (isGroup && !text.startsWith(prefix) && text.includes("@")) {
+      let allTags = Object.keys(event.mentions || {});
+      if (!allTags.length) {
+        try {
+          const ti = await api.getThreadInfo(threadID);
+          const low = text.toLowerCase();
+          const map = {};
+          (ti?.userInfo || []).forEach(u => { if (u.id && u.name) map[String(u.id)] = [u.name]; });
+          Object.entries(ti?.nicknames || {}).forEach(([u, n]) => { if (u && n) (map[String(u)] = map[String(u)] || []).push(n); });
+          for (const [uid, arr] of Object.entries(map)) {
+            if (arr.some(n => n && low.includes("@" + n.toLowerCase()))) allTags.push(uid);
+          }
+        } catch (_) {}
+      }
       const oHit = allTags.find(id => (db.config.owners || []).includes(String(id)));
       const qHit = allTags.find(id => group.qtvList?.[String(id)]);
       if (oHit && modules.shortcut?.triggerTag) await modules.shortcut.triggerTag(api, event, group, db, String(oHit), true);
       else if (qHit && modules.shortcut?.triggerTag) await modules.shortcut.triggerTag(api, event, group, db, String(qHit), false);
-  }
+    }
 
   if (!text.startsWith(prefix)) {
         if (group.botEnabled && !db.config.disabledModules.includes("ai") && !group.disabledModules.includes("ai")) {
