@@ -37,7 +37,7 @@ async function handleMessage(api, event, modules) {
     const { threadID, senderID, body, isGroup } = event;
     if (!senderID || senderID === global.BOT_STATUS.botID) return;
     const db = getDB();
-    const group = getGroup(threadID); await require("./mentions").normalizeMentions(api, event, group); await require("./mentions").normalizeMentions(api, event, group);
+    const group = getGroup(threadID); await require("./mentions").normalizeMentions(api, event, group);
 
   
     const user = getUser(senderID);
@@ -161,7 +161,7 @@ async function handleEvent(api, event) {
 
     const { threadID, logMessageType, logMessageData } = event;
     const db = getDB();
-    const group = getGroup(threadID); await require("./mentions").normalizeMentions(api, event, group); await require("./mentions").normalizeMentions(api, event, group);
+    const group = getGroup(threadID); await require("./mentions").normalizeMentions(api, event, group);
     if (!group.welcomeEnabled || db.config.disabledModules.includes("group") || group.disabledModules.includes("group")) return;
 
     if (logMessageType === "log:subscribe") {
