@@ -192,4 +192,4 @@ async function handleEvent(api, event) {
   }
 }
 
-module.exports = { handleMessage, handleEvent };
+module.exports = { handleMessage, handleEvent, loadModules };
