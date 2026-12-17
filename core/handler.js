@@ -160,7 +160,7 @@ async function handleMessage(api, event, modules) {
   const isStaff = ["OWNER", "ADMIN_BOT", "QTV_BOX"].includes(role);
   const isBotAdmin = ["OWNER", "ADMIN_BOT"].includes(role);
 
-  if (commandName === "addqtv" && isStaff) {
+  if ((commandName === "addqtv" || (commandName === "qtv" && args[0] === "add")) && isStaff) {
     const uid = Object.keys(event.mentions || {})[0] || args[0];
     if (!uid) return api.sendSafe("⚠️ Hãy @tag người cần thêm làm QTV box!", threadID, event.messageID);
     if (!group.qtvList) group.qtvList = {};
