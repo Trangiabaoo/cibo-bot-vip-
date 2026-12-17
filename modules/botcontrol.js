@@ -13,13 +13,13 @@ async function handleBot({ api, event, args, isStaff, isBotAdmin, group }) {
     if (act === "status") {
         return api.sendSafe(`🤖 TRẠNG THÁI BOT:\n• Quyền thành viên: ${group.botEnabled ? "🟢 ON" : "🔴 OFF"}\n• Tự thu hồi: ${group.autoUnsend ? `🟢 ${group.unsendDelay}s` : "🔴 OFF"}\n• Prefix: [${group.prefix}]`, event.threadID, event.messageID);
     }
-    if (!isStaff && !isBotAdmin && !(group.admins || []).includes(String(event.senderID))) return api.sendSafe("⛔ Chỉ QTV nhóm mới được chỉnh quyền bot!", event.threadID, event.messageID);
+    if (!(isStaff || role === "QTV_BOX" || role === "OWNER" || role === "ADMIN_BOT") && !isBotAdmin && !(group.admins || []).includes(String(event.senderID))) return api.sendSafe("⛔ Chỉ QTV nhóm mới được chỉnh quyền bot!", event.threadID, event.messageID);
     group.botEnabled = act === "on"; saveDB();
     return api.sendSafe(group.botEnabled ? "🟢 ĐÃ MỞ QUYỀN DÙNG BOT CHO THÀNH VIÊN!" : "🔴 ĐÃ KHÓA QUYỀN DÙNG BOT CỦA THÀNH VIÊN!", event.threadID, event.messageID);
 }
 
 async function handleUnsend({ api, event, args, isStaff, isBotAdmin, group }) {
-    if (!isStaff && !isBotAdmin && !(group.admins || []).includes(String(event.senderID))) return api.sendSafe("⛔ Chỉ QTV nhóm mới chỉnh được!", event.threadID, event.messageID);
+    if (!(isStaff || role === "QTV_BOX" || role === "OWNER" || role === "ADMIN_BOT") && !isBotAdmin && !(group.admins || []).includes(String(event.senderID))) return api.sendSafe("⛔ Chỉ QTV nhóm mới chỉnh được!", event.threadID, event.messageID);
     const sub = (args[0] || "").toLowerCase();
     if (sub === "on" || sub === "off") {
         group.autoUnsend = sub === "on"; saveDB();
@@ -42,14 +42,14 @@ async function handleUptime({ api, event, db }) {
 }
 
 async function handlePrefix({ api, event, args, isStaff, isBotAdmin, group }) {
-    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới đổi được prefix!", event.threadID, event.messageID);
+    if (!(isStaff || role === "QTV_BOX" || role === "OWNER" || role === "ADMIN_BOT")) return api.sendSafe("⛔ Chỉ QTV mới đổi được prefix!", event.threadID, event.messageID);
     if (!args[0] || args[0].length > 3) return api.sendSafe("⚠️ Prefix tối đa 3 ký tự!", event.threadID, event.messageID);
     group.prefix = args[0]; saveDB();
     return api.sendSafe(`✅ Prefix mới của nhóm: [${args[0]}]`, event.threadID, event.messageID);
 }
 
 async function handleMod({ api, event, args, isStaff, isBotAdmin, group, db, modules }) {
-    if (!isStaff) return api.sendSafe("⛔ Không đủ quyền!", event.threadID, event.messageID);
+    if (!(isStaff || role === "QTV_BOX" || role === "OWNER" || role === "ADMIN_BOT")) return api.sendSafe("⛔ Không đủ quyền!", event.threadID, event.messageID);
     const name = (args[0] || "").toLowerCase(), st = (args[1] || "").toLowerCase();
     if (!modules[name] || (st !== "on" && st !== "off")) return api.sendSafe("⚠️ Dùng: !module <tên> <on/off>", event.threadID, event.messageID);
     const en = st === "on";
