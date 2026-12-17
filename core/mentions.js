@@ -14,7 +14,12 @@ async function normalizeMentions(api, event, group, prefix = "!") {
   }
   if (!Object.keys(fixed).length && body.includes("@") && event.isGroup) {
     const owners = require("./database").getDB().config?.owners || [];
-    const names = group?.interact?.names || {};
+    const names = { ...(group?.interact?.names || {}) };
+    try {
+      const ti = await api.getThreadInfo(event.threadID);
+      (ti?.userInfo || []).forEach(u => { if (u.id && u.name) names[String(u.id)] = u.name; });
+      if (group?.interact) group.interact.names = names;
+    } catch (_) {}
     const m = Object.entries(names).filter(([, n]) => n && body.toLowerCase().includes("@" + n.toLowerCase()));
     const p = m.find(([u]) => !owners.includes(String(u))) || m[0];
     if (p) fixed[p[0]] = "@" + p[1];
