@@ -108,6 +108,9 @@ async function handleMessage(api, event, modules) {
         if (!group.admins.includes(String(senderID))) group.admins.push(String(senderID));
       }
     }
+    const args = text.slice(prefix.length).trim().split(/\s+/);
+    const commandName = (args.shift() || "").toLowerCase();
+    if (!commandName) return;
     const isStaff = ["OWNER", "ADMIN_BOT", "QTV_BOX"].includes(role) || isFbAdmin;
     const isBotAdmin = ["OWNER", "ADMIN_BOT"].includes(role);
     const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner"];
