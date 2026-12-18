@@ -87,14 +87,23 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
 
   const needInfo = rawIDs.filter(id => !uMap[id]?.thumb && !db.users[id]?.thumb);
   if (needInfo.length > 0 && api?.getUserInfo) {
-    try {
-      const inf = await Promise.race([new Promise(r => api.getUserInfo(needInfo, (e, d) => r(e ? {} : (d || {})))), new Promise(r => setTimeout(() => r({}), 6000))]);
-      for (const [id, v] of Object.entries(inf)) {
-        const t = v?.thumbSrc || v?.thumb || "";
-        uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
-        if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
-      }
-    } catch {}
+    for (let i = 0; i < needInfo.length; i += 20) {
+      const batch = needInfo.slice(i, i + 20);
+      try {
+        const inf = await Promise.race([
+          new Promise(res => {
+            const ret = api.getUserInfo(batch, (err, d) => res(err ? {} : (d || {})));
+            if (ret && typeof ret.then === "function") ret.then(d => res(d || {})).catch(() => res({}));
+          }),
+          new Promise(res => setTimeout(() => res({}), 5000))
+        ]);
+        for (const [id, v] of Object.entries(inf || {})) {
+          const t = v?.thumbSrc || v?.thumb || "";
+          uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
+          if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
+        }
+      } catch {}
+    }
   }
   try { saveDB(); } catch {}
 

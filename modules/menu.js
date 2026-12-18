@@ -75,14 +75,14 @@ async function updateCmd(ctx) {
     const r = args.slice(1).join(" ").split("|").map(x => (x || "").trim());
     const feat = sub === "fix" ? "Nâng cấp & Vá lỗi hệ thống VIP" : r[0], fix = sub === "fix" ? r[0] : (r[1] || "Tối ưu hệ thống"), test = sub === "fix" ? (r[1] || "!menu") : (r[2] || "!menu");
     if (!feat && !fix) return api.sendSafe(`⚠️ Dùng: ${prefix}update add <tính năng> | <fix lỗi> | <lệnh test>`, event.threadID, event.messageID);
-    const en = addNewUpdate(db, saveDB, { feat, fix, test }), img = await renderUpdatePoster(en, db).catch(() => null);
+    const en = addNewUpdate(db, saveDB, { feat, fix, test }), img = await renderUpdatePoster(en, db, api).catch(() => null);
     const body = `✅ ĐÃ TẠO UPDATE MỚI & RESET TRẠNG THÁI!
 🔖 ${en.ver} | ✨ ${en.feat}
 🛠️ Fix: ${en.fix}
 👉 Gõ ${prefix}update tb để phát toàn bộ box!`;
     return api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, event.threadID, event.messageID);
   }
-  const latest = ups[0], img = latest ? await renderUpdatePoster(latest, db).catch(() => null) : null, txt = renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db);
+  const latest = ups[0], img = latest ? await renderUpdatePoster(latest, db, api).catch(() => null) : null, txt = renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db);
   return api.sendSafe(img ? { body: txt, attachment: fs.createReadStream(img) } : txt, event.threadID, event.messageID, true);
 }
 module.exports = { name: "menu", handleMenuReply, commands: { menu: openMenu, help: openMenu, update: updateCmd, new: updateCmd } };
