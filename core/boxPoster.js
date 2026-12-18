@@ -73,7 +73,11 @@ const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]
 async function buildBoxData({ api, ti, threadID, group, botID }) {
   const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER = "100048899777855";
   if (!db.users) db.users = {};
-  const admins = new Set([...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs), ...(base.adminIDs || []).map(a => String(a?.id || a)), OWNER].map(String));
+  const idOf = a => String(a?.id || a?.userID || a || "").trim();
+  const admins = new Set([
+    ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
+    ...toArr(base.adminIDs).map(idOf), OWNER
+  ].map(idOf).filter(id => /^\\d+$/.test(id)));
   const uMap = {};
   for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
     const id = String(u.id), t = u.thumbSrc || "";
