@@ -125,7 +125,7 @@ function getUser(uid, name = "Thành viên") {
 module.exports = { getDB: () => db, initDatabase, saveDB, addLog, getGroup, getUser };
 
 function cleanOldDaoHuu() {
-  const d = getDB();
+  const d = db;
   for (const [id, u] of Object.entries(d.users || {})) {
     if (!u.name || u.name === "Đạo Hữu" || u.name === "Thành viên") {
       let f = "";
