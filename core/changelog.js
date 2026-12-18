@@ -166,7 +166,7 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   for (const tid of ids) {
     if (top.sentTo.includes(String(tid))) continue;
     try {
-      const info = await api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, tid, null, true);
+      const info = await api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, tid, null);
       if (info?.messageID) { top.sentTo.push(String(tid)); sent++; saveUps(list); }
     } catch {}
     await new Promise(r => setTimeout(r, 1200));
