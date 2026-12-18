@@ -1,7 +1,7 @@
 [
-  {"time":"18/12/2026","title":"Auto nhắc nhở gia hạn khi box còn <= 3 ngày kèm bảng giá VIP & Zalo/SĐT Owner 0943157274","test":"!thue nhac (hoặc tự nhắc mỗi 24h)"},
+  {"time":"18/12/2026","title":"Thêm lệnh !loc lọc (kick) thành viên theo số thứ tự bảng tương tác (VD: !loc 90 91 92 hoặc !loc 90-95)","test":"!loc 90 91 92"},
+  {"time":"18/12/2026","title":"Auto nhắc nhở gia hạn khi box còn <= 3 ngày kèm bảng giá VIP & Zalo/SĐT Owner 0943157274","test":"!thue nhac"},
   {"time":"18/12/2026","title":"Tự động gửi thông báo cập nhật tính năng mới tới toàn bộ box đang thuê bot","test":"!update tb"},
   {"time":"18/12/2026","title":"Nâng cấp tự động nhắc nhở và gợi ý lệnh đúng khi gõ sai lệnh có dấu !","test":"!ownr"},
-  {"time":"18/12/2026","title":"Gắn link trang cá nhân chính chủ & Zalo Owner vào lệnh !owner và Menu","test":"!owner và !menu"},
   {"time":"18/12/2026","title":"Sửa lỗi nhận diện riêng UID & Tên khi @tag (không nhận nhầm acc clone trùng tên Owner)","test":"!kick @Tên"}
 ]

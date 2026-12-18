@@ -59,3 +59,38 @@ async function rst({ api, event, isStaff, group }) {
   group.interact = { keys: keys(), users: {}, names: {} }; saveDB();
   return api.sendSafe("✅ Đã reset tương tác nhóm!", event.threadID, event.messageID);
 }
+
+async function locMembers(c) {
+  const { api, event, args, group, db, isOwner, isAdminBot, isQtv } = c;
+  const { threadID: t, messageID: mid } = event;
+  if (!isOwner && !isAdminBot && !isQtv) return api.sendSafe("⛔ Chỉ QTV Box, Admin Bot hoặc Owner mới dùng được lệnh lọc thành viên!", t, mid);
+  if (!args.length) return api.sendSafe("⚠️ Dùng: !loc 90 91 92 hoặc !loc 90-95 (theo số thứ tự bảng !checktt)", t, mid);
+  if (!group.interact) group.interact = { users: {}, names: {} };
+  const inf = await names(api, t, group);
+  const botID = String(api.getCurrentUserID());
+  (inf?.userInfo || []).forEach(u => { const uid = String(u.id); if (uid && uid !== botID && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
+  const l = Object.entries(group.interact.users).map(([id, s]) => ({ id, n: group.interact.names[id] || id, c: s.all || 0 })).sort((a, b) => b.c - a.c);
+  const nums = new Set();
+  for (const a of args) {
+    if (/^\d+-\d+$/.test(a)) { const [x, y] = a.split("-").map(Number); for (let i = Math.min(x, y); i <= Math.max(x, y); i++) nums.add(i); }
+    else if (/^\d+$/.test(a)) nums.add(Number(a));
+  }
+  if (!nums.size) return api.sendSafe("⚠️ Vui lòng nhập số thứ tự hợp lệ!", t, mid);
+  const qtvs = new Set([...(group.qtvList || []), ...(group.admins || []), ...((inf?.adminIDs || []).map(x => String(x.id || x)))].map(String));
+  const owners = new Set(["100048899777855", ...(db?.config?.owners || []).map(String), ...(db?.config?.admins || []).map(String)]);
+  const kicked = [], skipped = [];
+  for (const idx of [...nums].sort((a, b) => a - b)) {
+    const u = l[idx - 1];
+    if (!u) { skipped.push(`#${idx} (Không tồn tại)`); continue; }
+    if (u.id === botID || owners.has(u.id) || qtvs.has(u.id)) { skipped.push(`#${idx} ${u.n} (QTV/Owner)`); continue; }
+    try {
+      await new Promise((res, rej) => api.removeUserFromGroup(u.id, t, e => e ? rej(e) : res()));
+      kicked.push(`#${idx} ${u.n} (${u.id})`);
+      await new Promise(r => setTimeout(r, 1500));
+    } catch { skipped.push(`#${idx} ${u.n} (Lỗi/Đã rời)`); }
+  }
+  let res = `🧹 KẾT QUẢ LỌC THÀNH VIÊN\n────────────────────\n✅ Đã kick (${kicked.length}):\n${kicked.length ? kicked.join("\n") : "• Không có"}`;
+  if (skipped.length) res += `\n\n🛡️ Bỏ qua (${skipped.length}):\n${skipped.join("\n")}`;
+  return api.sendSafe(res, t, mid);
+}
+module.exports.commands.loc = locMembers;
