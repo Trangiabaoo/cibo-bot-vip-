@@ -158,6 +158,6 @@ async function updateCmd(ctx) {
     return api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, event.threadID, event.messageID);
   }
   const latest = ups[0], img = latest ? await renderUpdatePoster(latest, db, api).catch(() => null) : null, txt = renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db);
-  return api.sendSafe(img ? { body: txt, attachment: fs.createReadStream(img) } : txt, event.threadID, event.messageID, true);
+  return api.sendSafe(img ? { body: txt, attachment: fs.createReadStream(img) } : txt, event.threadID, event.messageID);
 }
 module.exports = { name: "menu", handleMenuReply, commands: { menu: openMenu, help: openMenu, update: updateCmd, new: updateCmd } };
