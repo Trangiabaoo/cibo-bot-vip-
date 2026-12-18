@@ -77,7 +77,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
   const admins = new Set([
     ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
     ...toArr(base.adminIDs).map(idOf), OWNER
-  ].map(idOf).filter(id => /^\\d+$/.test(id)));
+  ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
   for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
     const id = String(u.id), t = u.thumbSrc || "";
