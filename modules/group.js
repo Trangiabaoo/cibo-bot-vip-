@@ -100,7 +100,10 @@ async function toggleWelcome({ api, event, args, isStaff, group }) {
     if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới chỉnh được!", event.threadID, event.messageID);
     const opt = (args[0] || "").toLowerCase();
     if (opt !== "on" && opt !== "off") return api.sendSafe("⚠️ Dùng: !welcome on/off", event.threadID, event.messageID);
-    group.welcomeEnabled = opt === "on"; saveDB();
+    group.welcomeEnabled = opt === "on";
+    group.sec = group.sec || {};
+    group.sec.goodbyeOn = group.welcomeEnabled;
+    saveDB();
     return api.sendSafe(`✅ Đã ${group.welcomeEnabled ? "BẬT" : "TẮT"} chào mừng & tạm biệt!`, event.threadID, event.messageID);
 }
 
