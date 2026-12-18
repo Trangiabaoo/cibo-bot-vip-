@@ -56,15 +56,11 @@ function fetchBuffer(url, depth = 0) {
   });
 }
 
-async function downloadAvatar(thumbSrc) {
-  if (!thumbSrc || !/^https?:\/\//.test(thumbSrc)) return null;
-  try {
-    const buf = await fetchBuffer(thumbSrc);
-    if (buf && buf.length > 800) {
-      const img = await loadImage(buf);
-      if (img && img.width > 20) return img;
-    }
-  } catch (e) {}
+async function downloadAvatar(thumbSrc, uid) {
+  const urls = [...new Set([thumbSrc, uid ? `https://graph.facebook.com/${uid}/picture?type=large` : "", uid ? `https://www.facebook.com/profile/picture?profile_id=${uid}` : ""].filter(x => x && /^https?:\/\//.test(x)))];
+  for (const url of urls) {
+    try { const buf = await fetchBuffer(url); if (buf && buf.length > 800) { const img = await loadImage(buf); if (img && img.width > 20 && img.height > 20) return img; } } catch {}
+  }
   return null;
 }
 const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
@@ -264,7 +260,7 @@ function renderSquare(boxTitle, all, avMap, th) {
 }
 
 const POSTER_CACHE = new Map();
-const CACHE_TTL = 30 * 1000;
+const CACHE_TTL = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
@@ -275,7 +271,7 @@ async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang"
     const { all, boxTitle } = await buildBoxData({ api, ti, threadID, group, botID });
     const avMap = new Map();
     for (let i = 0; i < all.length; i += 6) {
-      await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await downloadAvatar(m.thumb))));
+      await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await downloadAvatar(m.thumb, m.id))));
       if (i + 6 < all.length) await sleep(300);
     }
     cached = { ts: Date.now(), all, boxTitle, avMap };
