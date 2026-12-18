@@ -20,6 +20,7 @@ try {
   }
 } catch (e) {}
 const login = require("ws3-fca");
+const loginGuard = require("./core/loginGuard");
 const { HttpsProxyAgent } = require("https-proxy-agent");
 const { initDatabase, getDB, getGroup, addLog } = require("./core/database");
 const { handleMessage, handleEvent, loadModules } = require("./core/handler");
@@ -47,7 +48,10 @@ async function startBot() {
   opts.proxy = process.env.PROXY_URL.trim();
 }
     login({ appState }, opts, (err, api) => {
-        if (err) return console.error("[LOGIN] Thất bại:", err);
+        if (err) {
+            if (!loginGuard.handle(err, "login", null)) console.error("[LOGIN] Đăng nhập thất bại; kiểm tra log đã được Facebook trả về (không in dữ liệu phiên).");
+            return;
+        }
         const botID = api.getCurrentUserID();
         global.BOT_STATUS.online = true; global.BOT_STATUS.botID = botID; global.BOT_STATUS.api = api;
         console.log(`[CIBO BOT] Đăng nhập thành công! UID: ${botID}`);
@@ -70,8 +74,11 @@ async function startBot() {
         setTimeout(() => { try { require("./core/rentReminder").checkRentReminders(api, false); } catch {} }, 25000);
         setInterval(() => { try { require("./core/rentReminder").checkRentReminders(api, false); } catch {} }, 21600000);
         api.listenMqtt(async (lErr, event) => {
-            if (lErr) console.error("[MQTT ERR]", lErr);
-  if (lErr || !event) return;
+            if (lErr) {
+                if (loginGuard.handle(lErr, "mqtt", api)) return;
+                console.error("[MQTT ERR] Lỗi kết nối MQTT (chi tiết được lược bỏ).");
+            }
+            if (lErr || !event || global.BOT_STATUS?.authRestricted) return;
             try {
                 if (event.type === "message" || event.type === "message_reply") {
                     console.log("[MSG]", event.threadID, event.body);
