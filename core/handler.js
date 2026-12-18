@@ -109,11 +109,6 @@ async function handleMessage(api, event, modules) {
   if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
     api.getUserInfo(senderID, (e, u) => { if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); } });
   }
-  if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
-    api.getUserInfo(senderID, (e, u) => {
-      if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); }
-    });
-  }
   if (isGroup && modules.checktt) modules.checktt.trackMessage(group, senderID);
 
   if (isGroup && group.name === "Nhóm Messenger") {
@@ -140,7 +135,6 @@ async function handleMessage(api, event, modules) {
 
   const text = (body || "").trim();
   if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
-  if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, [...(db.config?.owners || []).map(String), "100048899777855"].includes(String(senderID)), prefix, db)) return;
 
   if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
