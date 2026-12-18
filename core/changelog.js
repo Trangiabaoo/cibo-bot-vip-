@@ -98,8 +98,10 @@ async function renderUpdatePoster(item, db, api) {
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#facc15"; ctx.font = "bold 20px sans-serif"; ctx.fillText("★ SUPREME DEVELOPER ★", 250, 395);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 31px sans-serif"; ctx.fillText("CIBO BOT OWNER", 250, 436);
-  ctx.fillStyle = "#38bdf8"; ctx.font = "bold 19px sans-serif"; ctx.fillText("UID: " + getOwnerId(db), 250, 470);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 27px sans-serif";
+  const ownerName = String(owner.name || "CIBO BOT OWNER").slice(0, 25);
+  ctx.fillText(ownerName, 250, 436);
+  ctx.fillStyle = "#38bdf8"; ctx.font = "bold 17px sans-serif"; ctx.fillText("FACEBOOK • OWNER PROFILE", 250, 470);
   ctx.fillStyle = "#fde047"; ctx.font = "bold 22px sans-serif"; ctx.fillText("VERSION: " + (item.ver || "VIP"), 250, 535);
   ctx.fillStyle = "#cbd5e1"; ctx.font = "19px sans-serif"; ctx.fillText("Ngay: " + (item.time || "Hom nay"), 250, 598);
   ctx.fillText("MESSENGER • VIP SYSTEM", 250, 634);
