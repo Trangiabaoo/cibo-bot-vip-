@@ -71,12 +71,12 @@ const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.k
 const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
 
 async function buildBoxData({ api, ti, threadID, group, botID }) {
-  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER = "100048899777855";
+  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER_IDS = new Set([...((db.config?.owners || []).map(String)), "100048899777855"]);
   if (!db.users) db.users = {};
   const idOf = a => String(a?.id || a?.userID || a || "").trim();
   const admins = new Set([
     ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
-    ...toArr(base.adminIDs).map(idOf), OWNER
+    ...toArr(base.adminIDs).map(idOf), ...OWNER_IDS
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
   for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
@@ -84,7 +84,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
     uMap[id] = { name: u.name, thumb: t };
     if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
-  const rawSet = new Set([...(base.participantIDs || []), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins].map(String));
+  const rawSet = new Set([...(Array.isArray(base.participantIDs) ? base.participantIDs : []), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
   if (botID) rawSet.delete(String(botID));
   rawSet.delete("");
   const rawIDs = [...rawSet];
@@ -102,7 +102,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
           new Promise(res => setTimeout(() => res({}), 5000))
         ]);
         for (const [id, v] of Object.entries(inf || {})) {
-          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb].find(x => x && !x.includes("rsrc.php") && !x.includes("t1.30497-1")); const t = rawT || ("https://facebook.com" + id + "/picture?width=512&height=512");
+          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb].find(x => x && !x.includes("rsrc.php") && !x.includes("t1.30497-1")); const t = rawT || ("https://graph.facebook.com/" + id + "/picture?type=large");
           uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
           if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
         }
