@@ -12,6 +12,26 @@ function idsFrom(value) {
   return [];
 }
 
+const nicknameAttempts = new Map();
+function ensureBotNickname(api, threadID) {
+  if (typeof api?.changeNickname !== "function") return;
+  const botID = String(global.BOT_STATUS?.botID || api.getCurrentUserID?.() || "");
+  const tid = String(threadID || "");
+  if (!botID || !tid) return;
+  const last = nicknameAttempts.get(tid) || 0;
+  if (Date.now() - last < 6 * 60 * 60 * 1000) return;
+  nicknameAttempts.set(tid, Date.now());
+  let settled = false;
+  const done = err => {
+    if (settled) return;
+    settled = true;
+    if (err) console.warn("[NICKNAME] Không thể đặt biệt danh trong box:", tid, err.message || err);
+  };
+  try {
+    const ret = api.changeNickname("CIBO BOT VIP", tid, botID, done);
+    if (ret && typeof ret.then === "function") ret.then(() => done()).catch(done);
+  } catch (err) { done(err); }
+}
 function loadModules() {
   const modules = {};
   const modDir = path.join(__dirname, "../modules");
@@ -98,6 +118,7 @@ async function handleMessage(api, event, modules) {
   const { threadID, senderID, body, isGroup } = event;
   if (!senderID || String(senderID) === String(global.BOT_STATUS?.botID)) return;
   const group = getGroup(threadID);
+  if (isGroup) ensureBotNickname(api, threadID);
   const prefix = group.prefix || db.config?.prefix || "!";
   await require("./mentions").normalizeMentions(api, event, group, prefix);
 
