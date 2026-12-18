@@ -32,6 +32,35 @@ function renderMain(isOwner, prefix, db) {
   const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n📱 Zalo/SĐT: 0943157274\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
   return `╔═══『 CIBO BOT VIP 』═══╗\n⚜️ PEAK SUPREME EDITION ⚜️\n────────────────────\n${lines}\n────────────────────\n💡 Chọn số để mở danh mục; gửi 0 để quay lại\n🔎 Tìm lệnh: ${prefix}menu tim <từ khóa>\n⚡ Mở nhanh: ${prefix}menu <số>\n⚙️ Prefix: ${prefix} | Menu giữ nguyên đến khi mở lệnh khác\n────────────────────\n${footer}\n© CIBO BOT VIP • SUPREME`;
 }
+const COMMAND_GUIDES = {
+  ping: "Kiểm tra bot có phản hồi và độ trễ.",
+  help: "Mở bảng hướng dẫn lệnh.",
+  menu: "Mở menu chính; gửi số để chọn danh mục.",
+  profile: "Xem hồ sơ và thông tin cá nhân.",
+  daily: "Nhận phần thưởng ngày.",
+  balance: "Xem số dư hiện tại.",
+  sodu: "Xem số dư hiện tại.",
+  transfer: "Chuyển xu cho thành viên khác.",
+  shop: "Xem danh sách vật phẩm.",
+  buy: "Mua vật phẩm theo tên hoặc mã.",
+  check: "Xem thống kê tương tác.",
+  checkngay: "Xem thống kê tin nhắn hôm nay.",
+  checktuan: "Xem thống kê tin nhắn tuần.",
+  checkthang: "Xem thống kê tin nhắn tháng.",
+  resetcheck: "Owner/QTV tạo yêu cầu reset; cần xác nhận bằng lệnh xác nhận.",
+  xacnhan: "Xác nhận thao tác reset đang chờ.",
+  huyreset: "Hủy thao tác reset đang chờ.",
+  taoanhbox: "Tạo poster thành viên có avatar theo khung ngang/dọc/vuông.",
+  boximg: "Tạo sơ đồ thành viên dạng ngang hoặc dọc.",
+  shortcut: "Cài video và lời nhắn khi người khác tag bạn.",
+  sc: "Xem, cài hoặc xóa Shortcut cá nhân.",
+  update: "Xem lịch sử cập nhật; Owner có thể thêm và phát thông báo.",
+  owner: "Xem thông tin liên hệ Owner.",
+  addqtv: "Thêm QTV cho box bằng tag, reply hoặc UID.",
+  delqtv: "Gỡ quyền QTV khỏi box.",
+  listqtv: "Liệt kê QTV hiện tại của box.",
+  rent: "Mở chức năng quản lý thuê bot (Owner)."
+};
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
     const ups = loadAutoUpdates(db).map((u, i) => `✨ #${i + 1} [${u.time}] ${u.title}\n   👉 Test: ${u.test.replace(/^!/, prefix)}`).join("\n\n");
