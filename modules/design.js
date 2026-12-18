@@ -12,7 +12,9 @@ module.exports = {
       try {
         const res = await axios.get(`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=768&height=768&nologo=true`, { responseType: "arraybuffer", timeout: 25000 });
         fs.writeFileSync(img, Buffer.from(res.data, "binary"));
-        const info = await api.sendSafe({ body: `🖼️ Ảnh AI: "${p}"`, attachment: fs.createReadStream(img) }, event.threadID, event.messageID);\n        if (fs.existsSync(img)) fs.unlinkSync(img);\n        return info;
+        const info = await api.sendSafe({ body: `🖼️ Ảnh AI: "${p}"`, attachment: fs.createReadStream(img) }, event.threadID, event.messageID);
+        if (fs.existsSync(img)) fs.unlinkSync(img);
+        return info;
       } catch (e) {
         if (fs.existsSync(img)) fs.unlinkSync(img);
         return api.sendSafe("❌ Không thể tạo ảnh lúc này!", event.threadID, event.messageID);
@@ -47,7 +49,9 @@ module.exports.commands.design = async ({ api, event, args, group }) => {
   ctx.fillText(`Mẫu: ${mode.toUpperCase()} | PEAK SUPREME EDITION`, w / 2, h - 65);
   const out = path.join(__dirname, `../design_${Date.now()}.png`);
   fs.writeFileSync(out, cv.toBuffer("image/png"));
-  const info = await api.sendSafe({ body: `🎨 Thiết kế Dark Luxury (${mode.toUpperCase()}) hoàn tất!`, attachment: fs.createReadStream(out) }, event.threadID, event.messageID);\n  if (fs.existsSync(out)) fs.unlinkSync(out);\n  return info;
+  const info = await api.sendSafe({ body: `🎨 Thiết kế Dark Luxury (${mode.toUpperCase()}) hoàn tất!`, attachment: fs.createReadStream(out) }, event.threadID, event.messageID);
+  if (fs.existsSync(out)) fs.unlinkSync(out);
+  return info;
 };
 
 module.exports.commands.boximg = async ({ api, event, args, group, db }) => {
@@ -83,7 +87,9 @@ module.exports.commands.boximg = async ({ api, event, args, group, db }) => {
   if (!fs.existsSync(dirCache)) fs.mkdirSync(dirCache, { recursive: true });
   const out = path.join(dirCache, `box_${Date.now()}.png`);
   fs.writeFileSync(out, cv.toBuffer("image/png"));
-  const info = await api.sendSafe({ body: `🖼️ Sơ đồ thành viên box dạng ${isVert ? "DỌC" : "NGANG"} (${members.length} thành viên)`, attachment: fs.createReadStream(out) }, event.threadID, event.messageID);\n  if (fs.existsSync(out)) fs.unlinkSync(out);\n  return info;
+  const info = await api.sendSafe({ body: `🖼️ Sơ đồ thành viên box dạng ${isVert ? "DỌC" : "NGANG"} (${members.length} thành viên)`, attachment: fs.createReadStream(out) }, event.threadID, event.messageID);
+  if (fs.existsSync(out)) fs.unlinkSync(out);
+  return info;
 };
 module.exports.commands.boxmap = module.exports.commands.boximg;
 
@@ -102,7 +108,9 @@ module.exports.commands.taoanhbox = async ({ api, event, args, group }) => {
     const posterMode = mode === "vuong" ? "vuong" : mode;
     const buf = await renderBoxPoster({ api, ti, threadID, group, botID: api.getCurrentUserID(), mode: posterMode, themeKey: eff });
     fs.writeFileSync(img, buf);
-    const info = await api.sendSafe({ body: `🖼️ ẢNH THÀNH VIÊN BOX (${mode.toUpperCase()} • ${THEMES[eff].name})\n👑 Đầy đủ 100% Avatar Thành Viên & QTV!`, attachment: fs.createReadStream(img) }, threadID, messageID);\n    if (fs.existsSync(img)) fs.unlinkSync(img);\n    return info;
+    const info = await api.sendSafe({ body: `🖼️ ẢNH THÀNH VIÊN BOX (${mode.toUpperCase()} • ${THEMES[eff].name})\n👑 Đầy đủ 100% Avatar Thành Viên & QTV!`, attachment: fs.createReadStream(img) }, threadID, messageID);
+    if (fs.existsSync(img)) fs.unlinkSync(img);
+    return info;
   } catch (e) {
     if (fs.existsSync(img)) fs.unlinkSync(img);
     return api.sendSafe(`❌ Lỗi tạo ảnh box: ${e.message}`, threadID, messageID);
