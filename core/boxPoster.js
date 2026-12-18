@@ -129,7 +129,7 @@ function chamferBox(ctx, x, y, w, h, cut, fill, stroke, lw = 2) {
 }
 
 function renderHorizontal(boxTitle, all, avMap, th) {
-  const owner = all.find(m => m.isOwner) || all.find(m => m.isAdmin) || all[0];
+  const owner = all.find(m => m.isOwner);
   const admins = all.filter(m => m.id !== owner?.id && m.isAdmin);
   const members = all.filter(m => m.id !== owner?.id && !m.isAdmin);
   const W = 2400, headerH = 295, ownerH = 350;
