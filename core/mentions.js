@@ -1,17 +1,17 @@
 const { getDB } = require("./database");
 const OWNER_ID = "100048899777855";
-const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+const norm = s => String(s || "").normalize("NFKC").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
 async function normalizeMentions(api, event, group, prefix) {
   if (!event.mentions) event.mentions = {};
-  if (Object.keys(event.mentions).length > 0) return;
   const body = (event.body || "").trim();
   if (!body.startsWith(prefix)) return;
-  if (event.messageReply?.senderID) {
+  if (event.messageReply?.senderID && Object.keys(event.mentions).length === 0) {
     const r = String(event.messageReply.senderID);
     event.mentions[r] = "@" + r;
     return;
   }
+  if (Object.keys(event.mentions).length > 0) return;
   const atIdx = body.indexOf("@");
   if (atIdx === -1) return;
   const afterAt = body.slice(atIdx + 1).trim();

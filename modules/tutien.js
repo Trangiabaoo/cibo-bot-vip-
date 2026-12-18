@@ -142,7 +142,7 @@ async function addTuVi({ api, event, args, isOwner, db }) {
   if (isNaN(amount) || amount === 0) return api.sendSafe("⚠️ Cú pháp:\n• Cộng cho bản thân: !addtuvi <số tu vi>\n• Cộng cho thành viên: !addtuvi @tên/biệt_danh <số tu vi> (hoặc Reply + !addtuvi <số>)", threadID, messageID);
   const mIds = Object.keys(mentions || {});
   const uidArg = args.find(a => /^\d{6,}$/.test(a) && String(a) !== String(amount));
-  const targetID = String(messageReply?.senderID || mIds[0] || uidArg || senderID);
+  const hasTag = (event.body || "").includes("@") || args.some(a => !/^-?\d+$/.test(a)); if (hasTag && !messageReply?.senderID && !mIds.length && !uidArg) return api.sendSafe("⚠️ Không tìm thấy thành viên khớp với @tag! Hãy kiểm tra lại tên/biệt danh hoặc Reply tin nhắn người đó.", threadID, messageID); const targetID = String(messageReply?.senderID || mIds[0] || uidArg || senderID);
   const targetUser = getUser(targetID);
   if (!targetUser.tutien || !targetUser.tutien.created) {
     targetUser.tutien = { created: true, dao: "Chính Đạo", realmIndex: 0, level: 1, exp: 0, hp: 100, maxHp: 100, atk: 15, def: 10 };
