@@ -68,11 +68,11 @@ async function downloadAvatar(thumbSrc) {
   return null;
 }
 const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
-const idsOf = v => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v) : []).map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
+const idsOf = v => { const a = Array.isArray(v) ? v.map(x => x?.id || x?.userID || x) : v && typeof v === "object" ? Object.entries(v).flatMap(([k,x]) => [/^\d+$/.test(k) ? k : "", x?.id || x?.userID || (typeof x === "string" && /^\d+$/.test(x) ? x : "")]) : []; return [...new Set(a.map(x => String(x || "").trim()).filter(x => /^\d+$/.test(x)))]; };
 const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
 
 async function buildBoxData({ api, ti, threadID, group, botID }) {
-  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER_IDS = new Set([...((db.config?.owners || []).map(String)), "100048899777855"]);
+  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER_IDS = new Set([...(Array.isArray(db.config?.owners) ? db.config.owners.map(String) : Object.keys(db.config?.owners || {})), "100048899777855"]);
   if (!db.users) db.users = {};
   const idOf = a => String(a?.id || a?.userID || a || "").trim();
   const admins = new Set([
