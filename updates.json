@@ -1,7 +1,6 @@
 [
-  {"time":"18/12/2026","title":"Thêm lệnh !canhgioitutien lấy tên Facebook thật và xem bảng điều kiện tin nhắn (từ 50 tin) và danh sách Tên (UID) [Cảnh Giới] của toàn bộ thành viên","test":"!canhgioitutien"},
-  {"time":"18/12/2026","title":"Thêm lệnh !addtuvi cộng tu vi và nâng thẳng cảnh giới cho bản thân và thành viên (@tên / @biệt danh)","test":"!addtuvi 50000 hoặc !addtuvi @Tên 50000"},
-  {"time":"18/12/2026","title":"Thêm lệnh !botontv <thời gian> mở bot tạm thời cho thành viên (hết giờ tự động khóa lại)","test":"!botontv 30"},
-  {"time":"18/12/2026","title":"Nâng cấp lệnh !unsend time <giây> chỉnh thời gian tự thu hồi tin nhắn bot","test":"!unsend time 50"},
-  {"time":"18/12/2026","title":"Thêm lệnh !loc lọc (kick) thành viên theo số thứ tự bảng tương tác","test":"!loc 90 91 92"}
+  {"time":"18/12/2026","title":"Thêm hệ thống điểm tiềm năng !stat (Máu/Công/Thủ) tương đương Cảnh Giới để săn Boss","test":"!stat và !stat cong 30"},
+  {"time":"18/12/2026","title":"Thêm chế độ !sanboss (tỷ lệ rơi đồ 10% -> 1%), !tudo và !deotrangbi tự mặc trang bị mạnh nhất","test":"!sanboss"},
+  {"time":"18/12/2026","title":"Thêm lệnh !canhgioitutien xem bảng mốc tin nhắn cảnh giới và danh sách Tên (UID) [Cảnh Giới]","test":"!canhgioitutien"},
+  {"time":"18/12/2026","title":"Thêm lệnh !addtuvi cộng tu vi và nâng thẳng cảnh giới cho bản thân và thành viên (@tag)","test":"!addtuvi @Tên 50000"}
 ]
