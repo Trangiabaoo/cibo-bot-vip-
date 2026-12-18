@@ -1,4 +1,6 @@
 const fs = require("fs");
+const path = require("path");
+const { createCanvas } = require("canvas");
 const { saveDB } = require("../core/database");
 const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster } = require("../core/changelog");
 const sessions = new Map();
@@ -39,7 +41,27 @@ function renderSub(cat, prefix, db) {
   const note = cat.note ? `\n\n${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
   return `╔═══『 ${cat.name} 』═══╗\n────────────────────\n${cmds}${note}\n────────────────────\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
 }
-async function sendMenu(api, event, content) {
+function makeMenuPoster(isOwner, prefix, db) {
+  const list = getList(isOwner), W = 1200, H = 1480, cv = createCanvas(W, H), ctx = cv.getContext("2d");
+  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#05070f"); bg.addColorStop(.48, "#11152b"); bg.addColorStop(1, "#260b1a"); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 48) { ctx.strokeStyle = "rgba(212,175,95,.055)"; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  ctx.strokeStyle = "#d6b46a"; ctx.lineWidth = 5; ctx.strokeRect(24, 24, W - 48, H - 48); ctx.strokeStyle = "rgba(192,132,60,.7)"; ctx.lineWidth = 2; ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.textAlign = "center"; ctx.fillStyle = "#f6d991"; ctx.font = "bold 34px sans-serif"; ctx.fillText("✦  C I B O   B O T   V I P  ✦", W / 2, 105);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 66px sans-serif"; ctx.fillText("DARK LUXURY", W / 2, 190);
+  ctx.fillStyle = "#b8c4dd"; ctx.font = "24px sans-serif"; ctx.fillText("SUPREME CONTROL CENTER  •  COMMAND DIRECTORY", W / 2, 238);
+  const cols = 2, gap = 24, cardW = 540, cardH = 142, startX = 48, startY = 300;
+  list.forEach((cat, i) => { const col = i % cols, row = Math.floor(i / cols), x = startX + col * (cardW + gap), y = startY + row * (cardH + 18);
+    ctx.fillStyle = "rgba(12,18,36,.92)"; ctx.fillRect(x, y, cardW, cardH); ctx.strokeStyle = i === list.length - 1 ? "#e6c46f" : "#485a80"; ctx.lineWidth = 2; ctx.strokeRect(x, y, cardW, cardH);
+    ctx.fillStyle = "#e6c46f"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "left"; ctx.fillText(String(cat.id).padStart(2,"0"), x + 24, y + 48);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 23px sans-serif"; const title = cat.name.replace(/[👑🆕]/g,"").trim(); ctx.fillText(title.slice(0, 34), x + 95, y + 48);
+    ctx.fillStyle = "#9fb0cf"; ctx.font = "19px sans-serif"; ctx.fillText(cat.isUpdate ? "LỊCH SỬ PHIÊN BẢN MỚI" : `${cat.cmds.length} LỆNH • CHỌN SỐ ${cat.id}`, x + 95, y + 92);
+  });
+  ctx.textAlign = "center"; ctx.fillStyle = "#f4d58b"; ctx.font = "bold 25px sans-serif"; ctx.fillText(`GỬI SỐ 1–${list.length} ĐỂ MỞ DANH MỤC  •  0 ĐỂ QUAY LẠI`, W / 2, H - 125);
+  ctx.fillStyle = "#b7c1d5"; ctx.font = "20px sans-serif"; ctx.fillText(`${prefix}menu tim <từ khóa>  •  SEARCH COMMANDS`, W / 2, H - 82);
+  const dir = path.join(__dirname, "../data/cache"); if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, `menu_${Date.now()}.png`); fs.writeFileSync(out, cv.toBuffer("image/png")); return out;
+}
+async function sendMenu(api, event, content, visual = false) {
   global.LAST_MENU_MSG = global.LAST_MENU_MSG || {};
   const oldId = global.LAST_MENU_MSG[event.threadID];
   if (oldId) {
@@ -66,7 +88,7 @@ async function openMenu(ctx) {
     const found = list.find(c => c.id === num);
     return sendMenu(api, event, renderSub(found, prefix, db));
   }
-  return sendMenu(api, event, renderMain(isOwner, prefix, db));
+  return sendMenu(api, event, renderMain(isOwner, prefix, db), true);
 }
 async function handleMenuReply(api, event, isOwner, prefix, db) {
   const key = `${event.threadID}_${event.senderID}`;
@@ -83,7 +105,7 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
     text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
-  await sendMenu(api, event, text);
+  await sendMenu(api, event, text, choice === 0);
   return true;
 }
 async function updateCmd(ctx) {
