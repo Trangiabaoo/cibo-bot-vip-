@@ -199,3 +199,68 @@ async function canhGioiTuTien({ api, event, group }) {
 }
 module.exports.commands.canhgioitutien = canhGioiTuTien;
 module.exports.commands.canhgioi = canhGioiTuTien;
+const { BOSSES } = require("../core/bossData");
+const getStats = t => {
+  const w = t.eqWeapon || { atk: 0, def: 0 }, a = t.eqArmor || { atk: 0, def: 0 };
+  return { hp: (t.maxHp || t.hp || 100), atk: (t.atk || 15) + (w.atk || 0) + (a.atk || 0), def: (t.def || 10) + (w.def || 0) + (a.def || 0) };
+};
+async function sanBoss({ api, event, args, user }) {
+  const { threadID, messageID } = event;
+  if (!user.tutien?.created) return api.sendSafe("⚠️ Bạn chưa nhập môn Tu Tiên! Gõ: !tutien create Chính (hoặc Ma)", threadID, messageID);
+  const t = user.tutien;
+  if (!Array.isArray(t.bag)) t.bag = [];
+  const st = getStats(t);
+  const id = parseInt(args[0], 10);
+  if (isNaN(id) || id < 1 || id > BOSSES.length) {
+    const list = BOSSES.map(b => `👹 [${b.id}] ${b.name} (Rơi đồ: ${b.rate}%)\n   📋 ĐK: ❤️${b.hp} | ⚔️${b.atk} | 🛡️${b.def}\n   🎁 Đồ rơi: ${b.drops.map(d => `${d.name} (+${d.atk}⚔️/+${d.def}🛡️)`).join(", ")}`).join("\n\n");
+    return api.sendSafe(`╔══『 👹 BẢNG SĂN BOSS TU TIÊN 』══╗\n📊 Chỉ số của bạn: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}\n────────────────────\n${list}\n────────────────────\n👉 Gõ: !sanboss <1-6> để khiêu chiến!`, threadID, messageID);
+  }
+  const b = BOSSES[id - 1];
+  if (st.hp < b.hp || st.atk < b.atk || st.def < b.def) return api.sendSafe(`❌ CHƯA ĐỦ ĐIỀU KIỆN SĂN [${b.name}]!\n• Yêu cầu: ❤️${b.hp} | ⚔️${b.atk} | 🛡️${b.def}\n• Hiện tại: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}\n💡 Hãy nâng cảnh giới hoặc gõ !deotrangbi để tăng lực chiến!`, threadID, messageID);
+  if (!t.bossCd) t.bossCd = 0;
+  if (Date.now() - t.bossCd < 15000) return api.sendSafe(`⏳ Đang hồi linh lực sau trận chiến! Chờ ${Math.ceil((15000 - (Date.now() - t.bossCd)) / 1000)}s nữa.`, threadID, messageID);
+  t.bossCd = Date.now();
+  t.exp = (t.exp || 0) + b.exp;
+  user.coin = (user.coin || 0) + b.coin;
+  const roll = Math.random() * 100;
+  let dropMsg = "💨 Lần này Boss không rơi trang bị (Chúc đạo hữu may mắn lần sau!)";
+  if (roll <= b.rate) {
+    const item = { ...b.drops[Math.floor(Math.random() * b.drops.length)] };
+    t.bag.push(item);
+    dropMsg = `🎊 BẠO KÍCH RƠI ĐỒ HIẾM (${b.rate}%):\n   ✨ Nhận được: [${item.name}] (+${item.atk}⚔️ Công | +${item.def}🛡️ Thủ | Giá trị: ${item.val.toLocaleString()}💎)\n   👉 Gõ !deotrangbi để mặc ngay trang bị mạnh nhất!`;
+  }
+  saveDB();
+  return api.sendSafe(`⚔️ TIÊU DIỆT THÀNH CÔNG [${b.name}]!\n────────────────────\n🎁 Thưởng cố định: +${b.exp} EXP & +${b.coin} Linh Thạch\n${dropMsg}`, threadID, messageID);
+}
+
+async function tuDo({ api, event, user }) {
+  const { threadID, messageID } = event;
+  if (!user.tutien?.created) return api.sendSafe("⚠️ Bạn chưa nhập môn Tu Tiên!", threadID, messageID);
+  const t = user.tutien;
+  if (!Array.isArray(t.bag)) t.bag = [];
+  const st = getStats(t);
+  const wTxt = t.eqWeapon ? `${t.eqWeapon.name} (+${t.eqWeapon.atk}⚔️/+${t.eqWeapon.def}🛡️)` : "Chưa đeo";
+  const aTxt = t.eqArmor ? `${t.eqArmor.name} (+${t.eqArmor.atk}⚔️/+${t.eqArmor.def}🛡️)` : "Chưa đeo";
+  const bagTxt = t.bag.length ? t.bag.map((it, i) => `${i + 1}. [${it.type === "weapon" ? "Vũ Khí" : "Giáp"}] ${it.name} (+${it.atk}⚔️/+${it.def}🛡️ | ${it.val.toLocaleString()}💎)`).join("\n") : "• Tủ đồ đang trống (Gõ !sanboss để săn trang bị)";
+  return api.sendSafe(`╔══『 🎒 TỦ ĐỒ & TRANG BỊ 』══╗\n⚔️ Vũ khí đang đeo: ${wTxt}\n🛡️ Giáp đang đeo: ${aTxt}\n📊 Tổng chỉ số: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}\n────────────────────\n📦 KHO ĐỒ (${t.bag.length} món):\n${bagTxt}\n────────────────────\n💡 Gõ !deotrangbi để tự động mặc trang bị mạnh nhất!`, threadID, messageID);
+}
+async function deoTrangBi({ api, event, user }) {
+  const { threadID, messageID } = event;
+  if (!user.tutien?.created) return api.sendSafe("⚠️ Bạn chưa nhập môn Tu Tiên!", threadID, messageID);
+  const t = user.tutien;
+  if (!Array.isArray(t.bag)) t.bag = [];
+  const pool = [...t.bag, ...(t.eqWeapon ? [t.eqWeapon] : []), ...(t.eqArmor ? [t.eqArmor] : [])];
+  if (!pool.length) return api.sendSafe("⚠️ Tủ đồ của bạn chưa có trang bị nào! Hãy gõ !sanboss để săn Boss rơi đồ.", threadID, messageID);
+  const score = it => (Number(it.atk) || 0) + (Number(it.def) || 0);
+  const weapons = pool.filter(x => x.type === "weapon").sort((a, b) => score(b) - score(a));
+  const armors = pool.filter(x => x.type === "armor").sort((a, b) => score(b) - score(a));
+  const bestW = weapons[0] || null, bestA = armors[0] || null;
+  t.eqWeapon = bestW; t.eqArmor = bestA;
+  t.bag = [...weapons.slice(1), ...armors.slice(1)];
+  saveDB();
+  const st = getStats(t);
+  return api.sendSafe(`⚡ ĐÃ TỰ ĐỘNG TRANG BỊ MẠNH NHẤT!\n────────────────────\n⚔️ Vũ khí tối thượng: ${bestW ? `${bestW.name} (+${bestW.atk}⚔️/+${bestW.def}🛡️)` : "Không có"}\n🛡️ Giáp tối thượng: ${bestA ? `${bestA.name} (+${bestA.atk}⚔️/+${bestA.def}🛡️)` : "Không có"}\n📊 Lực chiến sau khi mặc: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}`, threadID, messageID);
+}
+module.exports.commands.sanboss = sanBoss;
+module.exports.commands.tudo = tuDo;
+module.exports.commands.deotrangbi = deoTrangBi;
