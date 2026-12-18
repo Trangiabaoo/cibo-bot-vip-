@@ -4,7 +4,7 @@ const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster }
 const sessions = new Map();
 const CATS = [
   { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!uptime", "!prefix", "!admin", "!owner", "!permission", "!time", "!date", "!calc", "!translate", "!weather", "!coin", "!random"] },
-  { id: 2, name: "HỆ THỐNG TU TIÊN", cmds: ["!tuvi", "!exp", "!tuluyen", "!breakthrough", "!top tuvi", "!cultivation", "!addtuvi", "!canhgioitutien", "!sanboss", "!tudo", "!deotrangbi", "!stat", "!stat"] },
+  { id: 2, name: "HỆ THỐNG TU TIÊN", cmds: ["!tuvi", "!exp", "!tuluyen", "!breakthrough", "!top tuvi", "!cultivation", "!addtuvi", "!canhgioitutien", "!sanboss", "!tudo", "!deotrangbi", "!stat"] },
   { id: 3, name: "KINH TẾ & TIỀN TỆ", cmds: ["!balance", "!sodu", "!daily", "!work", "!coin", "!transfer", "!shop", "!buy", "!top coin", "!rich"] },
   { id: 4, name: "SÒNG BẠC CASINO", cmds: ["!casino", "!taixiu", "!dice", "!flip", "!guess", "!spin", "!jackpot", "!casinorule"] },
   { id: 5, name: "GIẢI TRÍ & TƯƠNG TÁC", cmds: ["!love", "!ship", "!rank", "!top", "!quote", "!joke", "!random"] },
@@ -12,7 +12,7 @@ const CATS = [
   { id: 7, name: "TRUNG TÂM BẢO MẬT", cmds: ["!antitag", "!antispam", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!security"] },
   { id: 8, name: "QUẢN TRỊ VIÊN & OWNER", cmds: ["!addqtv", "!delqtv", "!listqtv", "!owner", "!owner video", "!owner msg", "!owner set"] },
   { id: 9, name: "TỰ ĐỘNG HÓA", cmds: ["!welcome", "!goodbye", "!rule", "!rule set", "!rule edit", "!rule on", "!rule off", "!shortcut"] },
-  { id: 10, name: "XƯỞNG THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox"] },
+  { id: 10, name: "XƯỞNG THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox ngang/doc/vuong"] },
   { id: 11, name: "TRÍ TUỆ NHÂN TẠO AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
   { id: 12, name: "QUẢN TRỊ HỆ THỐNG", cmds: ["!bot on", "!bot off", "!botontv", "!bot status", "!admin add", "!admin remove", "!admin list", "!permission", "!update"] }
 ];
