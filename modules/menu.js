@@ -66,9 +66,9 @@ function renderSub(cat, prefix, db) {
     const ups = loadAutoUpdates(db).map((u, i) => `✨ #${i + 1} [${u.time}] ${u.title}\n   👉 Test: ${u.test.replace(/^!/, prefix)}`).join("\n\n");
     return `╔═══『 🆕 UPDATE NEW 』═══╗\n────────────────────\n${ups}\n────────────────────\n📌 Owner thêm mới: ${prefix}update add <tên> | <lệnh test>\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
   }
-  const cmds = cat.cmds.map(c => `🔹 ${c.replace(/^!/, prefix)}`).join("\n");
+  const cmds = cat.cmds.map((c, i) => { const root = c.replace(/^!/, "").split(/[ <]/)[0].toLowerCase(); const hint = COMMAND_GUIDES[root]; return `✦ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `\n   ↳ ${hint}` : ""}`; }).join("\n");
   const note = cat.note ? `\n\n${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
-  return `╔═══『 ${cat.name} 』═══╗\n────────────────────\n${cmds}${note}\n────────────────────\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
+  return `╔══════ ✦ CIBO VIP ✦ ══════╗\n  ${cat.name}\n╠══════════════════════════╣\n${cmds}${note}\n╠══════════════════════════╣\n  Gửi 0 để quay lại menu chính\n  Dùng ${prefix}menu tim <từ khóa> để tìm\n╚══════ DARK LUXURY UI ═════╝`;
 }
 function makeMenuPoster(isOwner, prefix, db) {
   const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
