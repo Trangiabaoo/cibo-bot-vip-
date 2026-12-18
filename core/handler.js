@@ -4,11 +4,11 @@ const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
 
 function idsFrom(value) {
-  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\\d+$/.test(x));
+  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
   if (value && typeof value === "object") return Object.entries(value)
     .filter(([, v]) => v !== false && v != null)
-    .map(([k, v]) => /^\\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
-    .filter(x => /^\\d+$/.test(x));
+    .map(([k, v]) => /^\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
+    .filter(x => /^\d+$/.test(x));
   return [];
 }
 
