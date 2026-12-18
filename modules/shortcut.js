@@ -76,7 +76,8 @@ async function handleShortcutReply({ api, event, group, db }) {
   const key = `${event.threadID}_${event.senderID}`, st = sessions.get(key);
   if (!st) return false;
   const txt = (event.body || "").trim();
-  if (txt.startsWith(group?.prefix || "!")) return false;
+  const prefixes = [...new Set([group?.prefix, db?.config?.prefix, "!"].filter(Boolean))];
+  if (prefixes.some(p => txt.startsWith(String(p)))) return false;
   if (Date.now() - Number(st.time || 0) > 300000) {
     sessions.delete(key);
     await api.sendSafe("⌛ Phiên cài Shortcut đã hết hạn. Hãy dùng !shortcut để bắt đầu lại.", event.threadID, event.messageID);
