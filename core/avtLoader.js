@@ -2,10 +2,15 @@ const axios = require("axios");
 const { loadImage } = require("canvas");
 
 async function fetchRealAvatar(uid, thumbSrc) {
+  const id = String(uid || "").trim();
+  if (!/^\d{5,}$/.test(id)) return null;
+
   const urls = [];
-  if (thumbSrc && /^https?:\/\//.test(thumbSrc) && !thumbSrc.includes("rsrc.php")) urls.push(thumbSrc);
-  urls.push("https://facebook.com" + uid + "/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662");
-  urls.push("https://facebook.com" + uid + "/picture?type=large&redirect=true&width=500&height=500");
+  if (thumbSrc && /^https?:\/\//i.test(thumbSrc) && !thumbSrc.includes("rsrc.php")) {
+    urls.push(thumbSrc);
+  }
+  // Public profile-picture endpoint only; never embed access tokens in source.
+  urls.push(`https://www.facebook.com/${encodeURIComponent(id)}/picture?type=large&redirect=true&width=500&height=500`);
 
   for (const url of urls) {
     try {
@@ -22,7 +27,7 @@ async function fetchRealAvatar(uid, thumbSrc) {
         const img = await loadImage(Buffer.from(res.data));
         if (img && img.width > 30) return img;
       }
-    } catch (e) {}
+    } catch (_) {}
   }
   return null;
 }
