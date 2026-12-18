@@ -143,7 +143,7 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   return sent;
 }
 async function broadcastDeploymentUpdate(api, db, saveDB) {
-  const commit = String(process.env.RENDER_GIT_COMMIT || "").trim();
+  const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "CIBO-VIP-2.1.0").trim();
   if (!commit) return broadcastRentUpdate(api, db, saveDB, false);
   if (db.config?.lastNotifiedDeploy === commit) return 0;
   const id = "DEPLOY-" + commit.slice(0, 12);
