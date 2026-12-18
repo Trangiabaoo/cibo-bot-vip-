@@ -11,6 +11,7 @@ const defaultData = {
         botName: "CIBO BOT",
         version: "2.0.0 VIP",
         prefix: "!",
+        rentalEnforcement: false,
         owners: ["100048899777855"],
         admins: [],
         dashboardPass: process.env.DASHBOARD_PASS || "cibo2026",
@@ -43,7 +44,7 @@ async function initDatabase() {
                 headers: { "X-Master-Key": process.env.JSONBIN_KEY }
             });
             if (res.data?.record?.config) {
-                db = { ...defaultData, ...res.data.record };
+                db = { ...defaultData, ...res.data.record, config: { ...defaultData.config, ...(res.data.record.config || {}) } };
                 fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
             }
         }
