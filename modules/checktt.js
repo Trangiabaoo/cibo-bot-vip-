@@ -60,16 +60,21 @@ async function show({ api, event, group }, m) {
   msg += `────────────────────\n👤 Hạng bạn: #${r || "-"} (${(group.interact.users[sid] || {})[m] || 0} tin)\n💡 !profile [@tag/reply] xem hồ sơ`;
   return api.sendSafe(msg, t, mid);
 }
-async function prof({ api, event, group }) {
+async function prof({ api, event, group, role, db }) {
   const { threadID: t, messageID: mid, senderID: sid, mentions, messageReply } = event;
   if (!group.interact) group.interact = { keys: keys(), users: {}, names: {} };
   const uid = Object.keys(mentions || {})[0] || messageReply?.senderID || sid;
   const inf = await names(api, t, group);
-  const adm = (inf?.adminIDs || []).some(a => (a.id || a) === uid);
+  const listIds = v => Array.isArray(v) ? v.map(x => String(x?.id || x)) : v && typeof v === "object" ? Object.keys(v).map(String) : [];
+  const ownerIds = new Set([...listIds(db?.config?.owners), ...(uid === String(event.senderID) && role === "OWNER" ? [uid] : [])]);
+  const botAdmins = new Set([...listIds(db?.config?.admins), ...(uid === String(event.senderID) && role === "ADMIN_BOT" ? [uid] : [])]);
+  const qtvs = new Set([...listIds(group.qtvList), ...(uid === String(event.senderID) && role === "QTV_BOX" ? [uid] : [])]);
+  const fbAdmins = new Set((inf?.adminIDs || []).map(a => String(a.id || a)));
+  const title = ownerIds.has(String(uid)) ? "Owner" : botAdmins.has(String(uid)) ? "Admin Bot" : qtvs.has(String(uid)) || fbAdmins.has(String(uid)) ? "Quản Trị Viên" : "Thành Viên";
   const st = group.interact.users[uid] || { day: 0, week: 0, month: 0, all: 0 };
   const rk = Object.entries(group.interact.users || {}).sort((a, b) => (b[1].all || 0) - (a[1].all || 0)).findIndex(([id]) => id === uid) + 1;
   const url = "https://www.facebook." + "com/" + uid;
-  return api.sendSafe(`🪪 ══『 HỒ SƠ THÀNH VIÊN 』══ 🪪\n👤 Tên: ${group.interact.names[uid] || "Thành viên"}\n🏷️ Biệt danh: ${inf?.nicknames?.[uid] || "Không có"}\n🆔 UID: ${uid}\n🛡️ Chức vụ: ${adm ? "Quản Trị Viên" : "Thành Viên"}\n🔗 Link FB: ${url}\n────────────────────\n📊 TƯƠNG TÁC:\n• Ngày: ${st.day} | Tuần: ${st.week}\n• Tháng: ${st.month} | Tổng: ${st.all} (#${rk || "-"})\n────────────────────\n⚜️ CIBO BOT VIP`, t, mid);
+  return api.sendSafe(`🪪 ══『 HỒ SƠ THÀNH VIÊN 』══ 🪪\n👤 Tên: ${group.interact.names[uid] || "Thành viên"}\n🏷️ Biệt danh: ${inf?.nicknames?.[uid] || "Không có"}\n🆔 UID: ${uid}\n🛡️ Chức vụ: ${title}\n🔗 Link FB: ${url}\n────────────────────\n📊 TƯƠNG TÁC:\n• Ngày: ${st.day} | Tuần: ${st.week}\n• Tháng: ${st.month} | Tổng: ${st.all} (#${rk || "-"})\n────────────────────\n⚜️ CIBO BOT VIP`, t, mid);
 }
 async function rst(c) {
   const { api, event, args, role } = c;
