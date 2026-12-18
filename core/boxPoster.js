@@ -77,7 +77,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
   for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
-    const id = String(u.id || u.userID || ""); if (!/^\\d+$/.test(id)) continue; const t = u.thumbSrc || u.profilePicture || u.imageSrc || u.avatar || "";
+    const id = String(u.id || u.userID || ""); if (!/^\d+$/.test(id)) continue; const t = u.thumbSrc || u.profilePicture || u.imageSrc || u.avatar || "";
     uMap[id] = { name: u.name || u.fullName, thumb: t };
     if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
