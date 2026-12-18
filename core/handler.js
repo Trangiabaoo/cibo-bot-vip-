@@ -96,7 +96,7 @@ async function handleMessage(api, event, modules) {
   const db = getDB();
   if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
     const p = db.groups?.[event.threadID]?.prefix || db.config?.prefix || "!";
-    if (await modules.menu.handleMenuReply(api, event, [...(db.config?.owners || []).map(String), "100048899777855"].includes(String(event.senderID)), p, db)) return;
+    if (await modules.menu.handleMenuReply(api, event, [...idsFrom(db.config?.owners), "100048899777855"].includes(String(event.senderID)), p, db)) return;
   }
 
   const { threadID, senderID, body, isGroup } = event;
@@ -125,16 +125,17 @@ async function handleMessage(api, event, modules) {
   const role = await getUserRole(api, threadID, senderID, isGroup, group);
   if (isGroup && role === "MEMBER" && await checkAntiSpam(api, event, group)) return;
 
-  if (isGroup && role === "MEMBER" && group.sec) {
-    const s = group.sec;
-    if ((s.banned || []).map(String).includes(String(senderID))) { api.removeUserFromGroup(senderID, threadID, () => {}); return; }
-    if ((s.muted || []).map(String).includes(String(senderID))) { api.sendSafe(`🔇 ${user.name} đang bị MUTE trong nhóm này!`, threadID, event.messageID); return; }
-    if (s.antilink && /(https?:\/\/|www\.|zalo\.me|t\.me|fb\.com)/i.test(body || "")) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG GỬI LINK!`, threadID, event.messageID); return; }
-    if ((s.antitag || group.antispam?.tagAll) && Object.keys(event.mentions || {}).length >= 5) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG TAG ALL!`, threadID, event.messageID); return; }
+  if (isGroup && role === "MEMBER") {
+    const sec = group.sec || {};
+    const anti = group.antispam || {};
+    if ((sec.banned || []).map(String).includes(String(senderID))) { api.removeUserFromGroup(senderID, threadID, () => {}); return; }
+    if ((sec.muted || []).map(String).includes(String(senderID))) { api.sendSafe(`🔇 ${user.name} đang bị MUTE trong nhóm này!`, threadID, event.messageID); return; }
+    if ((sec.antilink || anti.link) && /(https?:\\/\\/|www\\.|zalo\\.me|t\\.me|fb\\.com)/i.test(body || "")) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG GỬI LINK!`, threadID, event.messageID); return; }
+    if ((sec.antitag || anti.tagAll) && Object.keys(event.mentions || {}).length >= 5) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG TAG ALL!`, threadID, event.messageID); return; }
     const atts = event.attachments || [];
-    if (s.antisticker && atts.some(a => a.type === "sticker")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Sticker!", threadID, event.messageID);
-    if (s.antiimage && atts.some(a => a.type === "photo")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Hình ảnh!", threadID, event.messageID);
-    if (s.antivideo && atts.some(a => a.type === "video")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Video!", threadID, event.messageID);
+    if ((sec.antisticker || anti.sticker) && atts.some(a => a.type === "sticker")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Sticker!", threadID, event.messageID);
+    if ((sec.antiimage || anti.image) && atts.some(a => a.type === "photo")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Hình ảnh!", threadID, event.messageID);
+    if ((sec.antivideo || anti.video) && atts.some(a => a.type === "video")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Video!", threadID, event.messageID);
   }
 
   const text = (body || "").trim();
@@ -245,7 +246,7 @@ async function handleMessage(api, event, modules) {
     }
     try {
       global.BOT_STATUS.commandsUsed = (global.BOT_STATUS.commandsUsed || 0) + 1;
-      await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", group, user, db, modules });
+      await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", isQtv: role === "QTV_BOX", group, user, db, modules });
     } catch (cmdErr) {
       addLog("CMD_ERROR", `Lỗi ${prefix}${commandName}: ${cmdErr.message}`);
       api.sendSafe(`❌ Lỗi thực thi lệnh ${prefix}${commandName}: ${cmdErr.message}`, threadID, event.messageID);
