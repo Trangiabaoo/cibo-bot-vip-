@@ -1,12 +1,13 @@
 const moment = require("moment-timezone");
 const { saveDB } = require("../core/database");
+const pendingResets = new Map();
 module.exports = {
   name: "checktt", title: "Tương Tác & Profile",
   usage: ["!check [day/week/month/all]", "!profile [@tag]"],
   commands: {
     check: c => go(c, "all"), checkall: c => show(c, "all"),
     checkngay: c => show(c, "day"), checktuan: c => show(c, "week"),
-    checkthang: c => show(c, "month"), profile: prof, resetcheck: rst
+    checkthang: c => show(c, "month"), profile: prof, resetcheck: rst, xacnhan: confirmReset, huyreset: cancelReset
   },
   trackMessage
 };
@@ -54,10 +55,72 @@ async function prof({ api, event, group }) {
   const url = "https://www.facebook." + "com/" + uid;
   return api.sendSafe(`🪪 ══『 HỒ SƠ THÀNH VIÊN 』══ 🪪\n👤 Tên: ${group.interact.names[uid] || "Thành viên"}\n🏷️ Biệt danh: ${inf?.nicknames?.[uid] || "Không có"}\n🆔 UID: ${uid}\n🛡️ Chức vụ: ${adm ? "Quản Trị Viên" : "Thành Viên"}\n🔗 Link FB: ${url}\n────────────────────\n📊 TƯƠNG TÁC:\n• Ngày: ${st.day} | Tuần: ${st.week}\n• Tháng: ${st.month} | Tổng: ${st.all} (#${rk || "-"})\n────────────────────\n⚜️ CIBO BOT VIP`, t, mid);
 }
-async function rst({ api, event, isStaff, group }) {
-  if (!isStaff) return api.sendSafe("⛔ Chỉ QTV nhóm mới được reset!", event.threadID, event.messageID);
-  group.interact = { keys: keys(), users: {}, names: {} }; saveDB();
-  return api.sendSafe("✅ Đã reset tương tác nhóm!", event.threadID, event.messageID);
+async function rst(c) {
+  const { api, event, args, role } = c;
+  const t = String(event.threadID), sid = String(event.senderID);
+  if (!["OWNER", "QTV_BOX"].includes(role))
+    return api.sendSafe("⛔ Chỉ Owner hoặc QTV Box mới được reset!", t, event.messageID);
+
+  const mode = String(args[0] || "").toLowerCase();
+  const valid = ["day", "week", "month", "all"];
+  if (!valid.includes(mode))
+    return api.sendSafe("⚠️ Dùng: !resetcheck day/week/month/all", t, event.messageID);
+
+  const labels = { day: "NGÀY", week: "TUẦN", month: "THÁNG", all: "TỔNG" };
+  pendingResets.set(t + ":" + sid, {
+    mode, created: Date.now()
+  });
+  return api.sendSafe(
+    "⚠️ XÁC NHẬN RESET CHECK TIN NHẮN\n" +
+    "📊 Phạm vi: " + labels[mode] +
+    "\n🔐 Chỉ bạn mới xác nhận được." +
+    "\n\nGõ !xacnhan để thực hiện." +
+    "\nGõ !huyreset để hủy.\n⏳ Yêu cầu hết hạn sau 2 phút.",
+    t, event.messageID
+  );
+}
+
+async function confirmReset(c) {
+  const { api, event, role, group } = c;
+  const t = String(event.threadID), sid = String(event.senderID);
+  if (!["OWNER", "QTV_BOX"].includes(role))
+    return api.sendSafe("⛔ Bạn không có quyền reset!", t, event.messageID);
+
+  const key = t + ":" + sid;
+  const req = pendingResets.get(key);
+  if (!req) return api.sendSafe("⚠️ Không có yêu cầu reset đang chờ.", t, event.messageID);
+
+  if (Date.now() - req.created > 120000) {
+    pendingResets.delete(key);
+    return api.sendSafe("⌛ Yêu cầu reset đã hết hạn. Hãy tạo yêu cầu mới.", t, event.messageID);
+  }
+
+  const mode = req.mode;
+  if (!group.interact) group.interact = { keys: keys(), users: {}, names: {} };
+  const users = group.interact.users || {};
+  const fields = mode === "all" ? ["day", "week", "month", "all"] : [mode];
+
+  for (const u of Object.values(users)) {
+    for (const f of fields) u[f] = 0;
+  }
+
+  group.interact.users = users;
+  saveDB();
+  pendingResets.delete(key);
+
+  return api.sendSafe(
+    "✅ ĐÃ RESET CHECK TIN NHẮN " + mode.toUpperCase() +
+    "\n📌 Dữ liệu hồ sơ, EXP, tiền và thành viên được giữ nguyên.",
+    t, event.messageID
+  );
+}
+
+async function cancelReset({ api, event }) {
+  const key = String(event.threadID) + ":" + String(event.senderID);
+  if (!pendingResets.has(key))
+    return api.sendSafe("⚠️ Không có yêu cầu reset để hủy.", event.threadID, event.messageID);
+  pendingResets.delete(key);
+  return api.sendSafe("✅ Đã hủy yêu cầu reset.", event.threadID, event.messageID);
 }
 
 async function locMembers(c) {
