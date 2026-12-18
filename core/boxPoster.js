@@ -1,3 +1,4 @@
+function fitStr(ctx,str,maxW){let s=String(str||"");while(s.length>1&&ctx.measureText(s).width>maxW)s=s.slice(0,-1);return s!==String(str||"")?s+"…":s;}
 const { createCanvas, loadImage } = require("canvas");
 const https = require("https");
 const http = require("http");
