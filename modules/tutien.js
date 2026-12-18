@@ -163,29 +163,36 @@ module.exports.commands.addtuvi = addTuVi;
 module.exports.commands.settuvi = addTuVi;
 
 const MSG_MILESTONES = [50, 150, 300, 500, 800, 1200, 1800, 2600, 3600, 5000];
+const badN = (n, id) => !n || n === "Đạo Hữu" || n === "Thành viên" || String(n) === String(id);
 async function canhGioiTuTien({ api, event, group }) {
   const { threadID, messageID } = event;
   const ti = await new Promise(r => api.getThreadInfo(threadID, (e, d) => r(e ? null : d)));
   const botID = String(api.getCurrentUserID());
   const pIDs = (ti?.participantIDs || Object.keys(group?.interact?.users || {})).map(String).filter(id => id && id !== botID);
   const uMap = Object.fromEntries((ti?.userInfo || []).map(u => [String(u.id), u.name]));
+  const need = pIDs.filter(id => badN(getUser(id)?.name, id) && badN(group?.interact?.names?.[id], id) && badN(uMap[id], id));
+  for (let i = 0; i < need.length; i += 40) {
+    try {
+      const info = await new Promise(r => api.getUserInfo(need.slice(i, i + 40), (e, d) => r(e ? {} : (d || {}))));
+      for (const [id, v] of Object.entries(info)) if (v?.name && !badN(v.name, id)) { uMap[id] = v.name; getUser(id).name = v.name; if (group?.interact?.names) group.interact.names[id] = v.name; }
+    } catch {}
+  }
   const board = REALMS.map((r, i) => `🔸 ${i + 1}. ${r.name}: ${MSG_MILESTONES[i]} tin nhắn`).join("\n");
   const members = [];
-  let changed = false;
   for (const uid of pIDs) {
     const msgs = Number(group?.interact?.users?.[uid]?.all || 0);
     const u = getUser(uid);
-    const name = (u?.name && u.name !== "Đạo Hữu" ? u.name : null) || group?.interact?.names?.[uid] || uMap[uid] || uid;
+    const name = (!badN(u?.name, uid) ? u.name : null) || (!badN(group?.interact?.names?.[uid], uid) ? group.interact.names[uid] : null) || (!badN(uMap[uid], uid) ? uMap[uid] : null) || ti?.nicknames?.[uid] || uid;
     let mIdx = -1;
     for (let i = 0; i < MSG_MILESTONES.length; i++) if (msgs >= MSG_MILESTONES[i]) mIdx = i;
     if (mIdx >= 0) {
-      if (!u.tutien?.created) { u.tutien = { created: true, dao: "Chính Đạo", realmIndex: mIdx, level: 1, exp: 0, hp: REALMS[mIdx].hp, maxHp: REALMS[mIdx].hp, atk: REALMS[mIdx].atk, def: REALMS[mIdx].def }; changed = true; }
-      else if (mIdx > (u.tutien.realmIndex || 0)) { u.tutien.realmIndex = mIdx; changed = true; }
+      if (!u.tutien?.created) u.tutien = { created: true, dao: "Chính Đạo", realmIndex: mIdx, level: 1, exp: 0, hp: REALMS[mIdx].hp, maxHp: REALMS[mIdx].hp, atk: REALMS[mIdx].atk, def: REALMS[mIdx].def };
+      else if (mIdx > (u.tutien.realmIndex || 0)) u.tutien.realmIndex = mIdx;
     }
     const rName = u.tutien?.created ? (REALMS[u.tutien.realmIndex]?.name || REALMS[0].name) : "Phàm Nhân";
     members.push({ msgs, line: `• ${name} (${uid}) [${rName}]` });
   }
-  if (changed) saveDB();
+  saveDB();
   members.sort((a, b) => b.msgs - a.msgs);
   const text = `╔══『 🌌 CẢNH GIỚI TU TIÊN 』══╗\n📜 ĐIỀU KIỆN ĐẠT CẢNH GIỚI:\n${board}\n────────────────────\n👥 DANH SÁCH THÀNH VIÊN (${members.length}):\n${members.map(m => m.line).join("\n")}\n© CIBO BOT VIP • SUPREME`;
   return api.sendSafe(text, threadID, messageID);

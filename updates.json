@@ -1,5 +1,5 @@
 [
-  {"time":"18/12/2026","title":"Thêm lệnh !canhgioitutien xem bảng điều kiện tin nhắn (từ 50 tin) và danh sách Tên (UID) [Cảnh Giới] của toàn bộ thành viên","test":"!canhgioitutien"},
+  {"time":"18/12/2026","title":"Thêm lệnh !canhgioitutien lấy tên Facebook thật và xem bảng điều kiện tin nhắn (từ 50 tin) và danh sách Tên (UID) [Cảnh Giới] của toàn bộ thành viên","test":"!canhgioitutien"},
   {"time":"18/12/2026","title":"Thêm lệnh !addtuvi cộng tu vi và nâng thẳng cảnh giới cho bản thân và thành viên (@tên / @biệt danh)","test":"!addtuvi 50000 hoặc !addtuvi @Tên 50000"},
   {"time":"18/12/2026","title":"Thêm lệnh !botontv <thời gian> mở bot tạm thời cho thành viên (hết giờ tự động khóa lại)","test":"!botontv 30"},
   {"time":"18/12/2026","title":"Nâng cấp lệnh !unsend time <giây> chỉnh thời gian tự thu hồi tin nhắn bot","test":"!unsend time 50"},
