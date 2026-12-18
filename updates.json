@@ -1,32 +1,12 @@
 [
   {
-    "id": "OLD-0",
+    "id": "UPD-1797584252884",
     "ver": "v3.8",
     "time": "18/12/2026",
     "title": "Thêm lệnh !taoanhbox <ngang/doc> <hiệu ứng> xuất ảnh quảng cáo siêu nét 100% Avatar thành viên & QTV",
     "feat": "Thêm lệnh !taoanhbox <ngang/doc> <hiệu ứng> xuất ảnh quảng cáo siêu nét 100% Avatar thành viên & QTV",
     "fix": "Tối ưu hệ thống",
     "test": "!taoanhbox ngang neon",
-    "sent": true
-  },
-  {
-    "id": "OLD-1",
-    "ver": "v3.8",
-    "time": "18/12/2026",
-    "title": "Thêm hệ thống điểm tiềm năng !stat (Máu/Công/Thủ) tương đương Cảnh Giới để săn Boss",
-    "feat": "Thêm hệ thống điểm tiềm năng !stat (Máu/Công/Thủ) tương đương Cảnh Giới để săn Boss",
-    "fix": "Tối ưu hệ thống",
-    "test": "!stat và !stat cong 30",
-    "sent": true
-  },
-  {
-    "id": "OLD-2",
-    "ver": "v3.8",
-    "time": "18/12/2026",
-    "title": "Thêm chế độ !sanboss (tỷ lệ rơi đồ 10% -> 1%), !tudo và !deotrangbi tự mặc trang bị mạnh nhất",
-    "feat": "Thêm chế độ !sanboss (tỷ lệ rơi đồ 10% -> 1%), !tudo và !deotrangbi tự mặc trang bị mạnh nhất",
-    "fix": "Tối ưu hệ thống",
-    "test": "!sanboss",
-    "sent": true
+    "sent": false
   }
 ]

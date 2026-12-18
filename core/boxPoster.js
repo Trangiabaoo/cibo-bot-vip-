@@ -57,7 +57,7 @@ function fetchBuffer(url, depth = 0) {
 }
 
 async function downloadAvatar(thumbSrc) {
-  if (!thumbSrc || !/^https?:\/\//.test(thumbSrc) || thumbSrc.includes("rsrc.php")) return null;
+  if (!thumbSrc || !/^https?:\/\//.test(thumbSrc) || (thumbSrc.includes("rsrc.php") || thumbSrc.includes("t1.30497-1"))) return null;
   try {
     const buf = await fetchBuffer(thumbSrc);
     if (buf && buf.length > 800) {
@@ -98,7 +98,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
           new Promise(res => setTimeout(() => res({}), 5000))
         ]);
         for (const [id, v] of Object.entries(inf || {})) {
-          const t = v?.thumbSrc || v?.thumb || "";
+          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb].find(x => x && !x.includes("rsrc.php") && !x.includes("t1.30497-1")); const t = rawT || ("https://facebook.com" + id + "/picture?width=512&height=512");
           uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
           if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
         }

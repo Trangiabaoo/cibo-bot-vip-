@@ -10,7 +10,7 @@ const saveUps = (l) => { try { fs.writeFileSync(U_FILE, JSON.stringify(l.slice(0
 async function getOwnerAvatar(db, api) {
   if (AV_CACHE) return AV_CACHE;
   let u0 = db?.users?.[OWNER_UID]?.thumb || db?.users?.[OWNER_UID]?.thumbSrc || "";
-  if ((!u0 || u0.includes("rsrc.php")) && api?.getUserInfo) {
+  if ((!u0 || (u0.includes("rsrc.php") || u0.includes("t1.30497-1"))) && api?.getUserInfo) {
     const inf = await Promise.race([
       new Promise(res => {
         const r = api.getUserInfo(OWNER_UID, (e, d) => res(e ? {} : (d || {})));
@@ -18,7 +18,7 @@ async function getOwnerAvatar(db, api) {
       }),
       new Promise(res => setTimeout(() => res({}), 4000))
     ]);
-    u0 = inf?.[OWNER_UID]?.thumbSrc || inf?.[OWNER_UID]?.thumb || "";
+    const o = inf?.[OWNER_UID] || {}; u0 = [o.thumbSrc, o.profilePicture, o.imageSrc, o.thumb].find(x => x && !x.includes("rsrc.php") && !x.includes("t1.30497-1")) || ("https://facebook.com" + OWNER_UID + "/picture?width=512&height=512");
     if (u0 && db?.users) { if (!db.users[OWNER_UID]) db.users[OWNER_UID] = {}; db.users[OWNER_UID].thumb = u0; }
   }
   if (!u0) return null;
