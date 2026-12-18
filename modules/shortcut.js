@@ -18,10 +18,15 @@ function idsFrom(value) {
 }
 function getMedia(e) {
   const all = [...(e.attachments || []), ...(e.messageReply?.attachments || [])];
-  const m = all.find(a => a && ["video", "animated_image", "photo"].includes(a.type));
+  const m = all.find(a => {
+    if (!a) return false;
+    const u = String(a.playableUrl || a.url || a.largePreviewUrl || a.previewUrl || "");
+    return ["video", "animated_image", "photo", "video_inline"].includes(String(a.type || "").toLowerCase()) || /\.(mp4|mov|m4v|webm|jpe?g|png|webp)(\?|$)/i.test(u);
+  });
   if (!m) return null;
-  const isVid = m.type === "video" || m.type === "animated_image";
-  return { url: m.playableUrl || m.url || m.largePreviewUrl || m.previewUrl, ext: isVid ? "mp4" : "jpg" };
+  const url = m.playableUrl || m.url || m.largePreviewUrl || m.previewUrl || m.imageData?.url;
+  const isVid = ["video", "animated_image", "video_inline"].includes(String(m.type || "").toLowerCase()) || /\.(mp4|mov|m4v|webm)(\?|$)/i.test(String(url || ""));
+  return url ? { url, ext: isVid ? "mp4" : "jpg" } : null;
 }
 async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
   if (!url) { const info = await api.sendSafe(txt, tid, mid, true); if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(info.messageID); } return info; }
