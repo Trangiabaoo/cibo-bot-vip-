@@ -14,9 +14,12 @@ async function normalizeMentions(api, event, group, prefix) {
   }
   const atIdx = body.indexOf("@");
   if (atIdx === -1) return;
-  const raw = body.slice(atIdx + 1).trim();
-  if (/^\d{6,}$/.test(raw)) { event.mentions[raw] = "@" + raw; return; }
-  const qNorm = norm(raw);
+  const afterAt = body.slice(atIdx + 1).trim();
+  const tailMatch = afterAt.match(/^(.+?)\s+(-?\d+)$/);
+  const rawName = tailMatch ? tailMatch[1].trim() : afterAt;
+  const tailArg = tailMatch ? " " + tailMatch[2] : "";
+  if (/^\d{6,}$/.test(rawName)) { event.mentions[rawName] = "@" + rawName; return; }
+  const qNorm = norm(rawName);
   if (!qNorm) return;
   const db = getDB(), list = [];
   let pIDs = null;
@@ -24,15 +27,15 @@ async function normalizeMentions(api, event, group, prefix) {
     try {
       const ti = await new Promise(r => api.getThreadInfo(event.threadID, (e, d) => r(e ? null : d)));
       if (ti?.participantIDs) pIDs = new Set(ti.participantIDs.map(String));
-      for (const [id, n] of Object.entries(ti?.nicknames || {})) if (n && /^\d+$/.test(id)) list.push({ id: String(id), name: n });
-      for (const u of (ti?.userInfo || [])) if (u?.name && /^\d+$/.test(String(u.id))) list.push({ id: String(u.id), name: u.name });
+      for (const [id, n] of Object.entries(ti?.nicknames || {})) if (n && /^\d+$/.test(id)) list.push({ id: String(id), name: n, prio: 1 });
+      for (const u of (ti?.userInfo || [])) if (u?.name && /^\d+$/.test(String(u.id))) list.push({ id: String(u.id), name: u.name, prio: 2 });
     } catch {}
   }
-  for (const [id, n] of Object.entries(group?.interact?.names || {})) if (n && /^\d+$/.test(id) && (!pIDs || pIDs.has(String(id)))) list.push({ id: String(id), name: n });
-  for (const [id, u] of Object.entries(db.users || {})) if (u?.name && /^\d+$/.test(id) && (!pIDs || pIDs.has(String(id)))) list.push({ id: String(id), name: u.name });
+  for (const [id, n] of Object.entries(group?.interact?.names || {})) if (n && /^\d+$/.test(id) && (!pIDs || pIDs.has(String(id)))) list.push({ id: String(id), name: n, prio: 3 });
+  for (const [id, u] of Object.entries(db.users || {})) if (u?.name && /^\d+$/.test(id) && (!pIDs || pIDs.has(String(id)))) list.push({ id: String(id), name: u.name, prio: 4 });
   const isPunish = /^!(kick|ban|mute|warn|delqtv)\b/i.test(body);
-  const matches = list.filter(c => { const cn = norm(c.name); return cn && (cn === qNorm || cn.includes(qNorm) || qNorm.includes(cn)); });
+  const matches = list.filter(c => { const cn = norm(c.name); return cn && (cn === qNorm || cn.includes(qNorm) || qNorm.includes(cn)); }).sort((a, b) => (norm(a.name) === qNorm ? -1 : 1) - (norm(b.name) === qNorm ? -1 : 1) || a.prio - b.prio);
   const hit = (isPunish ? matches.find(c => c.id !== OWNER_ID) : null) || matches[0];
-  if (hit) { event.mentions[hit.id] = "@" + hit.name; event.body = body.slice(0, atIdx) + hit.id; }
+  if (hit) { event.mentions[hit.id] = "@" + hit.name; event.body = body.slice(0, atIdx) + hit.id + tailArg; }
 }
 module.exports = { normalizeMentions };

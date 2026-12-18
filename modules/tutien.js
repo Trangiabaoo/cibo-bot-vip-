@@ -133,3 +133,31 @@ module.exports.commands.exp = ({ api, event, user }) => {
   const req = next ? next.reqExp : r.reqExp;
   return api.sendSafe(`✨ TU VI & KINH NGHIỆM\n• Cảnh giới: ${r.name} (Tầng ${t.level || 1})\n• EXP hiện tại: ${t.exp || 0} / ${req}\n• Trạng thái: ${(t.exp || 0) >= req ? "✅ Đủ EXP! Gõ !breakthrough để đột phá" : "⏳ Tiếp tục tương tác hoặc !tuluyen"}`, event.threadID, event.messageID);
 };
+
+async function addTuVi({ api, event, args, isOwner, db, getUser, saveDB }) {
+  const { threadID, messageID, senderID, mentions, messageReply } = event;
+  if (!isOwner) return api.sendSafe("⛔ Chỉ Chủ Sở Hữu (Owner) mới được dùng lệnh cộng Tu Vi!", threadID, messageID);
+  const nums = args.filter(a => /^-?\d+$/.test(a));
+  const amount = nums.length ? parseInt(nums[nums.length - 1], 10) : NaN;
+  if (isNaN(amount) || amount === 0) return api.sendSafe("⚠️ Cú pháp:\n• Cộng cho bản thân: !addtuvi <số tu vi>\n• Cộng cho thành viên: !addtuvi @tên/biệt_danh <số tu vi> (hoặc Reply + !addtuvi <số>)", threadID, messageID);
+  const mIds = Object.keys(mentions || {});
+  const uidArg = args.find(a => /^\d{6,}$/.test(a) && String(a) !== String(amount));
+  const targetID = String(messageReply?.senderID || mIds[0] || uidArg || senderID);
+  const targetUser = getUser(targetID);
+  if (!targetUser.tutien || !targetUser.tutien.created) {
+    targetUser.tutien = { created: true, dao: "Chính Đạo", realmIndex: 0, level: 1, exp: 0, hp: 100, maxHp: 100, atk: 15, def: 10 };
+  }
+  const t = targetUser.tutien;
+  t.exp = Math.max(0, (Number(t.exp) || 0) + amount);
+  while (t.realmIndex < REALMS.length - 1) {
+    const req = Number(REALMS[t.realmIndex + 1]?.reqExp || REALMS[t.realmIndex]?.reqExp || 999999999);
+    if (t.exp >= req) { t.exp -= req; t.realmIndex++; t.level = 1; t.maxHp = (t.maxHp || 100) + 150; t.hp = t.maxHp; t.atk = (t.atk || 15) + 30; t.def = (t.def || 10) + 20; }
+    else break;
+  }
+  const realmName = REALMS[t.realmIndex]?.name || "Phàm Nhân";
+  const tName = (mentions?.[targetID] || "").replace(/^@/, "") || targetUser.name || targetID;
+  saveDB();
+  return api.sendSafe(`✨ ĐÃ CẬP NHẬT TU VI & CẢNH GIỚI\n────────────────────\n👤 Đạo hữu: ${tName} (${targetID})\n⚡ Tu vi cộng thêm: ${amount > 0 ? "+" + amount : amount} EXP\n🌟 Cảnh giới hiện tại: ${realmName} (Tầng ${t.level || 1})\n📊 EXP dư: ${t.exp}\n⚔️ Công: ${t.atk} | 🛡️ Thủ: ${t.def} | ❤️ Máu: ${t.maxHp}`, threadID, messageID);
+}
+module.exports.commands.addtuvi = addTuVi;
+module.exports.commands.settuvi = addTuVi;
