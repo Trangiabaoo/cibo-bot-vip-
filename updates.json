@@ -1,12 +1,5 @@
 [
-  {
-    "time": "18/12/2026",
-    "title": "Tự động cập nhật thông tin phiên bản mới bằng tiếng Việt",
-    "test": "!menu 14 hoặc !update"
-  },
-  {
-    "time": "18/12/2026",
-    "title": "Sửa lỗi nhận diện riêng UID và Tên khi @tag (không nhận nhầm acc clone trùng tên Chủ Sở Hữu)",
-    "test": "!kick @Tên (hoặc reply tin nhắn)"
-  }
+  {"time":"18/12/2026","title":"Tự động nhắc nhở khi gõ sai lệnh có dấu !","test":"!testlenhsai (Bot báo lệnh không tồn tại)"},
+  {"time":"18/12/2026","title":"Tự động cập nhật phiên bản mới bằng tiếng Việt trong Menu","test":"!menu 14 hoặc !update"},
+  {"time":"18/12/2026","title":"Sửa lỗi nhận diện riêng UID & Tên khi @tag (không nhận nhầm acc clone trùng tên Owner)","test":"!kick @Tên"}
 ]
