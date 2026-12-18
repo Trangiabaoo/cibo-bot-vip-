@@ -22,7 +22,23 @@ function trackMessage(g, id) {
 }
 async function names(api, tid, g) {
   if (!g.interact.names) g.interact.names = {};
-  try { const i = await api.getThreadInfo(tid); (i?.userInfo || []).forEach(u => { if (u.id && u.name) g.interact.names[u.id] = u.name; }); saveDB(); return i; } catch (e) { return null; }
+  try {
+    const i = await new Promise(resolve => {
+      let done = false;
+      const finish = value => { if (!done) { done = true; clearTimeout(timer); resolve(value || null); } };
+      const timer = setTimeout(() => finish(null), 5000);
+      try {
+        const ret = api.getThreadInfo(tid, (err, info) => finish(err ? null : info));
+        if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish(null));
+      } catch (_) { finish(null); }
+    });
+    (i?.userInfo || []).forEach(u => {
+      const id = String(u.id || u.userID || "");
+      if (id && u.name) g.interact.names[id] = u.name;
+    });
+    if (i) saveDB();
+    return i;
+  } catch (_) { return null; }
 }
 async function go(c, m) {
   const s = (c.args[0] || "").toLowerCase();
