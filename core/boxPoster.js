@@ -27,30 +27,25 @@ function getCookieHeader() {
 
 async function fetchRealAvatar(uid, thumbSrc, cookie) {
   const urls = [];
-  if (thumbSrc && /^https?:\/\//.test(thumbSrc) && !thumbSrc.includes("static.xx.fbcdn.net/rsrc.php")) {
-    urls.push(thumbSrc);
-  }
-  urls.push(`https://facebook.com{uid}/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662`);
-  urls.push(`https://facebook.com{uid}/picture?type=large&redirect=true&width=500&height=500`);
-
+  if (thumbSrc && /^https?:\/\//.test(thumbSrc) && !thumbSrc.includes("rsrc.php")) urls.push(thumbSrc);
+  urls.push("https://facebook.com" + uid + "/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662");
+  urls.push("https://facebook.com" + uid + "/picture?type=large&redirect=true&width=500&height=500");
   for (const url of urls) {
-    for (let retry = 0; retry < 2; retry++) {
-      try {
-        const res = await axios.get(url, {
-          responseType: "arraybuffer",
-          timeout: 12000,
-          maxRedirects: 5,
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36",
-            ...(cookie ? { Cookie: cookie } : {})
-          }
-        });
-        const ctype = String(res.headers["content-type"] || "");
-        if (ctype.includes("image") && res.data && res.data.byteLength > 1000) {
-          return await loadImage(Buffer.from(res.data));
+    try {
+      const res = await axios.get(url, {
+        responseType: "arraybuffer", timeout: 9000, maxRedirects: 5,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36",
+          "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+          "Referer": "https://facebook.com",
+          ...(cookie ? { Cookie: cookie } : {})
         }
-      } catch (e) {}
-    }
+      });
+      if (res.data && res.data.byteLength > 800) {
+        const img = await loadImage(Buffer.from(res.data));
+        if (img && img.width > 20) return img;
+      }
+    } catch (e) {}
   }
   return null;
 }
@@ -226,7 +221,7 @@ function renderHorizontal(ti, all, avMap, th) {
     ctx.fillStyle = th.gold;
     ctx.font = "bold 26px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("👑  SUPREME OWNER  👑", W / 2, curY + 42);
+    ctx.fillText("★ SUPREME OWNER ★", W / 2, curY + 42);
 
     drawCircleAvatar(ctx, avMap.get(owner.id), W / 2, curY + 150, 86, th.gold, "#ff9900", owner.name);
 
@@ -245,7 +240,7 @@ function renderHorizontal(ti, all, avMap, th) {
     ctx.fillStyle = th.p1;
     ctx.font = "bold 30px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`🛡️ BAN QUẢN TRỊ / QTV (${admins.length})`, W / 2, curY + 48);
+    ctx.fillText(`◆ BAN QUẢN TRỊ / QTV (${admins.length})`, W / 2, curY + 48);
 
     const cw = 245, ch = 200, ga = 26;
     for (let r = 0; r < adminRows; r++) {
@@ -276,7 +271,7 @@ function renderHorizontal(ti, all, avMap, th) {
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 30px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(`⚔️ ĐỘI HÌNH THÀNH VIÊN (${members.length})`, W / 2, curY + 50);
+  ctx.fillText(`◆ ĐỘI HÌNH THÀNH VIÊN (${members.length})`, W / 2, curY + 50);
 
   const areaW = W - 240;
   const cellW = areaW / memCols;
@@ -301,7 +296,7 @@ function renderHorizontal(ti, all, avMap, th) {
   ctx.fillStyle = th.p1;
   ctx.font = "bold 25px sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("⚡ CIBO BOT VIP • SUPREME EDITION", 96, H - 48);
+  ctx.fillText("★ CIBO BOT VIP • SUPREME EDITION", 96, H - 48);
 
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "22px sans-serif";
