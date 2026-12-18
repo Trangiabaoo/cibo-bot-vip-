@@ -87,7 +87,7 @@ async function handleMessage(api, event, modules) {
   const db = getDB();
   if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
     const p = db.groups?.[event.threadID]?.prefix || db.config?.prefix || "!";
-    if (await modules.menu.handleMenuReply(api, event, (db.config?.owners || []).map(String).includes(String(event.senderID)), p)) return;
+    if (await modules.menu.handleMenuReply(api, event, (db.config?.owners || []).map(String).includes(String(event.senderID)), p, db)) return;
   }
 
   const { threadID, senderID, body, isGroup } = event;
