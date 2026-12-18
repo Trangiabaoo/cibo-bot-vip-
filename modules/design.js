@@ -99,7 +99,8 @@ module.exports.commands.taoanhbox = async ({ api, event, args, group }) => {
   const img = path.join(__dirname, `../box_${Date.now()}.png`);
   try {
     const ti = await new Promise((res, rej) => api.getThreadInfo(threadID, (e, d) => e ? rej(e) : res(d)));
-    const posterMode = mode === "vuong" ? "vuong" : mode;\n    const buf = await renderBoxPoster({ api, ti, threadID, group, botID: api.getCurrentUserID(), mode: posterMode, themeKey: eff });
+    const posterMode = mode === "vuong" ? "vuong" : mode;
+    const buf = await renderBoxPoster({ api, ti, threadID, group, botID: api.getCurrentUserID(), mode: posterMode, themeKey: eff });
     fs.writeFileSync(img, buf);
     return api.sendMessage({ body: `🖼️ ẢNH THÀNH VIÊN BOX (${mode.toUpperCase()} • ${THEMES[eff].name})\n👑 Đầy đủ 100% Avatar Thành Viên & QTV!`, attachment: fs.createReadStream(img) }, threadID, () => fs.existsSync(img) && fs.unlinkSync(img), messageID);
   } catch (e) {
