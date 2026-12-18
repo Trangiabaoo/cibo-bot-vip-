@@ -22,7 +22,7 @@ async function handleRent({ api, event, args, prefix, isOwner, db }) {
   if (!db.rentals) db.rentals = {};
 
   if (sub === "check" || sub === "info") {
-    const id = args[1] || threadID;
+    const id = isOwner && args[1] ? args[1] : threadID;
     const r = db.rentals[id];
     if (!r) return api.sendSafe(`🆔 ID Box: ${id}\n📌 Trạng thái: 🔴 CHƯA THUÊ BOT\n👉 Gõ ${prefix}owner để liên hệ thuê!`, threadID, messageID);
     const exp = Number(r.expireAt || 0);
