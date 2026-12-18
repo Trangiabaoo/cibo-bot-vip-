@@ -161,3 +161,34 @@ async function addTuVi({ api, event, args, isOwner, db, getUser, saveDB }) {
 }
 module.exports.commands.addtuvi = addTuVi;
 module.exports.commands.settuvi = addTuVi;
+
+const MSG_MILESTONES = [50, 150, 300, 500, 800, 1200, 1800, 2600, 3600, 5000];
+async function canhGioiTuTien({ api, event, group, getUser, saveDB }) {
+  const { threadID, messageID } = event;
+  const ti = await new Promise(r => api.getThreadInfo(threadID, (e, d) => r(e ? null : d)));
+  const botID = String(api.getCurrentUserID());
+  const pIDs = (ti?.participantIDs || Object.keys(group?.interact?.users || {})).map(String).filter(id => id && id !== botID);
+  const uMap = Object.fromEntries((ti?.userInfo || []).map(u => [String(u.id), u.name]));
+  const board = REALMS.map((r, i) => `🔸 ${i + 1}. ${r.name}: ${MSG_MILESTONES[i]} tin nhắn`).join("\n");
+  const members = [];
+  let changed = false;
+  for (const uid of pIDs) {
+    const msgs = Number(group?.interact?.users?.[uid]?.all || 0);
+    const u = getUser(uid);
+    const name = (u?.name && u.name !== "Đạo Hữu" ? u.name : null) || group?.interact?.names?.[uid] || uMap[uid] || uid;
+    let mIdx = -1;
+    for (let i = 0; i < MSG_MILESTONES.length; i++) if (msgs >= MSG_MILESTONES[i]) mIdx = i;
+    if (mIdx >= 0) {
+      if (!u.tutien?.created) { u.tutien = { created: true, dao: "Chính Đạo", realmIndex: mIdx, level: 1, exp: 0, hp: REALMS[mIdx].hp, maxHp: REALMS[mIdx].hp, atk: REALMS[mIdx].atk, def: REALMS[mIdx].def }; changed = true; }
+      else if (mIdx > (u.tutien.realmIndex || 0)) { u.tutien.realmIndex = mIdx; changed = true; }
+    }
+    const rName = u.tutien?.created ? (REALMS[u.tutien.realmIndex]?.name || REALMS[0].name) : "Phàm Nhân";
+    members.push({ msgs, line: `• ${name} (${uid}) [${rName}]` });
+  }
+  if (changed) saveDB();
+  members.sort((a, b) => b.msgs - a.msgs);
+  const text = `╔══『 🌌 CẢNH GIỚI TU TIÊN 』══╗\n📜 ĐIỀU KIỆN ĐẠT CẢNH GIỚI:\n${board}\n────────────────────\n👥 DANH SÁCH THÀNH VIÊN (${members.length}):\n${members.map(m => m.line).join("\n")}\n© CIBO BOT VIP • SUPREME`;
+  return api.sendSafe(text, threadID, messageID);
+}
+module.exports.commands.canhgioitutien = canhGioiTuTien;
+module.exports.commands.canhgioi = canhGioiTuTien;

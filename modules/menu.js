@@ -3,7 +3,7 @@ const { loadAutoUpdates, broadcastRentUpdate } = require("../core/changelog");
 const sessions = new Map();
 const CATS = [
   { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!uptime", "!prefix", "!admin", "!owner", "!permission", "!time", "!date", "!calc", "!translate", "!weather", "!coin", "!random"] },
-  { id: 2, name: "HỆ THỐNG TU TIÊN", cmds: ["!tuvi", "!exp", "!tuluyen", "!breakthrough", "!top tuvi", "!cultivation", "!addtuvi"] },
+  { id: 2, name: "HỆ THỐNG TU TIÊN", cmds: ["!tuvi", "!exp", "!tuluyen", "!breakthrough", "!top tuvi", "!cultivation", "!addtuvi", "!canhgioitutien"] },
   { id: 3, name: "KINH TẾ & TIỀN TỆ", cmds: ["!balance", "!sodu", "!daily", "!work", "!coin", "!transfer", "!shop", "!buy", "!top coin", "!rich"] },
   { id: 4, name: "SÒNG BẠC CASINO", cmds: ["!casino", "!taixiu", "!dice", "!flip", "!guess", "!spin", "!jackpot", "!casinorule"] },
   { id: 5, name: "GIẢI TRÍ & TƯƠNG TÁC", cmds: ["!love", "!ship", "!rank", "!top", "!quote", "!joke", "!random"] },
