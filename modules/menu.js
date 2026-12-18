@@ -11,7 +11,7 @@ const CATS = [
   { id: 7, name: "TRUNG TÂM BẢO MẬT", cmds: ["!antitag", "!antispam", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!security"] },
   { id: 8, name: "QUẢN TRỊ VIÊN & OWNER", cmds: ["!addqtv", "!delqtv", "!listqtv", "!owner", "!owner video", "!owner msg", "!owner set"] },
   { id: 9, name: "TỰ ĐỘNG HÓA", cmds: ["!welcome", "!goodbye", "!rule", "!rule set", "!rule edit", "!rule on", "!rule off", "!shortcut"] },
-  { id: 10, name: "XƯỞNG THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap"] },
+  { id: 10, name: "XƯỞNG THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox"] },
   { id: 11, name: "TRÍ TUỆ NHÂN TẠO AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
   { id: 12, name: "QUẢN TRỊ HỆ THỐNG", cmds: ["!bot on", "!bot off", "!botontv", "!bot status", "!admin add", "!admin remove", "!admin list", "!permission", "!update"] }
 ];
