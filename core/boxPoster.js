@@ -1,3 +1,4 @@
+const { ensureThreadInfo } = require("./boxFix");
 const { createCanvas, loadImage } = require("canvas");
 const axios = require("axios");
 const fs = require("fs");
