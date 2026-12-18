@@ -1,3 +1,10 @@
+function drawAvatar(ctx, img, x, y, r, color) {
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+  if (img) ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+  else { ctx.fillStyle = "#1e293b"; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  ctx.restore();
+  if (color) { ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, r * 0.08); ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.stroke(); }
+}
 function fitStr(ctx,str,maxW){let s=String(str||"");while(s.length>1&&ctx.measureText(s).width>maxW)s=s.slice(0,-1);return s!==String(str||"")?s+"…":s;}
 const { createCanvas, loadImage } = require("canvas");
 const https = require("https");
