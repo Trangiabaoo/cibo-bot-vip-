@@ -24,20 +24,33 @@ function getMedia(e) {
   return { url: m.playableUrl || m.url || m.largePreviewUrl || m.previewUrl, ext: isVid ? "mp4" : "jpg" };
 }
 async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
-  if (!url) return api.sendSafe(txt, tid, mid, true);
-  const f = path.join(DIR, `sc_${Date.now()}.${ext}`);
-  try { const r = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 }); fs.writeFileSync(f, Buffer.from(r.data)); const sInfo = await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } }
-  catch (_) { const sInfo = await api.sendSafe(`${txt}\n📎 ${url}`, tid, mid, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
+  if (!url) { const info = await api.sendSafe(txt, tid, mid, true); if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(info.messageID); } return info; }
+  const f = path.join(DIR, `sc_${Date.now()}_${Math.random().toString(36).slice(2,7)}.${ext}`);
+  try {
+    const r = await axios.get(url, { responseType: "arraybuffer", timeout: 25000, maxContentLength: 35 * 1024 * 1024, maxBodyLength: 35 * 1024 * 1024 });
+    if (!r.data || !r.data.length) throw new Error("Media rỗng");
+    fs.writeFileSync(f, Buffer.from(r.data));
+    const info = await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid, true);
+    if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(info.messageID); }
+    return info;
+  } catch (err) {
+    console.error("[SHORTCUT] Gửi media lỗi:", err.message);
+    const info = await api.sendSafe(`${txt}\n⚠️ Không tải được video gốc; đây là liên kết dự phòng: ${url}`, tid, mid, true);
+    if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(info.messageID); }
+    return info;
+  } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
 async function getName(api, group, uid) { if (group?.interact?.names?.[uid]) return group.interact.names[uid]; try { const u = await api.getUserInfo(uid); if (u?.[uid]?.name) return u[uid].name; } catch (_) {} return "Quản Trị Viên"; }
 async function triggerTag(api, event, group, db, targetUid, isOwnerTag) {
-  const data = isOwnerTag ? db.ownerShortcut : (group.shortcuts?.[targetUid] || group.qtvList?.[targetUid]);
+  const uid = String(targetUid);
+  const data = isOwnerTag ? (group?.ownerShortcuts?.[uid] || db.ownerShortcuts?.[uid] || db.ownerShortcut) : (group?.shortcuts?.[uid] || (group?.qtvList?.[uid] && typeof group.qtvList[uid] === "object" ? group.qtvList[uid] : null));
   if (!data || (!data.videoUrl && !data.message)) return false;
-  const name = isOwnerTag ? await getName(api, group, targetUid) : (data.name || await getName(api, group, targetUid));
-  const extra = isOwnerTag ? `\n────────────────────\n🆔 UID: ${targetUid}\n🔗 FB: ${"https://www.facebook." + "com/" + targetUid}` : "";
+  const name = data.name || await getName(api, group, uid);
+  const extra = isOwnerTag ? `\n────────────────────\n🆔 UID: ${uid}\n🔗 FB: https://www.facebook.com/profile.php?id=${uid}` : "";
   const fmt = FX[data.fx || "1"] || FX["1"];
-  await sendMedia(api, event.threadID, event.messageID, fmt(isOwnerTag ? "OWNER" : "QTV", name, data.message || "Xin chào!", extra), data.videoUrl, data.mediaExt || "mp4");
-  return true;
+  const content = fmt(isOwnerTag ? "OWNER" : "QTV", name, data.message || "Xin chào!", extra);
+  const sent = await sendMedia(api, event.threadID, event.messageID, content, data.videoUrl, data.mediaExt || "mp4");
+  return !!sent?.messageID;
 }
 async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db }) {
   const { threadID: t, messageID: m, senderID, mentions } = event, sub = (args[0] || "").toLowerCase(), tag = Object.keys(mentions || {});
@@ -48,8 +61,8 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   const targetIsQTV = [...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)].includes(targetUid);
   if (!targetIsOwner && !targetIsQTV) return api.sendSafe("⚠️ Chỉ Owner hoặc QTV của box mới được cài Shortcut!", t, m, true);
   if (!isBotAdmin && targetUid !== String(senderID)) return api.sendSafe("⛔ QTV chỉ được quản lý Shortcut của chính mình!", t, m, true);
-  if (sub === "xoa" || sub === "del") { if (targetIsOwner) db.ownerShortcut = {}; else { group.shortcuts = group.shortcuts || {}; delete group.shortcuts[targetUid]; const old = group.qtvList[targetUid]; if (old && typeof old === "object") group.qtvList[targetUid] = true; } saveDB(); return api.sendSafe("🗑️ Đã xóa Shortcut!", t, m, true); }
-  if (sub === "xem") { const d = targetIsOwner ? db.ownerShortcut : (group.shortcuts?.[targetUid] || group.qtvList[targetUid]); if (!d?.message && !d?.videoUrl) return api.sendSafe("ℹ️ Chưa cài Shortcut nào!", t, m, true); return triggerTag(api, event, group, db, targetUid, targetIsOwner); }
+  if (sub === "xoa" || sub === "del") { if (targetIsOwner) { db.ownerShortcut = {}; if (db.ownerShortcuts) delete db.ownerShortcuts[targetUid]; if (group.ownerShortcuts) delete group.ownerShortcuts[targetUid]; } else { group.shortcuts = group.shortcuts || {}; delete group.shortcuts[targetUid]; const old = group.qtvList[targetUid]; if (old && typeof old === "object") group.qtvList[targetUid] = true; } saveDB(); return api.sendSafe("🗑️ Đã xóa Shortcut!", t, m, true); }
+  if (sub === "xem") { const d = targetIsOwner ? (group.ownerShortcuts?.[targetUid] || db.ownerShortcuts?.[targetUid] || db.ownerShortcut) : group.shortcuts?.[targetUid]; if (!d?.message && !d?.videoUrl) return api.sendSafe("ℹ️ Chưa cài Shortcut nào!", t, m, true); return triggerTag(api, event, group, db, targetUid, targetIsOwner); }
   const targetName = await getName(api, group, targetUid);
   sessions.set(`${t}_${senderID}`, { step: 1, targetUid, targetIsOwner, targetName, message: "", videoUrl: "", mediaExt: "mp4", fx: "1" });
   return api.sendSafe(`🎬 ══『 CÀI SHORTCUT (${targetName}) 』══ 🎬\n\n📝 BƯỚC 1/3: Hãy REPLY tin nhắn này và nhập CÂU NÓI / LỜI NHẮN của bạn!\n(Gõ "boqua" để bỏ qua, "huy" để thoát)`, t, m, true);
