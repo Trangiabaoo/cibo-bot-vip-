@@ -66,7 +66,7 @@ async function startBot() {
         });
 
         if (opts.proxy) api.setOptions({ proxy: opts.proxy });
-  setTimeout(() => { try { const { getDB, saveDB } = require("./core/database"); require("./core/changelog").broadcastRentUpdate(api, getDB(), saveDB, false); } catch {} }, 15000);
+  setTimeout(() => { try { const { getDB, saveDB } = require("./core/database"); require("./core/changelog").broadcastDeploymentUpdate(api, getDB(), saveDB); } catch {} }, 15000);
         setTimeout(() => { try { require("./core/rentReminder").checkRentReminders(api, false); } catch {} }, 25000);
         setInterval(() => { try { require("./core/rentReminder").checkRentReminders(api, false); } catch {} }, 21600000);
         api.listenMqtt(async (lErr, event) => {

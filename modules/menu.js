@@ -28,7 +28,7 @@ function renderMain(isOwner, prefix, db) {
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
   const fbLink = `https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr`;
   const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n📱 Zalo/SĐT: 0943157274\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
-  return `╔═══『 CIBO BOT VIP 』═══╗\n⚜️ PEAK SUPREME EDITION ⚜️\n────────────────────\n${lines}\n────────────────────\n💡 Nhắn/Reply số (1-${list.length}) hoặc ${prefix}menu <số>\n⚙️ Prefix: ${prefix} | Không tự thu hồi\n────────────────────\n${footer}\n© CIBO BOT VIP • SUPREME`;
+  return `╔═══『 CIBO BOT VIP 』═══╗\n⚜️ PEAK SUPREME EDITION ⚜️\n────────────────────\n${lines}\n────────────────────\n💡 Chọn số để mở danh mục; gửi 0 để quay lại\n🔎 Tìm lệnh: ${prefix}menu tim <từ khóa>\n⚡ Mở nhanh: ${prefix}menu <số>\n⚙️ Prefix: ${prefix} | Menu giữ nguyên đến khi mở lệnh khác\n────────────────────\n${footer}\n© CIBO BOT VIP • SUPREME`;
 }
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
@@ -56,6 +56,12 @@ async function openMenu(ctx) {
   const list = getList(isOwner);
   const num = parseInt(args?.[0], 10);
   sessions.set(key, { isOwner, prefix, time: Date.now() });
+  if (["tim", "search", "find"].includes(String(args?.[0] || "").toLowerCase())) {
+    const q = args.slice(1).join(" ").trim().toLowerCase();
+    if (!q) return sendMenu(api, event, `🔎 TÌM LỆNH\nDùng: ${prefix}menu tim <từ khóa>\nVí dụ: ${prefix}menu tim check`);
+    const hits = list.flatMap(cat => cat.cmds.filter(cmd => cmd.toLowerCase().includes(q)).map(cmd => `• ${cmd.replace(/^!/, prefix)} — ${cat.name}`));
+    return sendMenu(api, event, hits.length ? `🔎 KẾT QUẢ TÌM “${q}”\n${hits.slice(0, 30).join("\n")}` : `Không tìm thấy lệnh “${q}”.`);
+  }
   if (!isNaN(num) && num >= 1 && num <= list.length) {
     const found = list.find(c => c.id === num);
     return sendMenu(api, event, renderSub(found, prefix, db));
