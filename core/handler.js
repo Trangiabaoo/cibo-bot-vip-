@@ -170,7 +170,6 @@ async function handleMessage(api, event, modules) {
       if (user.validMsgs % 50 === 0) {
         user.balance += 500;
         if (user.tutien?.created) user.tutien.exp += 50;
-        api.sendSafe(`🎉 Chúc mừng ${user.name} (${senderID}) đạt mốc ${user.validMsgs} tương tác hợp lệ! Thưởng +500 Xu & +50 EXP!`, threadID);
       }
       saveDB();
     }
