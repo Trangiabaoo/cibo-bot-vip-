@@ -12,7 +12,7 @@ async function getOwnerAvatar(db, api) {
   if (AV_CACHE) return AV_CACHE;
   const ownerId = getOwnerId(db);
   let u0 = db?.users?.[ownerId]?.thumb || db?.users?.[ownerId]?.thumbSrc || "";
-  if ((!u0 || (u0.includes("rsrc.php") || u0.includes("t1.30497-1"))) && api?.getUserInfo) {
+  if (api?.getUserInfo) {
     const inf = await Promise.race([
       new Promise(res => {
         const r = api.getUserInfo(ownerId, (e, d) => res(e ? {} : (d || {})));
