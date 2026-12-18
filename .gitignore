@@ -2,3 +2,18 @@ node_modules/
 temp_*.jpg
 *.log
 .DS_Store
+
+# Secrets and login sessions
+.env
+.env.*
+!.env.example
+appstate.json
+**/appstate.json
+*.cookie
+cookies.json
+**/cookies.json
+
+# Runtime data and local backups
+data/
+*.backup
+*.bak
