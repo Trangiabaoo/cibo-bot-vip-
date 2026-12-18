@@ -231,8 +231,39 @@ function renderVertical(boxTitle, all, avMap, th) {
   return cv.toBuffer("image/png");
 }
 
+function renderSquare(boxTitle, all, avMap, th) {
+  const W = 1800, H = 1800, headerH = 230, footerH = 80;
+  const cols = Math.max(1, Math.min(14, Math.ceil(Math.sqrt(Math.max(1, all.length) * 1.15))));
+  const rows = Math.max(1, Math.ceil(all.length / cols));
+  const rowH = (H - headerH - footerH) / rows, cellW = W / cols;
+  const cv = createCanvas(W, H), ctx = cv.getContext("2d");
+  const bg = ctx.createRadialGradient(W / 2, 160, 80, W / 2, H / 2, W);
+  bg.addColorStop(0, th.bg2); bg.addColorStop(1, th.bg1);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  chamferBox(ctx, 28, 28, W - 56, H - 56, 30, null, th.p1, 4);
+  ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "bold 58px sans-serif";
+  ctx.fillText(fitStr(ctx, boxTitle.toUpperCase(), W - 160), W / 2, 105);
+  ctx.fillStyle = th.gold; ctx.font = "bold 25px sans-serif";
+  ctx.fillText(`OWNER & QTV: ${all.filter(m => m.isOwner || m.isAdmin).length}  •  THÀNH VIÊN: ${all.filter(m => !m.isOwner && !m.isAdmin).length}  •  TỔNG: ${all.length}`, W / 2, 165);
+  all.forEach((m, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    const cx = c * cellW + cellW / 2, cy = headerH + r * rowH + rowH * 0.42;
+    const radius = Math.max(16, Math.min(48, cellW * 0.27, rowH * 0.27));
+    const c1 = m.isOwner ? th.gold : m.isAdmin ? th.p1 : "#64748b";
+    const c2 = m.isOwner ? "#ff8c00" : m.isAdmin ? th.p2 : "#334155";
+    drawAvatar(ctx, avMap.get(m.id), cx, cy, radius, c1, c2, m.name);
+    ctx.fillStyle = c1; ctx.font = "bold 14px sans-serif";
+    ctx.fillText(m.isOwner ? "OWNER" : m.isAdmin ? "QTV" : "MEMBER", cx, cy + radius + 20);
+    ctx.fillStyle = "#f8fafc"; ctx.font = "bold 15px sans-serif";
+    ctx.fillText(fitStr(ctx, m.name, cellW - 12), cx, cy + radius + 43);
+  });
+  ctx.fillStyle = th.p1; ctx.font = "bold 22px sans-serif";
+  ctx.fillText("CIBO BOT VIP • BOX MEMBER POSTER", W / 2, H - 45);
+  return cv.toBuffer("image/png");
+}
+
 const POSTER_CACHE = new Map();
-const CACHE_TTL = 6 * 60 * 60 * 1000;
+const CACHE_TTL = 5 * 60 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
@@ -249,7 +280,7 @@ async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang"
     cached = { ts: Date.now(), all, boxTitle, avMap };
     POSTER_CACHE.set(key, cached);
   }
-  return mode === "doc" ? renderVertical(cached.boxTitle, cached.all, cached.avMap, th) : renderHorizontal(cached.boxTitle, cached.all, cached.avMap, th);
+  return mode === "doc" ? renderVertical(cached.boxTitle, cached.all, cached.avMap, th) : mode === "vuong" ? renderSquare(cached.boxTitle, cached.all, cached.avMap, th) : renderHorizontal(cached.boxTitle, cached.all, cached.avMap, th);
 }
 
 module.exports = { renderBoxPoster, THEMES };
