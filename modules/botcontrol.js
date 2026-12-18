@@ -3,10 +3,29 @@ module.exports = {
   name: "botcontrol",
   title: "Điều Khiển Bot",
   commands: {
-    bot: async ({ api, event, args, isStaff, group }) => {
+    botontv: async ({ api, event, args, isStaff, group }) => {
+    const { threadID, messageID } = event;
+    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV Box hoặc Owner mới dùng được lệnh này!", threadID, messageID);
+    const raw = (args[0] || "").toLowerCase().trim();
+    const m = raw.match(/^(\d+)(s|m|p|h|g)?$/);
+    if (!m) return api.sendSafe("⚠️ Dùng: !botontv <thời gian>\nVD: !botontv 30 (30 phút) | !botontv 15p | !botontv 2h | !botontv 45s", threadID, messageID);
+    const val = parseInt(m[1], 10), unit = m[2] || "m";
+    const ms = unit === "s" ? val * 1000 : (unit === "h" || unit === "g") ? val * 3600000 : val * 60000;
+    if (ms < 5000 || ms > 86400000) return api.sendSafe("⚠️ Thời gian hợp lệ từ 5 giây đến 24 giờ!", threadID, messageID);
+    if (!global.BOT_TV_TIMERS) global.BOT_TV_TIMERS = {};
+    if (global.BOT_TV_TIMERS[threadID]) clearTimeout(global.BOT_TV_TIMERS[threadID]);
+    group.botEnabled = true; group.botTempUntil = Date.now() + ms; saveDB();
+    const label = unit === "s" ? `${val} giây` : (unit === "h" || unit === "g") ? `${val} giờ` : `${val} phút`;
+    global.BOT_TV_TIMERS[threadID] = setTimeout(() => {
+      group.botEnabled = false; delete group.botTempUntil; delete global.BOT_TV_TIMERS[threadID]; saveDB();
+      api.sendSafe(`🔒 Hết ${label} mở bot cho thành viên! Bot đã tự động KHÓA lại (QTV & Owner vẫn dùng bình thường).`, threadID, null, true);
+    }, ms);
+    return api.sendSafe(`🔓 Đã MỞ bot cho thành viên dùng trong ${label}!\n⏳ Sau ${label} bot sẽ tự động khóa lại.`, threadID, messageID);
+  },
+  bot: async ({ api, event, args, isStaff, group }) => {
       const { threadID, messageID } = event, s = (args[0] || "").toLowerCase();
       if (!isStaff) return api.sendSafe("⛔ Chỉ QTV hoặc Owner mới được chỉnh quyền bot!", threadID, messageID);
-      if (s === "off") { group.botEnabled = false; saveDB(); return api.sendSafe("🔴 ĐÃ KHÓA QUYỀN DÙNG BOT CỦA THÀNH VIÊN!", threadID, messageID); }
+      if (s === "off") { if (global.BOT_TV_TIMERS?.[threadID]) { clearTimeout(global.BOT_TV_TIMERS[threadID]); delete global.BOT_TV_TIMERS[threadID]; } delete group.botTempUntil; group.botEnabled = false; saveDB(); return api.sendSafe("🔴 ĐÃ KHÓA QUYỀN DÙNG BOT CỦA THÀNH VIÊN!", threadID, messageID); }
       if (s === "on") { group.botEnabled = true; saveDB(); return api.sendSafe("🟢 ĐÃ MỞ LẠI QUYỀN DÙNG BOT CHO THÀNH VIÊN!", threadID, messageID); }
       return api.sendSafe(`⚙️ Bot: ${group.botEnabled === false ? "🔴 KHÓA" : "🟢 MỞ"}`, threadID, messageID);
     },
