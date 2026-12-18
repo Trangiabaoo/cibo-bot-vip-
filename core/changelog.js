@@ -5,33 +5,66 @@ const { createCanvas, loadImage } = require("canvas");
 const OWNER_UID = "100048899777855";
 const getOwnerId = db => String((Array.isArray(db?.config?.owners) ? db.config.owners[0] : Object.keys(db?.config?.owners || {})[0]) || OWNER_UID);
 const U_FILE = path.join(__dirname, "../updates.json");
-let AV_CACHE = null;
+let AV_CACHE = { id: "", image: null, name: "" };
 const readUps = () => { try { return JSON.parse(fs.readFileSync(U_FILE, "utf8")); } catch { return []; } };
 const saveUps = (l) => { try { fs.writeFileSync(U_FILE, JSON.stringify(l.slice(0, 15), null, 2)); } catch {} };
-async function getOwnerAvatar(db, api) {
-  if (AV_CACHE) return AV_CACHE;
+async function getOwnerProfile(db, api) {
   const ownerId = getOwnerId(db);
-  let u0 = db?.users?.[ownerId]?.thumb || db?.users?.[ownerId]?.thumbSrc || "";
+  if (AV_CACHE.id === ownerId && AV_CACHE.image) return AV_CACHE;
+  let name = db?.users?.[ownerId]?.name || "CIBO BOT OWNER";
+  let url = db?.users?.[ownerId]?.thumb || db?.users?.[ownerId]?.thumbSrc || "";
   if (api?.getUserInfo) {
-    const inf = await Promise.race([
-      new Promise(res => {
-        const r = api.getUserInfo(ownerId, (e, d) => res(e ? {} : (d || {})));
-        if (r && typeof r.then === "function") r.then(d => res(d || {})).catch(() => res({}));
-      }),
-      new Promise(res => setTimeout(() => res({}), 4000))
-    ]);
-    const o = inf?.[ownerId] || {}; const fresh = [o.thumbSrc, o.profilePicture, o.imageSrc, o.thumb, o.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)); u0 = fresh || (u0 && !u0.includes("rsrc.php") ? u0 : ("https://graph.facebook.com/" + ownerId + "/picture?type=large"));
-    if (u0 && db?.users) { if (!db.users[ownerId]) db.users[ownerId] = {}; db.users[ownerId].thumb = u0; }
+    const info = await new Promise(resolve => {
+      let done = false;
+      const finish = value => { if (!done) { done = true; clearTimeout(timer); resolve(value || {}); } };
+      const timer = setTimeout(() => finish({}), 4000);
+      try {
+        const ret = api.getUserInfo(ownerId, (err, data) => finish(err ? {} : data));
+        if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish({}));
+      } catch { finish({}); }
+    });
+    const user = info?.[ownerId] || {};
+    name = user.name || name;
+    url = [user.thumbSrc, user.profilePicture, user.imageSrc, user.thumb, user.uri, url].find(x => typeof x === "string" && /^https?:\/\//.test(x)) || "";
+    if (db?.users) {
+      db.users[ownerId] = { ...(db.users[ownerId] || {}), name, ...(url ? { thumb: url } : {}) };
+    }
   }
-  if (!u0) return null;
-  return new Promise((res) => {
-    const go = (u, n = 0) => n > 5 ? res(null) : https.get(u, { headers: { Accept: "image/jpeg,image/png", "User-Agent": "Mozilla/5.0" }, timeout: 6000 }, (r) => {
-      if ([301, 302, 307, 308].includes(r.statusCode) && r.headers.location) return go(r.headers.location, n + 1);
-      const b = []; r.on("data", c => b.push(c));
-      r.on("end", async () => { try { const img = await loadImage(Buffer.concat(b)); if (img.width > 20) { AV_CACHE = img; return res(img); } res(null); } catch { res(null); } });
-    }).on("error", () => res(null));
-    go(u0);
-  });
+  const candidates = [...new Set([url, "https://graph.facebook.com/" + ownerId + "/picture?type=large", "https://www.facebook.com/profile/picture?profile_id=" + ownerId].filter(Boolean))];
+  for (const candidate of candidates) {
+    const image = await new Promise(resolve => {
+      const fetch = (target, depth = 0) => {
+        if (depth > 5) return resolve(null);
+        let parsed;
+        try { parsed = new URL(target); } catch { return resolve(null); }
+        const transport = parsed.protocol === "https:" ? https : require("http");
+        const req = transport.get(parsed, { headers: { Accept: "image/*", "User-Agent": "Mozilla/5.0" }, timeout: 6500 }, response => {
+          if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location) {
+            const next = new URL(response.headers.location, parsed).toString();
+            response.resume(); return fetch(next, depth + 1);
+          }
+          if (response.statusCode !== 200) { response.resume(); return resolve(null); }
+          const chunks = []; let size = 0;
+          response.on("data", chunk => { size += chunk.length; if (size <= 8 * 1024 * 1024) chunks.push(chunk); else req.destroy(); });
+          response.on("end", async () => {
+            if (size > 8 * 1024 * 1024) return resolve(null);
+            try { const img = await loadImage(Buffer.concat(chunks)); resolve(img.width > 20 && img.height > 20 ? img : null); }
+            catch { resolve(null); }
+          });
+          response.on("error", () => resolve(null));
+        });
+        req.on("timeout", () => { req.destroy(); resolve(null); });
+        req.on("error", () => resolve(null));
+      };
+      fetch(candidate);
+    });
+    if (image) {
+      AV_CACHE = { id: ownerId, image, name };
+      return AV_CACHE;
+    }
+  }
+  AV_CACHE = { id: ownerId, image: null, name };
+  return AV_CACHE;
 }
 function wrapTxt(ctx, t, maxW, maxL = 3) {
   const words = String(t || "").split(/\s+/);
@@ -56,7 +89,7 @@ async function renderUpdatePoster(item, db, api) {
   ctx.strokeStyle = "#facc15"; ctx.lineWidth = 4; ctx.strokeRect(22, 22, W - 44, H - 44);
   ctx.fillStyle = "rgba(15,23,42,0.88)"; ctx.fillRect(55, 58, 390, 724);
   ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2; ctx.strokeRect(55, 58, 390, 724);
-  const av = await getOwnerAvatar(db, api);
+  const owner = await getOwnerProfile(db, api);\n  const av = owner.image;
   ctx.save(); ctx.beginPath(); ctx.arc(250, 235, 112, 0, Math.PI * 2); ctx.clip();
   if (av) ctx.drawImage(av, 138, 123, 224, 224); else { ctx.fillStyle = "#1e293b"; ctx.fillRect(138, 123, 224, 224); }
   ctx.restore();
