@@ -204,7 +204,7 @@ async function handleMessage(api, event, modules) {
   }
   if (commandName === "listqtv" || (commandName === "qtv" && args[0] === "list")) {
     const ids = [...new Set([...(group.admins || []), ...Object.keys(group.qtvList || {})].map(String).filter(x => /^\d+$/.test(x)))];
-    if (!ids.length) return api.sendSafe("📋 Trống.", threadID, event.messageID); const out = []; for (let i = 0; i < ids.length; i++) { const x = ids[i]; let nm = db.users?.[x]?.name; if (!nm || nm === "Thành viên") { try { const ui = await api.getUserInfo(x); nm = ui?.[x]?.name || x; if (db.users?.[x]) db.users[x].name = nm; } catch { nm = x; } } out.push((i + 1) + ". " + nm + " (" + x + ")"); } saveDB(); return api.sendSafe("👑 QTV BOX:\n" + out.join("\n"), threadID, event.messageID);
+    if (!ids.length) return api.sendSafe("📋 Trống.", threadID, event.messageID); const out = []; for (let i = 0; i < ids.length; i++) { const x = ids[i]; let nm = db.users?.[x]?.name; if (!nm || nm === "Thành viên" || nm === "Đạo Hữu" || nm === x) { try { const ui = await api.getUserInfo(x); nm = ui?.[x]?.name || x; if (db.users?.[x]) db.users[x].name = nm; } catch { nm = x; } } out.push((i + 1) + ". " + nm + " (" + x + ")"); } saveDB(); return api.sendSafe("👑 QTV BOX:\n" + out.join("\n"), threadID, event.messageID);
   }
 
   const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];
