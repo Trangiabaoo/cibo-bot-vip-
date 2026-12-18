@@ -4,7 +4,8 @@ const { loadImage } = require("canvas");
 async function fetchRealAvatar(uid, thumbSrc) {
   const urls = [];
   if (thumbSrc && /^https?:\/\//.test(thumbSrc) && !thumbSrc.includes("rsrc.php")) urls.push(thumbSrc);
-  urls.push(`https://facebook.com{uid}/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662`);
+  urls.push("https://facebook.com" + uid + "/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662");
+  urls.push("https://facebook.com" + uid + "/picture?type=large&redirect=true&width=500&height=500");
 
   for (const url of urls) {
     try {
