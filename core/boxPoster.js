@@ -1,9 +1,19 @@
-function drawAvatar(ctx, img, x, y, r, color) {
+function drawAvatar(ctx, img, x, y, r, c1, c2, name) {
   ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
   if (img) ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
-  else { ctx.fillStyle = "#1e293b"; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  else {
+    const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+    g.addColorStop(0, c1 || "#1e293b"); g.addColorStop(1, c2 || "#0f172a");
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = "#fff"; ctx.font = "bold " + Math.round(r * 0.75) + "px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(name || "?").trim().charAt(0).toUpperCase(), x, y);
+  }
   ctx.restore();
-  if (color) { ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, r * 0.08); ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.stroke(); }
+  const rg = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  rg.addColorStop(0, c1 || "#facc15"); rg.addColorStop(1, c2 || c1 || "#38bdf8");
+  ctx.strokeStyle = rg; ctx.lineWidth = Math.max(3, r * 0.09);
+  ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.stroke();
 }
 function fitStr(ctx,str,maxW){let s=String(str||"");while(s.length>1&&ctx.measureText(s).width>maxW)s=s.slice(0,-1);return s!==String(str||"")?s+"…":s;}
 const { createCanvas, loadImage } = require("canvas");
