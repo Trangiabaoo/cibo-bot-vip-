@@ -1,4 +1,6 @@
 const fs = require("fs");
+const path = require("path");
+const { createCanvas } = require("canvas");
 const { saveDB } = require("../core/database");
 const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster } = require("../core/changelog");
 const sessions = new Map();
@@ -30,23 +32,78 @@ function renderMain(isOwner, prefix, db) {
   const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n📱 Zalo/SĐT: 0943157274\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
   return `╔═══『 CIBO BOT VIP 』═══╗\n⚜️ PEAK SUPREME EDITION ⚜️\n────────────────────\n${lines}\n────────────────────\n💡 Chọn số để mở danh mục; gửi 0 để quay lại\n🔎 Tìm lệnh: ${prefix}menu tim <từ khóa>\n⚡ Mở nhanh: ${prefix}menu <số>\n⚙️ Prefix: ${prefix} | Menu giữ nguyên đến khi mở lệnh khác\n────────────────────\n${footer}\n© CIBO BOT VIP • SUPREME`;
 }
+const COMMAND_GUIDES = {
+  ping: "Kiểm tra bot có phản hồi và độ trễ.",
+  help: "Mở bảng hướng dẫn lệnh.",
+  menu: "Mở menu chính; gửi số để chọn danh mục.",
+  profile: "Xem hồ sơ và thông tin cá nhân.",
+  daily: "Nhận phần thưởng ngày.",
+  balance: "Xem số dư hiện tại.",
+  sodu: "Xem số dư hiện tại.",
+  transfer: "Chuyển xu cho thành viên khác.",
+  shop: "Xem danh sách vật phẩm.",
+  buy: "Mua vật phẩm theo tên hoặc mã.",
+  check: "Xem thống kê tương tác.",
+  checkngay: "Xem thống kê tin nhắn hôm nay.",
+  checktuan: "Xem thống kê tin nhắn tuần.",
+  checkthang: "Xem thống kê tin nhắn tháng.",
+  resetcheck: "Owner/QTV tạo yêu cầu reset; cần xác nhận bằng lệnh xác nhận.",
+  xacnhan: "Xác nhận thao tác reset đang chờ.",
+  huyreset: "Hủy thao tác reset đang chờ.",
+  taoanhbox: "Tạo poster thành viên có avatar theo khung ngang/dọc/vuông.",
+  boximg: "Tạo sơ đồ thành viên dạng ngang hoặc dọc.",
+  shortcut: "Cài video và lời nhắn khi người khác tag bạn.",
+  sc: "Xem, cài hoặc xóa Shortcut cá nhân.",
+  update: "Xem lịch sử cập nhật; Owner có thể thêm và phát thông báo.",
+  owner: "Xem thông tin liên hệ Owner.",
+  addqtv: "Thêm QTV cho box bằng tag, reply hoặc UID.",
+  delqtv: "Gỡ quyền QTV khỏi box.",
+  listqtv: "Liệt kê QTV hiện tại của box.",
+  rent: "Mở chức năng quản lý thuê bot (Owner)."
+};
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
     const ups = loadAutoUpdates(db).map((u, i) => `✨ #${i + 1} [${u.time}] ${u.title}\n   👉 Test: ${u.test.replace(/^!/, prefix)}`).join("\n\n");
     return `╔═══『 🆕 UPDATE NEW 』═══╗\n────────────────────\n${ups}\n────────────────────\n📌 Owner thêm mới: ${prefix}update add <tên> | <lệnh test>\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
   }
-  const cmds = cat.cmds.map(c => `🔹 ${c.replace(/^!/, prefix)}`).join("\n");
+  const cmds = cat.cmds.map((c, i) => { const root = c.replace(/^!/, "").split(/[ <]/)[0].toLowerCase(); const hint = COMMAND_GUIDES[root]; return `✦ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `\n   ↳ ${hint}` : ""}`; }).join("\n");
   const note = cat.note ? `\n\n${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
-  return `╔═══『 ${cat.name} 』═══╗\n────────────────────\n${cmds}${note}\n────────────────────\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
+  return `╔══════ ✦ CIBO VIP ✦ ══════╗\n  ${cat.name}\n╠══════════════════════════╣\n${cmds}${note}\n╠══════════════════════════╣\n  Gửi 0 để quay lại menu chính\n  Dùng ${prefix}menu tim <từ khóa> để tìm\n╚══════ DARK LUXURY UI ═════╝`;
 }
-async function sendMenu(api, event, content) {
+function makeMenuPoster(isOwner, prefix, db) {
+  const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
+  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#05070f"); bg.addColorStop(.48, "#11152b"); bg.addColorStop(1, "#260b1a"); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 48) { ctx.strokeStyle = "rgba(212,175,95,.055)"; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  ctx.strokeStyle = "#d6b46a"; ctx.lineWidth = 5; ctx.strokeRect(24, 24, W - 48, H - 48); ctx.strokeStyle = "rgba(192,132,60,.7)"; ctx.lineWidth = 2; ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.textAlign = "center"; ctx.fillStyle = "#f6d991"; ctx.font = "bold 34px sans-serif"; ctx.fillText("✦  C I B O   B O T   V I P  ✦", W / 2, 105);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 66px sans-serif"; ctx.fillText("DARK LUXURY", W / 2, 190);
+  ctx.fillStyle = "#b8c4dd"; ctx.font = "24px sans-serif"; ctx.fillText("SUPREME CONTROL CENTER  •  COMMAND DIRECTORY", W / 2, 238);
+  const cols = 2, gap = 24, cardW = 540, cardH = 142, startX = 48, startY = 300;
+  list.forEach((cat, i) => { const col = i % cols, row = Math.floor(i / cols), x = startX + col * (cardW + gap), y = startY + row * (cardH + 18);
+    ctx.fillStyle = "rgba(12,18,36,.92)"; ctx.fillRect(x, y, cardW, cardH); ctx.strokeStyle = i === list.length - 1 ? "#e6c46f" : "#485a80"; ctx.lineWidth = 2; ctx.strokeRect(x, y, cardW, cardH);
+    ctx.fillStyle = "#e6c46f"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "left"; ctx.fillText(String(cat.id).padStart(2,"0"), x + 24, y + 48);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 23px sans-serif"; const title = cat.name.replace(/[👑🆕]/g,"").trim(); ctx.fillText(title.slice(0, 34), x + 95, y + 48);
+    ctx.fillStyle = "#9fb0cf"; ctx.font = "19px sans-serif"; ctx.fillText(cat.isUpdate ? "LỊCH SỬ PHIÊN BẢN MỚI" : `${cat.cmds.length} LỆNH • CHỌN SỐ ${cat.id}`, x + 95, y + 92);
+  });
+  ctx.textAlign = "center"; ctx.fillStyle = "#f4d58b"; ctx.font = "bold 25px sans-serif"; ctx.fillText(`GỬI SỐ 1–${list.length} ĐỂ MỞ DANH MỤC  •  0 ĐỂ QUAY LẠI`, W / 2, H - 125);
+  ctx.fillStyle = "#b7c1d5"; ctx.font = "20px sans-serif"; ctx.fillText(`${prefix}menu tim <từ khóa>  •  SEARCH COMMANDS`, W / 2, H - 82);
+  const dir = path.join(__dirname, "../data/cache"); if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, `menu_${Date.now()}.png`); fs.writeFileSync(out, cv.toBuffer("image/png")); return out;
+}
+async function sendMenu(api, event, content, visual = false, isOwner = false, prefix = "!", db = null) {
   global.LAST_MENU_MSG = global.LAST_MENU_MSG || {};
   const oldId = global.LAST_MENU_MSG[event.threadID];
   if (oldId) {
     try { api.unsendMessage(oldId, () => {}); } catch (_) {}
     delete global.LAST_MENU_MSG[event.threadID];
   }
-  const info = await api.sendSafe(content, event.threadID, event.messageID, true);
+  let img = null, info = null;
+  try {
+    if (visual) {
+      img = makeMenuPoster(isOwner, prefix, db || require("../core/database").getDB());
+      info = await api.sendSafe({ body: content, attachment: fs.createReadStream(img) }, event.threadID, event.messageID, true);
+    } else info = await api.sendSafe(content, event.threadID, event.messageID, true);
+  } finally { if (img && fs.existsSync(img)) fs.unlink(img, () => {}); }
   if (info?.messageID) global.LAST_MENU_MSG[event.threadID] = info.messageID;
   return info;
 }
@@ -66,7 +123,7 @@ async function openMenu(ctx) {
     const found = list.find(c => c.id === num);
     return sendMenu(api, event, renderSub(found, prefix, db));
   }
-  return sendMenu(api, event, renderMain(isOwner, prefix, db));
+  return sendMenu(api, event, renderMain(isOwner, prefix, db), true, isOwner, prefix, db);
 }
 async function handleMenuReply(api, event, isOwner, prefix, db) {
   const key = `${event.threadID}_${event.senderID}`;
@@ -83,7 +140,7 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
     text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
-  await sendMenu(api, event, text);
+  await sendMenu(api, event, text, choice === 0, isOwner, prefix, db);
   return true;
 }
 async function updateCmd(ctx) {
@@ -101,6 +158,6 @@ async function updateCmd(ctx) {
     return api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, event.threadID, event.messageID);
   }
   const latest = ups[0], img = latest ? await renderUpdatePoster(latest, db, api).catch(() => null) : null, txt = renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db);
-  return api.sendSafe(img ? { body: txt, attachment: fs.createReadStream(img) } : txt, event.threadID, event.messageID, true);
+  return api.sendSafe(img ? { body: txt, attachment: fs.createReadStream(img) } : txt, event.threadID, event.messageID);
 }
 module.exports = { name: "menu", handleMenuReply, commands: { menu: openMenu, help: openMenu, update: updateCmd, new: updateCmd } };

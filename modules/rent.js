@@ -11,7 +11,8 @@ module.exports = {
 
 const safeTime = (ts) => {
   const n = Number(ts);
-  if (!n || n > 8640000000000000) return "Vĩnh viễn";
+  if (!n) return "Chưa thiết lập";
+  if (n > 8640000000000000) return "Vĩnh viễn";
   const m = moment(n);
   return m.isValid() ? m.tz("Asia/Ho_Chi_Minh").format("DD/MM/YYYY HH:mm") : "Không xác định";
 };
@@ -22,7 +23,7 @@ async function handleRent({ api, event, args, prefix, isOwner, db }) {
   if (!db.rentals) db.rentals = {};
 
   if (sub === "check" || sub === "info") {
-    const id = args[1] || threadID;
+    const id = isOwner && args[1] ? args[1] : threadID;
     const r = db.rentals[id];
     if (!r) return api.sendSafe(`🆔 ID Box: ${id}\n📌 Trạng thái: 🔴 CHƯA THUÊ BOT\n👉 Gõ ${prefix}owner để liên hệ thuê!`, threadID, messageID);
     const exp = Number(r.expireAt || 0);
@@ -36,10 +37,23 @@ async function handleRent({ api, event, args, prefix, isOwner, db }) {
   if (sub === "add") {
     const id = args[1], days = parseInt(args[2], 10);
     const renterName = args.slice(3).join(" ") || "Khách VIP";
-    if (!id || isNaN(days) || days <= 0) return api.sendSafe(`⚠️ Dùng: ${prefix}thue add <ID Box> <ngày> <tên người thuê>`, threadID, messageID);
+    if (!/^\d{5,30}$/.test(String(id || "")) || !Number.isInteger(days) || days <= 0 || days > 3650) return api.sendSafe(`⚠️ Dùng: ${prefix}thue add <ID Box> <ngày 1-3650> <tên người thuê>`, threadID, messageID);
     let boxName = db.groups?.[id]?.name || "Nhóm Messenger";
-    try { const ti = await new Promise(r => api.getThreadInfo(id, (e, d) => r(e ? null : d))); if (ti?.threadName) boxName = ti.threadName; } catch {}
-    db.rentals[id] = { boxID: id, boxName, renterName, days, createdAt: Date.now(), expireAt: Date.now() + days * 86400000, approvedBy: senderID };
+    try {
+      const ti = await new Promise(resolve => {
+        let done = false;
+        const finish = value => { if (!done) { done = true; clearTimeout(timer); resolve(value || null); } };
+        const timer = setTimeout(() => finish(null), 5000);
+        try {
+          const ret = api.getThreadInfo(id, (e, d) => finish(e ? null : d));
+          if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish(null));
+        } catch (_) { finish(null); }
+      });
+      if (ti?.threadName) boxName = ti.threadName;
+    } catch {}
+    const previous = db.rentals[id];
+    const base = Math.max(Date.now(), Number(previous?.expireAt || 0));
+    db.rentals[id] = { boxID: id, boxName, renterName: renterName.slice(0, 80), days, createdAt: previous?.createdAt || Date.now(), expireAt: base + days * 86400000, approvedBy: senderID };
     saveDB();
     addLog("RENT", `Thuê ${days} ngày: ${boxName} (${id}) - ${renterName}`);
     return api.sendSafe(`✅ Đã thêm thuê ${days} ngày:\n📦 Box: ${boxName} (${id})\n👤 Khách thuê: ${renterName}`, threadID, messageID);
@@ -58,9 +72,13 @@ async function handleRent({ api, event, args, prefix, isOwner, db }) {
 
   if (sub === "giahan") {
     const id = args[1], days = parseInt(args[2], 10);
-    if (!db.rentals[id] || isNaN(days) || days <= 0) return api.sendSafe(`⚠️ Dùng: ${prefix}thue giahan <ID Box> <ngày>`, threadID, messageID);
-    db.rentals[id].expireAt = Math.max(Date.now(), Number(db.rentals[id].expireAt || 0)) + days * 86400000;
+    if (!/^\d{5,30}$/.test(String(id || "")) || !db.rentals[id] || !Number.isInteger(days) || days <= 0 || days > 3650) return api.sendSafe(`⚠️ Dùng: ${prefix}thue giahan <ID Box> <ngày 1-3650>`, threadID, messageID);
+    const oldExpiry = Number(db.rentals[id].expireAt || 0);
+    if (oldExpiry > 8640000000000000) return api.sendSafe("ℹ️ Box này đang có thời hạn vĩnh viễn.", threadID, messageID);
+    db.rentals[id].expireAt = Math.max(Date.now(), oldExpiry) + days * 86400000;
+    db.rentals[id].days = (Number(db.rentals[id].days) || 0) + days;
     saveDB();
+    addLog("RENT_EXTEND", `Gia hạn +${days} ngày: ${db.rentals[id].boxName || id} (${id})`);
     return api.sendSafe(`✅ Đã gia hạn +${days} ngày cho Box ${db.rentals[id].boxName || id}!`, threadID, messageID);
   }
 

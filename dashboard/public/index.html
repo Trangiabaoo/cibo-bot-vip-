@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CIBO BOT VIP • PEAK SUPREME</title><style>
 body{background:#09090b;color:#f4f4f5;font-family:system-ui,sans-serif;margin:0;padding:16px}
-.wrap{max-width:780px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #3f1219;padding-bottom:14px}
+.wrap{max-width:900px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #3f1219;padding-bottom:14px}
 h1{font-size:19px;margin:0;color:#f5d78e;letter-spacing:1px}.badge{background:#7f1d1d;color:#fef08a;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;border:1px solid #d97706}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
 .card{background:linear-gradient(145deg,#121216,#1e090d);border:1px solid #451a1a;padding:12px;border-radius:12px;text-align:center}
@@ -9,8 +9,10 @@ h1{font-size:19px;margin:0;color:#f5d78e;letter-spacing:1px}.badge{background:#7
 .panel{background:#121216;border:1px solid #27272a;border-radius:12px;padding:14px;margin-bottom:14px}
 h3{margin:0 0 10px;font-size:14px;color:#f5d78e;border-left:3px solid #dc2626;padding-left:8px}
 input,button{background:#18181b;color:#f5d78e;border:1px solid #52525b;padding:8px 12px;border-radius:8px;font-size:13px}
-button{background:#991b1b;color:#fff;border-color:#dc2626;font-weight:600;cursor:pointer}
-.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1f1f23;font-size:13px}
+button{background:#991b1b;color:#fff;border-color:#dc2626;font-weight:600;cursor:pointer;margin:2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #1f1f23;font-size:13px}
+small{color:#a1a1aa}.muted{color:#a1a1aa;font-size:12px}.ok{color:#86efac}.warn{color:#fbbf24}
+@media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}.row{align-items:flex-start;flex-direction:column}}
 </style></head>
 <body><div class="wrap">
 <div class="top"><h1>👑 CIBO BOT VIP • SUPREME</h1><span class="badge" id="st">● Đang tải...</span></div>
@@ -20,37 +22,83 @@ button{background:#991b1b;color:#fff;border-color:#dc2626;font-weight:600;cursor
   <div class="card"><small>THÀNH VIÊN</small><b id="us">0</b></div>
   <div class="card"><small>BOX THUÊ</small><b id="rn">0</b></div>
 </div>
-<div class="panel"><h3>🔐 XÁC THỰC QUẢN TRỊ OWNER (Mặc định PIN: 2026)</h3>
-  <input id="pin" type="password" placeholder="Nhập mã PIN..."> <button onclick="unlock()">Mở khóa quản trị</button>
+<div class="panel"><h3>🔐 XÁC THỰC QUẢN TRỊ OWNER</h3>
+  <input id="pin" type="password" placeholder="Nhập DASHBOARD_PIN..." autocomplete="current-password">
+  <button onclick="unlock()">Mở khóa quản trị</button>
+  <div class="muted">PIN được lấy từ Render Environment: DASHBOARD_PIN (hoặc DASHBOARD_TOKEN).</div>
+  <div id="err" class="warn"></div>
 </div>
 <div id="adminBox" style="display:none">
-  <div class="panel"><h3>⚙️ CẤU HÌNH & BACKUP / RESTORE DỮ LIỆU</h3>
-    <input id="pfx" placeholder="Prefix mới (!)" style="width:110px"> <button onclick="act('prefix','',pfx.value)">Đổi Prefix</button>
+  <div class="panel"><h3>⚙️ CẤU HÌNH & BACKUP / RESTORE</h3>
+    <input id="pfx" placeholder="Prefix mới (!)" maxlength="5" style="width:110px">
+    <button onclick="act('prefix','',pfx.value)">Đổi Prefix</button>
     <button onclick="dlBackup()" style="background:#854d0e;border-color:#eab308">⬇️ Tải Backup</button>
     <input type="file" id="rf" accept=".json" onchange="upRestore(this)" style="margin-top:8px">
   </div>
-  <div class="panel"><h3>📦 QUẢN LÝ NHÓM & GIA HẠN THUÊ BOT (+30 NGÀY)</h3><div id="gList"></div></div>
+  <div class="panel"><h3>🛡️ KIỂM SOÁT THUÊ BOT</h3>
+    <div id="rentMode"></div>
+    <div class="muted">Chỉ bật sau khi đã nhập đủ hợp đồng thuê hiện tại. Khi bật, box chưa thuê hoặc hết hạn sẽ bị giới hạn lệnh; Owner/Admin Bot vẫn có quyền quản trị.</div>
+  </div>
+  <div class="panel"><h3>📦 QUẢN LÝ NHÓM & GIA HẠN THUÊ BOT</h3><input id="rentDays" type="number" min="1" max="3650" value="30" style="width:90px" aria-label="Số ngày"><input id="renterName" maxlength="80" placeholder="Tên người thuê" style="width:170px"><div class="muted">Số ngày gia hạn (1–3650) và tên người thuê áp dụng cho box được chọn.</div><div id="gList"></div></div>
   <div class="panel"><h3>📜 NHẬT KÝ HỆ THỐNG</h3><div id="lList" style="font-size:12px;color:#a1a1aa"></div></div>
 </div></div>
 <script>
 let curPin = "";
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path, options={}) {
+  return fetch(path, {...options, headers:{...(options.headers||{}),"x-pin":curPin}});
+}
 async function loadStats(){
-  const d = await (await fetch('/api/stats')).json();
-  st.innerText = '● ' + d.status; up.innerText = d.uptime; th.innerText = d.threads; us.innerText = d.users; rn.innerText = d.rentals;
+  try{
+    const r=await fetch('/api/stats'); if(!r.ok) throw new Error("Không tải được trạng thái");
+    const d=await r.json();
+    document.getElementById('st').textContent='● '+d.status;
+    document.getElementById('up').textContent=d.uptime;
+    document.getElementById('th').textContent=d.threads;
+    document.getElementById('us').textContent=d.users;
+    document.getElementById('rn').textContent=d.rentals;
+  }catch(e){document.getElementById('st').textContent='● OFFLINE';}
 }
 async function unlock(){
-  curPin = pin.value;
-  const r = await fetch('/api/admin/data', { headers: { 'x-pin': curPin } });
-  if(!r.ok) return alert('Sai mã PIN Owner!');
-  const d = await r.json(); adminBox.style.display = 'block';
-  gList.innerHTML = Object.entries(d.groups).map(([id, g]) => {
-    const exp = d.rentals[id]?.expireAt ? new Date(d.rentals[id].expireAt).toLocaleDateString('vi-VN') : 'Chưa thuê';
-    return `<div class="row"><span><b>${g.name || id}</b><br><small>ID: ${id} | Hạn: ${exp}</small></span><div><button onclick="act('toggleGroup','${id}')">${g.botEnabled===false?'🔴 Tắt':'🟢 Bật'}</button> <button onclick="act('rentAdd','${id}',30)">+30d</button></div></div>`;
-  }).join('') || 'Chưa có nhóm nào.';
-  lList.innerHTML = d.logs.map(l => `<div>• ${l}</div>`).join('') || 'Trống.';
+  curPin=document.getElementById('pin').value;
+  try{
+    const r=await api('/api/admin/data');
+    if(!r.ok) throw new Error(r.status===503?'Chưa cấu hình DASHBOARD_PIN.':'Sai mã PIN hoặc không thể xác thực.');
+    const d=await r.json();
+    document.getElementById('err').textContent='';
+    document.getElementById('adminBox').style.display='block';
+    document.getElementById('pfx').value=d.prefix||'!';
+    document.getElementById('rentMode').innerHTML='<div class="row"><span>Enforcement thuê bot: <b class="'+(d.rentalEnforcement?'ok':'warn')+'">'+(d.rentalEnforcement?'ĐANG BẬT':'ĐANG TẮT')+'</b></span><button onclick="act(\'toggleRentalEnforcement\',\'\','+(!d.rentalEnforcement)+')">'+(d.rentalEnforcement?'Tắt kiểm tra thuê':'Bật kiểm tra thuê')+'</button></div>';
+    document.getElementById('gList').innerHTML=Object.entries(d.groups||{}).map(([id,g])=>{
+      const rental=d.rentals?.[id], exp=rental?.expireAt?new Date(rental.expireAt).toLocaleString('vi-VN'):'Chưa thuê';
+      const rentButton=rental?'<button onclick="act(\'rentDel\',\''+esc(id)+'\')">Xóa hợp đồng</button>':'';
+      return '<div class="row"><span><b>'+esc(g.name||id)+'</b><br><small>ID: '+esc(id)+' | Hạn: '+esc(exp)+' | Người thuê: '+esc(rental?.renterName||'—')+'</small></span><span><button onclick="act(\'toggleGroup\',\''+esc(id)+'\')">'+(g.botEnabled===false?'🟢 Bật':'🔴 Tắt')+'</button><button onclick="act(\'rentAdd\',\''+esc(id)+'\',{days:Number(document.getElementById(\'rentDays\').value),renterName:document.getElementById(\'renterName\').value})">Thuê / Gia hạn</button>'+rentButton+'</span></div>';
+    }).join('')||'Chưa có nhóm nào.';
+    document.getElementById('lList').innerHTML=(d.logs||[]).map(l=>'<div>• '+esc(typeof l==='string'?l:(l.time||'')+' '+(l.type||'')+' '+(l.message||''))+'</div>').join('')||'Trống.';
+  }catch(e){document.getElementById('err').textContent=e.message;document.getElementById('adminBox').style.display='none';}
 }
-async function act(action, id, val){ await fetch('/api/admin/action', { method:'POST', headers:{'Content-Type':'application/json','x-pin':curPin}, body:JSON.stringify({action,id,val}) }); unlock(); }
-function dlBackup(){ window.location.href = '/api/admin/backup?pin=' + encodeURIComponent(curPin); }
-async function upRestore(el){ const txt = await el.files[0].text(); const r = await fetch('/api/admin/restore', { method:'POST', headers:{'Content-Type':'application/json','x-pin':curPin}, body:txt }); alert(r.ok ? 'Khôi phục dữ liệu thành công!' : 'Lỗi file backup!'); unlock(); }
-loadStats(); setInterval(loadStats, 5000);
+async function act(action,id,val){
+  try{
+    const r=await api('/api/admin/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,val})});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||'Thao tác thất bại.');
+    await unlock(); await loadStats();
+  }catch(e){alert(e.message);}
+}
+async function dlBackup(){
+  try{
+    const r=await api('/api/admin/backup'); if(!r.ok) throw new Error('Không thể tải backup.');
+    const blob=await r.blob(), url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download='cibo_backup_'+Date.now()+'.json'; a.click(); URL.revokeObjectURL(url);
+  }catch(e){alert(e.message);}
+}
+async function upRestore(el){
+  if(!el.files?.[0]) return;
+  try{
+    const txt=await el.files[0].text(), r=await api('/api/admin/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||'Lỗi file backup!');
+    alert('Khôi phục dữ liệu thành công!'); await unlock();
+  }catch(e){alert(e.message);}
+  el.value='';
+}
+loadStats(); setInterval(loadStats,5000);
 </script></body></html>

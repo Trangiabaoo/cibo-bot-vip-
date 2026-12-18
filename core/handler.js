@@ -12,6 +12,26 @@ function idsFrom(value) {
   return [];
 }
 
+const nicknameAttempts = new Map();
+function ensureBotNickname(api, threadID) {
+  if (typeof api?.changeNickname !== "function") return;
+  const botID = String(global.BOT_STATUS?.botID || api.getCurrentUserID?.() || "");
+  const tid = String(threadID || "");
+  if (!botID || !tid) return;
+  const last = nicknameAttempts.get(tid) || 0;
+  if (Date.now() - last < 6 * 60 * 60 * 1000) return;
+  nicknameAttempts.set(tid, Date.now());
+  let settled = false;
+  const done = err => {
+    if (settled) return;
+    settled = true;
+    if (err) console.warn("[NICKNAME] Không thể đặt biệt danh trong box:", tid, err.message || err);
+  };
+  try {
+    const ret = api.changeNickname("CIBO BOT VIP", tid, botID, done);
+    if (ret && typeof ret.then === "function") ret.then(() => done()).catch(done);
+  } catch (err) { done(err); }
+}
 function loadModules() {
   const modules = {};
   const modDir = path.join(__dirname, "../modules");
@@ -94,25 +114,17 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
 
 async function handleMessage(api, event, modules) {
   const db = getDB();
-  if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
-    const p = db.groups?.[event.threadID]?.prefix || db.config?.prefix || "!";
-    if (await modules.menu.handleMenuReply(api, event, [...idsFrom(db.config?.owners), "100048899777855"].includes(String(event.senderID)), p, db)) return;
-  }
 
   const { threadID, senderID, body, isGroup } = event;
   if (!senderID || String(senderID) === String(global.BOT_STATUS?.botID)) return;
   const group = getGroup(threadID);
+  if (isGroup) ensureBotNickname(api, threadID);
   const prefix = group.prefix || db.config?.prefix || "!";
   await require("./mentions").normalizeMentions(api, event, group, prefix);
 
   const user = getUser(senderID);
   if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
     api.getUserInfo(senderID, (e, u) => { if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); } });
-  }
-  if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
-    api.getUserInfo(senderID, (e, u) => {
-      if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); }
-    });
   }
   if (isGroup && modules.checktt) modules.checktt.trackMessage(group, senderID);
 
@@ -140,7 +152,11 @@ async function handleMessage(api, event, modules) {
 
   const text = (body || "").trim();
   if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
-  if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, [...(db.config?.owners || []).map(String), "100048899777855"].includes(String(senderID)), prefix, db)) return;
+  if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
+    const p = group.prefix || db.config?.prefix || "!";
+    const isOwnerMenu = [...idsFrom(db.config?.owners), "100048899777855"].includes(String(senderID));
+    if (await modules.menu.handleMenuReply(api, event, isOwnerMenu, p, db)) return;
+  }
 
   if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
@@ -156,7 +172,7 @@ async function handleMessage(api, event, modules) {
     for (const uid of mentioned) {
       const isOwnerTag = ownerIds.has(uid);
       if (!isOwnerTag && !qtvIds.has(uid)) continue;
-      if (await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag)) break;
+      await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
     }
   }
 
@@ -170,7 +186,6 @@ async function handleMessage(api, event, modules) {
       if (user.validMsgs % 50 === 0) {
         user.balance += 500;
         if (user.tutien?.created) user.tutien.exp += 50;
-        api.sendSafe(`🎉 Chúc mừng ${user.name} (${senderID}) đạt mốc ${user.validMsgs} tương tác hợp lệ! Thưởng +500 Xu & +50 EXP!`, threadID);
       }
       saveDB();
     }
@@ -224,11 +239,13 @@ async function handleMessage(api, event, modules) {
     if (!ids.length) return api.sendSafe("📋 Trống.", threadID, event.messageID); const out = []; for (let i = 0; i < ids.length; i++) { const x = ids[i]; let nm = db.users?.[x]?.name; if (!nm || nm === "Thành viên" || nm === "Đạo Hữu" || nm === x) { try { const ui = await api.getUserInfo(x); nm = ui?.[x]?.name || x; if (db.users?.[x]) db.users[x].name = nm; } catch { nm = x; } } out.push((i + 1) + ". " + nm + " (" + x + ")"); } saveDB(); return api.sendSafe("👑 QTV BOX:\n" + out.join("\n"), threadID, event.messageID);
   }
 
-  const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];
-  if (false && isGroup && !isBotAdmin && !freeCommands.includes(commandName)) {
+  const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "owner", "bot"];
+  if (db.config?.rentalEnforcement === true && isGroup && !isBotAdmin && !freeCommands.includes(commandName)) {
     const rental = db.rentals?.[threadID];
-    if (!rental || rental.expireAt < Date.now()) {
-      return api.sendSafe(`⏳ NHÓM CHƯA THUÊ BOT HOẶC ĐÃ HẾT HẠN!\n🆔 ID Box: ${threadID}\n👉 Gõ ${prefix}owner để liên hệ kích hoạt.`, threadID, event.messageID);
+    const expiry = Number(rental?.expireAt || 0);
+    const active = !!rental && (expiry > Date.now() || expiry > 8640000000000000);
+    if (!active) {
+      return api.sendSafe("⏳ NHÓM CHƯA THUÊ BOT HOẶC ĐÃ HẾT HẠN!\n🆔 ID Box: " + threadID + "\n👉 Gõ " + prefix + "thue check để xem trạng thái hoặc " + prefix + "owner để liên hệ kích hoạt.", threadID, event.messageID);
     }
   }
 

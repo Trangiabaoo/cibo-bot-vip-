@@ -22,7 +22,23 @@ function trackMessage(g, id) {
 }
 async function names(api, tid, g) {
   if (!g.interact.names) g.interact.names = {};
-  try { const i = await api.getThreadInfo(tid); (i?.userInfo || []).forEach(u => { if (u.id && u.name) g.interact.names[u.id] = u.name; }); saveDB(); return i; } catch (e) { return null; }
+  try {
+    const i = await new Promise(resolve => {
+      let done = false;
+      const finish = value => { if (!done) { done = true; clearTimeout(timer); resolve(value || null); } };
+      const timer = setTimeout(() => finish(null), 5000);
+      try {
+        const ret = api.getThreadInfo(tid, (err, info) => finish(err ? null : info));
+        if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish(null));
+      } catch (_) { finish(null); }
+    });
+    (i?.userInfo || []).forEach(u => {
+      const id = String(u.id || u.userID || "");
+      if (id && u.name) g.interact.names[id] = u.name;
+    });
+    if (i) saveDB();
+    return i;
+  } catch (_) { return null; }
 }
 async function go(c, m) {
   const s = (c.args[0] || "").toLowerCase();
@@ -35,7 +51,7 @@ async function go(c, m) {
 async function show({ api, event, group }, m) {
   const { threadID: t, messageID: mid, senderID: sid } = event;
   if (!group.interact) group.interact = { keys: keys(), users: {}, names: {} };
-  const inf = await names(api, t, group); const botId = String(api.getCurrentUserID()); (inf?.userInfo || []).forEach(u => { const uid = String(u.id); if (uid && uid !== botId && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
+  const inf = await names(api, t, group); const botId = String(api.getCurrentUserID()); (inf?.userInfo || []).forEach(u => { const uid = String(u.id || u.userID || ""); if (uid && uid !== botId && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
   const T = { day: "TƯƠNG TÁC NGÀY", week: "TƯƠNG TÁC TUẦN", month: "TƯƠNG TÁC THÁNG", all: "TƯƠNG TÁC TỔNG" };
   const l = Object.entries(group.interact.users).map(([id, s]) => ({ id, n: group.interact.names[id] || id, c: s[m] || 0 })).sort((a, b) => b.c - a.c);
   let msg = `📊 ══『 ${T[m]} 』══ 📊\n💬 Tổng: ${l.reduce((a, b) => a + b.c, 0)} tin\n────────────────────\n`;
@@ -44,16 +60,21 @@ async function show({ api, event, group }, m) {
   msg += `────────────────────\n👤 Hạng bạn: #${r || "-"} (${(group.interact.users[sid] || {})[m] || 0} tin)\n💡 !profile [@tag/reply] xem hồ sơ`;
   return api.sendSafe(msg, t, mid);
 }
-async function prof({ api, event, group }) {
+async function prof({ api, event, group, role, db }) {
   const { threadID: t, messageID: mid, senderID: sid, mentions, messageReply } = event;
   if (!group.interact) group.interact = { keys: keys(), users: {}, names: {} };
   const uid = Object.keys(mentions || {})[0] || messageReply?.senderID || sid;
   const inf = await names(api, t, group);
-  const adm = (inf?.adminIDs || []).some(a => (a.id || a) === uid);
+  const listIds = v => Array.isArray(v) ? v.map(x => String(x?.id || x?.userID || x)) : v && typeof v === "object" ? Object.keys(v).map(String) : [];
+  const ownerIds = new Set([...listIds(db?.config?.owners), ...(uid === String(event.senderID) && role === "OWNER" ? [uid] : [])]);
+  const botAdmins = new Set([...listIds(db?.config?.admins), ...(uid === String(event.senderID) && role === "ADMIN_BOT" ? [uid] : [])]);
+  const qtvs = new Set([...listIds(group.qtvList), ...(uid === String(event.senderID) && role === "QTV_BOX" ? [uid] : [])]);
+  const fbAdmins = new Set(listIds(inf?.adminIDs));
+  const title = ownerIds.has(String(uid)) ? "Owner" : botAdmins.has(String(uid)) ? "Admin Bot" : qtvs.has(String(uid)) || fbAdmins.has(String(uid)) ? "Quản Trị Viên" : "Thành Viên";
   const st = group.interact.users[uid] || { day: 0, week: 0, month: 0, all: 0 };
   const rk = Object.entries(group.interact.users || {}).sort((a, b) => (b[1].all || 0) - (a[1].all || 0)).findIndex(([id]) => id === uid) + 1;
   const url = "https://www.facebook." + "com/" + uid;
-  return api.sendSafe(`🪪 ══『 HỒ SƠ THÀNH VIÊN 』══ 🪪\n👤 Tên: ${group.interact.names[uid] || "Thành viên"}\n🏷️ Biệt danh: ${inf?.nicknames?.[uid] || "Không có"}\n🆔 UID: ${uid}\n🛡️ Chức vụ: ${adm ? "Quản Trị Viên" : "Thành Viên"}\n🔗 Link FB: ${url}\n────────────────────\n📊 TƯƠNG TÁC:\n• Ngày: ${st.day} | Tuần: ${st.week}\n• Tháng: ${st.month} | Tổng: ${st.all} (#${rk || "-"})\n────────────────────\n⚜️ CIBO BOT VIP`, t, mid);
+  return api.sendSafe(`🪪 ══『 HỒ SƠ THÀNH VIÊN 』══ 🪪\n👤 Tên: ${group.interact.names[uid] || "Thành viên"}\n🏷️ Biệt danh: ${inf?.nicknames?.[uid] || "Không có"}\n🆔 UID: ${uid}\n🛡️ Chức vụ: ${title}\n🔗 Link FB: ${url}\n────────────────────\n📊 TƯƠNG TÁC:\n• Ngày: ${st.day} | Tuần: ${st.week}\n• Tháng: ${st.month} | Tổng: ${st.all} (#${rk || "-"})\n────────────────────\n⚜️ CIBO BOT VIP`, t, mid);
 }
 async function rst(c) {
   const { api, event, args, role } = c;
@@ -124,14 +145,14 @@ async function cancelReset({ api, event }) {
 }
 
 async function locMembers(c) {
-  const { api, event, args, group, db, isOwner, isAdminBot, isQtv } = c;
+  const { api, event, args, group, db, isOwner, isBotAdmin, isQtv } = c;
   const { threadID: t, messageID: mid } = event;
-  if (!isOwner && !isAdminBot && !isQtv) return api.sendSafe("⛔ Chỉ QTV Box, Admin Bot hoặc Owner mới dùng được lệnh lọc thành viên!", t, mid);
+  if (!isOwner && !isBotAdmin && !isQtv) return api.sendSafe("⛔ Chỉ QTV Box, Admin Bot hoặc Owner mới dùng được lệnh lọc thành viên!", t, mid);
   if (!args.length) return api.sendSafe("⚠️ Dùng: !loc 90 91 92 hoặc !loc 90-95 (theo số thứ tự bảng !checktt)", t, mid);
   if (!group.interact) group.interact = { users: {}, names: {} };
   const inf = await names(api, t, group);
   const botID = String(api.getCurrentUserID());
-  (inf?.userInfo || []).forEach(u => { const uid = String(u.id); if (uid && uid !== botID && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
+  (inf?.userInfo || []).forEach(u => { const uid = String(u.id || u.userID || ""); if (uid && uid !== botID && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
   const l = Object.entries(group.interact.users).map(([id, s]) => ({ id, n: group.interact.names[id] || id, c: s.all || 0 })).sort((a, b) => b.c - a.c);
   const nums = new Set();
   for (const a of args) {

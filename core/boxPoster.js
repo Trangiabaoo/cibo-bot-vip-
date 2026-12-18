@@ -43,12 +43,16 @@ function fetchBuffer(url, depth = 0) {
     }, res => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
-        return resolve(fetchBuffer(res.headers.location, depth + 1));
+        return resolve(fetchBuffer(new URL(res.headers.location, url).toString(), depth + 1));
       }
-      if (res.statusCode !== 200) { res.resume(); return resolve(null); }
-      const chunks = [];
-      res.on("data", c => chunks.push(c));
-      res.on("end", () => resolve(Buffer.concat(chunks)));
+      if (res.statusCode !== 200 || !/^image\//i.test(String(res.headers["content-type"] || ""))) { res.resume(); return resolve(null); }
+      const chunks = []; let size = 0;
+      res.on("data", c => {
+        size += c.length;
+        if (size > 8 * 1024 * 1024) { req.destroy(); return; }
+        chunks.push(c);
+      });
+      res.on("end", () => resolve(size ? Buffer.concat(chunks) : null));
       res.on("error", () => resolve(null));
     });
     req.on("timeout", () => { req.destroy(); resolve(null); });
@@ -56,40 +60,44 @@ function fetchBuffer(url, depth = 0) {
   });
 }
 
-async function downloadAvatar(thumbSrc) {
-  if (!thumbSrc || !/^https?:\/\//.test(thumbSrc) || (thumbSrc.includes("rsrc.php") || thumbSrc.includes("t1.30497-1"))) return null;
-  try {
-    const buf = await fetchBuffer(thumbSrc);
-    if (buf && buf.length > 800) {
-      const img = await loadImage(buf);
-      if (img && img.width > 20) return img;
-    }
-  } catch (e) {}
+async function downloadAvatar(thumbSrc, uid) {
+  const urls = [...new Set([thumbSrc, uid ? `https://graph.facebook.com/${uid}/picture?type=large` : "", uid ? `https://www.facebook.com/profile/picture?profile_id=${uid}` : ""].filter(x => x && /^https?:\/\//.test(x)))];
+  for (const url of urls) {
+    try { const buf = await fetchBuffer(url); if (buf && buf.length > 800) { const img = await loadImage(buf); if (img && img.width > 20 && img.height > 20) return img; } } catch {}
+  }
   return null;
 }
 const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
+const idsOf = v => { const a = Array.isArray(v) ? v.map(x => x?.id || x?.userID || x) : v && typeof v === "object" ? Object.entries(v).flatMap(([k,x]) => [/^\d+$/.test(k) ? k : "", x?.id || x?.userID || (typeof x === "string" && /^\d+$/.test(x) ? x : "")]) : []; return [...new Set(a.map(x => String(x || "").trim()).filter(x => /^\d+$/.test(x)))]; };
 const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
 
 async function buildBoxData({ api, ti, threadID, group, botID }) {
-  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER_IDS = new Set([...((db.config?.owners || []).map(String)), "100048899777855"]);
+  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER_IDS = new Set([...(Array.isArray(db.config?.owners) ? db.config.owners.map(String) : Object.keys(db.config?.owners || {})), "100048899777855"]);
   if (!db.users) db.users = {};
   const idOf = a => String(a?.id || a?.userID || a || "").trim();
   const admins = new Set([
     ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
-    ...toArr(base.adminIDs).map(idOf), ...OWNER_IDS
+    ...idsOf(base.adminIDs), ...OWNER_IDS
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
-  for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
-    const id = String(u.id), t = u.thumbSrc || "";
-    uMap[id] = { name: u.name, thumb: t };
-    if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
+  const infoRows = Array.isArray(base.userInfo) ? base.userInfo : (base.userInfo && typeof base.userInfo === "object" ? Object.entries(base.userInfo).map(([id, u]) => ({ id, ...(u || {}) })) : []);
+  for (const u of infoRows) {
+    const id = String(u.id || u.userID || ""); if (!/^\d+$/.test(id)) continue;
+    const t = [u.thumbSrc, u.profilePicture, u.imageSrc, u.avatar, u.thumb, u.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)) || "";
+    uMap[id] = { name: u.name || u.fullName || u.firstName, thumb: t };
+    if (t) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
-  const rawSet = new Set([...(Array.isArray(base.participantIDs) ? base.participantIDs : []), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
+  const rawSet = new Set([...idsOf(base.participantIDs), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
   if (botID) rawSet.delete(String(botID));
   rawSet.delete("");
   const rawIDs = [...rawSet];
 
-  const needInfo = rawIDs.filter(id => !uMap[id]?.thumb && !db.users[id]?.thumb);
+  // Refresh profile data for every participant with a missing/known-bad avatar URL.
+  // Existing valid URLs are retained to avoid unnecessary Messenger API calls.
+  const needInfo = rawIDs.filter(id => {
+    const t = uMap[id]?.thumb || db.users[id]?.thumb || "";
+    return !t || /rsrc\.php/i.test(t);
+  });
   if (needInfo.length > 0 && api?.getUserInfo) {
     for (let i = 0; i < needInfo.length; i += 20) {
       const batch = needInfo.slice(i, i + 20);
@@ -102,9 +110,10 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
           new Promise(res => setTimeout(() => res({}), 5000))
         ]);
         for (const [id, v] of Object.entries(inf || {})) {
-          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb].find(x => x && !x.includes("rsrc.php") && !x.includes("t1.30497-1")); const t = rawT || ("https://graph.facebook.com/" + id + "/picture?type=large");
-          uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
-          if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
+          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb, v?.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x));
+          const t = rawT || uMap[id]?.thumb || db.users[id]?.thumb || ("https://graph.facebook.com/" + id + "/picture?type=large");
+          uMap[id] = { name: v?.name || v?.fullName || uMap[id]?.name, thumb: t };
+          if (t) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
         }
       } catch {}
     }
@@ -116,7 +125,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
     name: cleanTxt(uMap[id]?.name || g.interact?.names?.[id] || g.members?.[id]?.name || db.users?.[id]?.name || base.nicknames?.[id] || (OWNER_IDS.has(id) ? "Owner" : "")) || `TV_${id.slice(-4)}`,
     isOwner: OWNER_IDS.has(id),
     isAdmin: admins.has(id),
-    thumb: uMap[id]?.thumb || db.users[id]?.thumb || ""
+    thumb: uMap[id]?.thumb || db.users[id]?.thumb || (id ? "https://graph.facebook.com/" + id + "/picture?type=large" : "")
   }));
   const rawTitle = base.name || base.threadName || db.rentals?.[threadID]?.boxName || g.name || "";
   const boxTitle = cleanTxt(rawTitle) || `BOX ${threadID}`;
@@ -132,7 +141,7 @@ function chamferBox(ctx, x, y, w, h, cut, fill, stroke, lw = 2) {
 }
 
 function renderHorizontal(boxTitle, all, avMap, th) {
-  const owner = all.find(m => m.isOwner) || all.find(m => m.isAdmin) || all[0];
+  const owner = all.find(m => m.isOwner);
   const admins = all.filter(m => m.id !== owner?.id && m.isAdmin);
   const members = all.filter(m => m.id !== owner?.id && !m.isAdmin);
   const W = 2400, headerH = 295, ownerH = 350;
@@ -262,25 +271,34 @@ function renderSquare(boxTitle, all, avMap, th) {
   return cv.toBuffer("image/png");
 }
 
-const POSTER_CACHE = new Map();
-const CACHE_TTL = 5 * 60 * 1000;
+const AVATAR_CACHE = new Map();
+const AVATAR_CACHE_TTL = 10 * 60 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function getCachedAvatar(member) {
+  const cacheKey = member.id + "|" + member.thumb;
+  const old = AVATAR_CACHE.get(cacheKey);
+  if (old && Date.now() - old.ts < AVATAR_CACHE_TTL) return old.image;
+  const image = await downloadAvatar(member.thumb, member.id);
+  AVATAR_CACHE.set(cacheKey, { ts: Date.now(), image });
+  if (AVATAR_CACHE.size > 2000) {
+    const cutoff = Date.now() - AVATAR_CACHE_TTL;
+    for (const [key, value] of AVATAR_CACHE) if (value.ts < cutoff) AVATAR_CACHE.delete(key);
+    while (AVATAR_CACHE.size > 2000) AVATAR_CACHE.delete(AVATAR_CACHE.keys().next().value);
+  }
+  return image;
+}
 
 async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
   const th = THEMES[themeKey] || THEMES.neon;
-  const key = String(threadID || "default");
-  let cached = POSTER_CACHE.get(key);
-  if (!cached || Date.now() - cached.ts > CACHE_TTL) {
-    const { all, boxTitle } = await buildBoxData({ api, ti, threadID, group, botID });
-    const avMap = new Map();
-    for (let i = 0; i < all.length; i += 6) {
-      await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await downloadAvatar(m.thumb))));
-      if (i + 6 < all.length) await sleep(300);
-    }
-    cached = { ts: Date.now(), all, boxTitle, avMap };
-    POSTER_CACHE.set(key, cached);
+  // Always refresh the participant roster; cache only avatar downloads to keep box membership current.
+  const { all, boxTitle } = await buildBoxData({ api, ti, threadID, group, botID });
+  const avMap = new Map();
+  for (let i = 0; i < all.length; i += 6) {
+    await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await getCachedAvatar(m))));
+    if (i + 6 < all.length) await sleep(300);
   }
-  return mode === "doc" ? renderVertical(cached.boxTitle, cached.all, cached.avMap, th) : mode === "vuong" ? renderSquare(cached.boxTitle, cached.all, cached.avMap, th) : renderHorizontal(cached.boxTitle, cached.all, cached.avMap, th);
+  return mode === "doc" ? renderVertical(boxTitle, all, avMap, th) : mode === "vuong" ? renderSquare(boxTitle, all, avMap, th) : renderHorizontal(boxTitle, all, avMap, th);
 }
 
 module.exports = { renderBoxPoster, THEMES };

@@ -25,7 +25,7 @@ async function checkRentReminders(api, force = false) {
     if (remain > 3) continue;
     if (!force && now - Number(r.lastRemindAt || 0) < 86400000) continue;
     try {
-      await api.sendSafe(buildRemindMsg(id, r, remain, p), id, null, true);
+      await api.sendSafe(buildRemindMsg(id, r, remain, p), id, null);
       r.lastRemindAt = now;
       changed = true;
       sent++;

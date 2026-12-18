@@ -1,24 +1,34 @@
 const express = require("express");
 const path = require("path");
-const fs = require("fs");
+const crypto = require("crypto");
 const { getDB, saveDB } = require("../core/database");
 
-function startDashboard(modules) {
+function startDashboard() {
   const app = express();
   const db = getDB();
   const PORT = process.env.PORT || 3000;
   const PIN = String(process.env.DASHBOARD_PIN || process.env.DASHBOARD_TOKEN || "");
+  app.disable("x-powered-by");
   app.use(express.json({ limit: "5mb" }));
   app.use(express.static(path.join(__dirname, "public")));
 
+  const sameSecret = (a, b) => {
+    const x = Buffer.from(String(a || ""));
+    const y = Buffer.from(String(b || ""));
+    return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+  };
   const auth = (req, res, next) => {
     if (!PIN) return res.status(503).json({ error: "Dashboard chưa được cấu hình DASHBOARD_PIN." });
-    return (req.headers["x-pin"] === PIN || req.query.pin === PIN) ? next() : res.status(401).json({ error: "Sai mã PIN Owner!" });
+    if (!sameSecret(req.headers["x-pin"], PIN)) return res.status(401).json({ error: "Sai mã PIN Owner!" });
+    return next();
   };
+  const validId = id => /^\\d{5,30}$/.test(String(id || ""));
+  const isRecord = value => value && typeof value === "object" && !Array.isArray(value);
 
   app.get("/api/stats", (req, res) => {
+    res.set("Cache-Control", "no-store");
     res.json({
-      status: global.BOT_STATUS?.online ? "ONLINE • PROXY VN" : "ĐANG CHỜ KẾT NỐI",
+      status: global.BOT_STATUS?.online ? "ONLINE" : "ĐANG CHỜ KẾT NỐI",
       uptime: Math.floor(process.uptime()),
       users: Object.keys(db.users || {}).length,
       threads: Object.keys(db.groups || {}).length,
@@ -28,26 +38,72 @@ function startDashboard(modules) {
   });
 
   app.get("/api/admin/data", auth, (req, res) => {
-    res.json({ groups: db.groups || {}, rentals: db.rentals || {}, admins: db.config?.admins || [], logs: (db.logs || []).slice(0, 20), prefix: db.config?.prefix || "!" });
+    res.set("Cache-Control", "no-store");
+    res.json({
+      groups: db.groups || {},
+      rentals: db.rentals || {},
+      admins: db.config?.admins || [],
+      logs: (db.logs || []).slice(0, 20),
+      prefix: db.config?.prefix || "!",
+      rentalEnforcement: db.config?.rentalEnforcement === true
+    });
   });
+
   app.post("/api/admin/action", auth, (req, res) => {
     const { action, id, val } = req.body || {};
-    if (action === "prefix" && val) db.config.prefix = val.trim();
-    if (action === "toggleGroup" && db.groups[id]) db.groups[id].botEnabled = db.groups[id].botEnabled === false;
-    if (action === "rentAdd" && id) {
-      const days = parseInt(val, 10) || 30;
-      const base = Math.max(Date.now(), db.rentals[id]?.expireAt || 0);
-      db.rentals[id] = { boxName: db.groups[id]?.name || `Box ${id}`, renterName: "Dashboard VIP", expireAt: base + days * 86400000 };
+    if (!db.config) db.config = {};
+    if (action === "prefix") {
+      const prefix = String(val || "").trim();
+      if (!prefix || prefix.length > 5 || /\\s/.test(prefix)) return res.status(400).json({ error: "Prefix không hợp lệ." });
+      db.config.prefix = prefix;
+    } else if (action === "toggleGroup") {
+      if (!validId(id) || !db.groups[id]) return res.status(404).json({ error: "Không tìm thấy box." });
+      db.groups[id].botEnabled = db.groups[id].botEnabled === false;
+    } else if (action === "rentAdd") {
+      const days = Number.parseInt(isRecord(val) ? val.days : val, 10);
+      if (!validId(id) || !db.groups[id]) return res.status(404).json({ error: "Không tìm thấy box trong dữ liệu bot." });
+      if (!Number.isInteger(days) || days < 1 || days > 3650) return res.status(400).json({ error: "Số ngày phải từ 1 đến 3650." });
+      const old = db.rentals?.[id];
+      const base = Math.max(Date.now(), Number(old?.expireAt || 0));
+      const renterName = String(isRecord(val) ? val.renterName || old?.renterName || "Dashboard VIP" : old?.renterName || "Dashboard VIP").trim().slice(0, 80);
+      db.rentals = db.rentals || {};
+      db.rentals[id] = {
+        boxID: id,
+        boxName: db.groups[id].name || old?.boxName || "Nhóm Messenger",
+        renterName: renterName || "Dashboard VIP",
+        days: (Number(old?.days) || 0) + days,
+        createdAt: old?.createdAt || Date.now(),
+        expireAt: base + days * 86400000,
+        approvedBy: "DASHBOARD"
+      };
+    } else if (action === "rentDel") {
+      if (!validId(id) || !db.rentals?.[id]) return res.status(404).json({ error: "Không tìm thấy hợp đồng thuê." });
+      delete db.rentals[id];
+    } else if (action === "toggleRentalEnforcement") {
+      db.config.rentalEnforcement = val === true;
+    } else {
+      return res.status(400).json({ error: "Thao tác không hợp lệ." });
     }
-    saveDB(); res.json({ ok: true });
+    saveDB();
+    return res.json({ ok: true, rentalEnforcement: db.config.rentalEnforcement === true });
   });
+
   app.get("/api/admin/backup", auth, (req, res) => {
+    res.set("Cache-Control", "no-store");
     res.setHeader("Content-Disposition", `attachment; filename="cibo_backup_${Date.now()}.json"`);
     res.json(db);
   });
+
   app.post("/api/admin/restore", auth, (req, res) => {
-    if (!req.body?.users || !req.body?.groups) return res.status(400).json({ error: "File backup không hợp lệ!" });
-    Object.assign(db, req.body); saveDB(); res.json({ ok: true });
+    const data = req.body;
+    if (!isRecord(data) || !isRecord(data.users) || !isRecord(data.groups) || !isRecord(data.rentals || {}) || !isRecord(data.config || {})) {
+      return res.status(400).json({ error: "File backup không hợp lệ." });
+    }
+    Object.assign(db, data);
+    db.rentals = isRecord(db.rentals) ? db.rentals : {};
+    db.config = { ...(db.config || {}), rentalEnforcement: db.config?.rentalEnforcement === true };
+    saveDB();
+    return res.json({ ok: true });
   });
 
   app.listen(PORT, "0.0.0.0", () => console.log(`[DASHBOARD] Dark Luxury chạy tại cổng ${PORT}`));
