@@ -1,10 +1,8 @@
-const { fetchRealAvatar } = require("./avtLoader");
-const { ensureThreadInfo } = require("./boxFix");
 const { createCanvas, loadImage } = require("canvas");
-const axios = require("axios");
-const fs = require("fs");
-const path = require("path");
+const https = require("https");
+const http = require("http");
 const moment = require("moment-timezone");
+const { getDB, saveDB } = require("./database");
 
 const THEMES = {
   neon: { name: "NEON CYBERPUNK", bg1: "#050714", bg2: "#0f173a", p1: "#00f3ff", p2: "#b829ff", gold: "#ffd700", card: "rgba(12, 20, 48, 0.88)" },
@@ -13,322 +11,193 @@ const THEMES = {
   huyetma: { name: "HUYẾT MA ĐẠO", bg1: "#140205", bg2: "#2e060d", p1: "#ff1e42", p2: "#ff7b00", gold: "#ffd166", card: "rgba(40, 7, 13, 0.90)" },
   ngocbich: { name: "NGỌC BÍCH TIÊN CẢNH", bg1: "#021411", bg2: "#072e28", p1: "#00ffa3", p2: "#00c3ff", gold: "#ffe66d", card: "rgba(7, 40, 35, 0.88)" }
 };
-function getCookieHeader() {
-  for (const f of ["appstate.json", "fbstate.json"]) {
-    const p = path.join(__dirname, "..", f);
-    if (fs.existsSync(p)) {
-      try {
-        const data = JSON.parse(fs.readFileSync(p, "utf8"));
-        if (Array.isArray(data)) return data.map(c => `${c.key || c.name}=${c.value}`).join("; ");
-      } catch (e) {}
-    }
-  }
-  return "";
-}
 
-
-async function collectAllMembers(api, ti) {
-  const pIDs = (ti.participantIDs || []).map(String);
-  const rawUsers = Array.isArray(ti.userInfo) ? ti.userInfo : [];
-  const nicks = ti.nicknames || {};
-  const userMap = new Map();
-
-  for (const u of rawUsers) userMap.set(String(u.id), u);
-  const missing = pIDs.filter(id => !userMap.has(id) || !userMap.get(id).thumbSrc);
-
-  if (missing.length > 0 && api && typeof api.getUserInfo === "function") {
-    for (let i = 0; i < missing.length; i += 40) {
-      const chunk = missing.slice(i, i + 40);
-      try {
-        const info = await new Promise((res) => api.getUserInfo(chunk, (e, d) => res(e ? {} : (d || {}))));
-        for (const id of chunk) {
-          if (info[id]) {
-            const old = userMap.get(id) || { id };
-            userMap.set(id, { ...old, id, name: info[id].name || old.name, thumbSrc: info[id].thumbSrc || old.thumbSrc });
-          }
-        }
-      } catch (e) {}
-    }
-  }
-
-  for (const id of pIDs) if (!userMap.has(id)) userMap.set(id, { id, name: "Thành viên" });
-
-  return Array.from(userMap.values()).map(u => {
-    const id = String(u.id);
-    const displayName = (nicks[id] && nicks[id].trim()) ? nicks[id].trim() : (u.name || "Thành viên");
-    return { id, name: displayName, thumbSrc: u.thumbSrc || "" };
+function fetchBuffer(url, depth = 0) {
+  return new Promise(resolve => {
+    if (!url || depth > 5) return resolve(null);
+    const lib = url.startsWith("https") ? https : http;
+    const req = lib.get(url, {
+      timeout: 8000,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
+        "Accept": "image/jpeg,image/png,image/*;q=0.5"
+      }
+    }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return resolve(fetchBuffer(res.headers.location, depth + 1));
+      }
+      if (res.statusCode !== 200) { res.resume(); return resolve(null); }
+      const chunks = [];
+      res.on("data", c => chunks.push(c));
+      res.on("end", () => resolve(Buffer.concat(chunks)));
+      res.on("error", () => resolve(null));
+    });
+    req.on("timeout", () => { req.destroy(); resolve(null); });
+    req.on("error", () => resolve(null));
   });
 }
 
-async function loadAvatarsBatch(members) {
-  const cookie = getCookieHeader();
-  const avMap = new Map();
-  for (let i = 0; i < members.length; i += 16) {
-    const batch = members.slice(i, i + 16);
-    await Promise.all(batch.map(async m => {
-      avMap.set(m.id, await fetchRealAvatar(m.id, m.thumbSrc, cookie));
-    }));
+async function downloadAvatar(thumbSrc) {
+  if (!thumbSrc || !/^https?:\/\//.test(thumbSrc) || thumbSrc.includes("rsrc.php")) return null;
+  try {
+    const buf = await fetchBuffer(thumbSrc);
+    if (buf && buf.length > 800) {
+      const img = await loadImage(buf);
+      if (img && img.width > 20) return img;
+    }
+  } catch (e) {}
+  return null;
+}
+const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
+const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
+
+async function buildBoxData({ api, ti, threadID, group, botID }) {
+  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER = "100048899777855";
+  if (!db.users) db.users = {};
+  const admins = new Set([...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs), ...(base.adminIDs || []).map(a => String(a?.id || a)), OWNER].map(String));
+  const uMap = {};
+  for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
+    const id = String(u.id), t = u.thumbSrc || "";
+    uMap[id] = { name: u.name, thumb: t };
+    if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
-  return avMap;
+  const rawSet = new Set([...(base.participantIDs || []), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins].map(String));
+  if (botID) rawSet.delete(String(botID));
+  rawSet.delete("");
+  const rawIDs = [...rawSet];
+
+  const needInfo = rawIDs.filter(id => !uMap[id]?.thumb && !db.users[id]?.thumb);
+  if (needInfo.length > 0 && api?.getUserInfo) {
+    try {
+      const inf = await Promise.race([new Promise(r => api.getUserInfo(needInfo, (e, d) => r(e ? {} : (d || {})))), new Promise(r => setTimeout(() => r({}), 6000))]);
+      for (const [id, v] of Object.entries(inf)) {
+        const t = v?.thumbSrc || v?.thumb || "";
+        uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
+        if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
+      }
+    } catch {}
+  }
+  try { saveDB(); } catch {}
+
+  const all = rawIDs.map(id => ({
+    id,
+    name: id === OWNER ? "Bảo Trần" : (cleanTxt(uMap[id]?.name || g.interact?.names?.[id] || g.members?.[id]?.name || db.users?.[id]?.name || base.nicknames?.[id]) || `TV_${id.slice(-4)}`),
+    isOwner: id === OWNER,
+    isAdmin: admins.has(id),
+    thumb: uMap[id]?.thumb || db.users[id]?.thumb || ""
+  }));
+  const rawTitle = base.name || base.threadName || db.rentals?.[threadID]?.boxName || g.name || "";
+  const boxTitle = cleanTxt(rawTitle) || `BOX ${threadID}`;
+  return { all, boxTitle };
 }
 function chamferBox(ctx, x, y, w, h, cut, fill, stroke, lw = 2) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x + cut, y);
-  ctx.lineTo(x + w - cut, y);
-  ctx.lineTo(x + w, y + cut);
-  ctx.lineTo(x + w, y + h - cut);
-  ctx.lineTo(x + w - cut, y + h);
-  ctx.lineTo(x + cut, y + h);
-  ctx.lineTo(x, y + h - cut);
-  ctx.lineTo(x, y + cut);
-  ctx.closePath();
+  ctx.save(); ctx.beginPath();
+  ctx.moveTo(x + cut, y); ctx.lineTo(x + w - cut, y); ctx.lineTo(x + w, y + cut); ctx.lineTo(x + w, y + h - cut);
+  ctx.lineTo(x + w - cut, y + h); ctx.lineTo(x + cut, y + h); ctx.lineTo(x, y + h - cut); ctx.lineTo(x, y + cut); ctx.closePath();
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
   ctx.restore();
 }
 
-function fitStr(ctx, str, maxW) {
-  let s = String(str || "Thành viên");
-  if (ctx.measureText(s).width <= maxW) return s;
-  while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
-  return s + "…";
-}
-
-function drawCircleAvatar(ctx, img, cx, cy, r, ring1, ring2, name) {
-  ctx.save();
-  ctx.shadowColor = ring1;
-  ctx.shadowBlur = 20;
-  const rg = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-  rg.addColorStop(0, ring1);
-  rg.addColorStop(1, ring2 || ring1);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
-  ctx.strokeStyle = rg;
-  ctx.lineWidth = 4.5;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  if (img) {
-    const s = Math.min(img.width, img.height);
-    ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, cx - r, cy - r, r * 2, r * 2);
-  } else {
-    const bg = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    bg.addColorStop(0, "#1e293b");
-    bg.addColorStop(1, "#0f172a");
-    ctx.fillStyle = bg;
-    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-    ctx.fillStyle = ring1;
-    ctx.font = `bold ${Math.round(r * 0.6)}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const ini = (name || "TV").trim().split(/\s+/).slice(-2).map(w => w[0] || "").join("").toUpperCase() || "TV";
-    ctx.fillText(ini, cx, cy);
-  }
-  ctx.restore();
-}
-function renderHorizontal(ti, all, avMap, th) {
-  const adminSet = new Set((ti.adminIDs || []).map(a => String(typeof a === "object" ? a.id : a)));
-  let owner = all.find(m => m.id === "100048899777855") || all.find(m => adminSet.has(m.id)) || all[0];
-  const admins = all.filter(m => m.id !== owner?.id && adminSet.has(m.id));
-  const members = all.filter(m => m.id !== owner?.id && !adminSet.has(m.id));
-
-  const W = 2400;
-  const headerH = 295;
-  const ownerH = 350;
+function renderHorizontal(boxTitle, all, avMap, th) {
+  const owner = all.find(m => m.isOwner) || all.find(m => m.isAdmin) || all[0];
+  const admins = all.filter(m => m.id !== owner?.id && m.isAdmin);
+  const members = all.filter(m => m.id !== owner?.id && !m.isAdmin);
+  const W = 2400, headerH = 295, ownerH = 350;
   const adminCols = Math.min(Math.max(admins.length, 1), 8);
   const adminRows = admins.length ? Math.ceil(admins.length / adminCols) : 0;
   const adminH = admins.length ? (95 + adminRows * 225) : 0;
-
   const memCols = members.length <= 36 ? 12 : (members.length <= 84 ? 14 : 16);
   const memRows = members.length ? Math.ceil(members.length / memCols) : 1;
-  const memRowH = 172;
-  const memH = 110 + memRows * memRowH + 40;
-  const footerH = 95;
+  const memRowH = 172, memH = 110 + memRows * memRowH + 40, footerH = 95;
   const H = Math.max(1350, headerH + ownerH + adminH + memH + footerH);
-
-  const cv = createCanvas(W, H);
-  const ctx = cv.getContext("2d");
-
+  const cv = createCanvas(W, H), ctx = cv.getContext("2d");
   const bg = ctx.createRadialGradient(W / 2, 240, 120, W / 2, H / 2, Math.max(W, H) * 0.85);
-  bg.addColorStop(0, th.bg2);
-  bg.addColorStop(1, th.bg1);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.strokeStyle = "rgba(255,255,255,0.035)";
-  ctx.lineWidth = 1;
-  for (let gx = 0; gx < W; gx += 60) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-  for (let gy = 0; gy < H; gy += 60) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-
+  bg.addColorStop(0, th.bg2); bg.addColorStop(1, th.bg1); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   chamferBox(ctx, 34, 34, W - 68, H - 68, 36, null, th.p1, 4);
   chamferBox(ctx, 50, 50, W - 100, H - 100, 26, null, th.p2, 2);
-  const title = (ti.threadName || "CỘNG ĐỒNG MESSENGER VIP").toUpperCase();
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.shadowColor = th.p1;
-  ctx.shadowBlur = 32;
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 76px sans-serif";
-  ctx.fillText(fitStr(ctx, title, W - 260), W / 2, 138);
-  ctx.restore();
-
-  const pills = [
-    `TỔNG THÀNH VIÊN: ${all.length}`,
-    `OWNER & QTV: ${(owner ? 1 : 0) + admins.length}`,
-    `THÀNH VIÊN: ${members.length}`,
-    `THEME: ${th.name}`
-  ];
+  ctx.save(); ctx.textAlign = "center"; ctx.shadowColor = th.p1; ctx.shadowBlur = 32;
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 76px sans-serif";
+  ctx.fillText(fitStr(ctx, boxTitle.toUpperCase(), W - 260), W / 2, 138); ctx.restore();
+  const pills = [`TỔNG THÀNH VIÊN: ${all.length}`, `OWNER & QTV: ${(owner ? 1 : 0) + admins.length}`, `THÀNH VIÊN: ${members.length}`, `STYLE: ${th.name}`];
   const pw = 440, pg = 26, spx = (W - (pw * 4 + pg * 3)) / 2;
   pills.forEach((txt, i) => {
     const px = spx + i * (pw + pg);
     chamferBox(ctx, px, 178, pw, 58, 14, th.card, i === 0 ? th.gold : th.p1, 2);
-    ctx.fillStyle = i === 0 ? th.gold : "#ffffff";
-    ctx.font = "bold 24px sans-serif";
-    ctx.textAlign = "center";
+    ctx.fillStyle = i === 0 ? th.gold : "#ffffff"; ctx.font = "bold 24px sans-serif"; ctx.textAlign = "center";
     ctx.fillText(txt, px + pw / 2, 215);
   });
-
   let curY = headerH;
   if (owner) {
     chamferBox(ctx, 560, curY, W - 1120, 305, 28, th.card, th.gold, 3.5);
-    ctx.fillStyle = th.gold;
-    ctx.font = "bold 26px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("★ SUPREME OWNER ★", W / 2, curY + 42);
-
-    drawCircleAvatar(ctx, avMap.get(owner.id), W / 2, curY + 150, 86, th.gold, "#ff9900", owner.name);
-
+    ctx.fillStyle = th.gold; ctx.font = "bold 26px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("★ TẦNG 1 • OWNER ★", W / 2, curY + 42);
+    drawAvatar(ctx, avMap.get(owner.id), W / 2, curY + 150, 86, th.gold, "#ff9900", owner.name);
     chamferBox(ctx, W / 2 - 100, curY + 220, 200, 34, 8, th.gold, "#ffffff", 1.5);
-    ctx.fillStyle = "#0b0f19";
-    ctx.font = "bold 20px sans-serif";
-    ctx.fillText("★ OWNER ★", W / 2, curY + 244);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 31px sans-serif";
-    ctx.fillText(fitStr(ctx, owner.name, 820), W / 2, curY + 286);
+    ctx.fillStyle = "#0b0f19"; ctx.font = "bold 20px sans-serif"; ctx.fillText("OWNER", W / 2, curY + 244);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 31px sans-serif"; ctx.fillText(fitStr(ctx, owner.name, 820), W / 2, curY + 286);
   }
   curY += ownerH;
   if (admins.length > 0) {
     chamferBox(ctx, 90, curY, W - 180, adminH - 25, 24, "rgba(10, 15, 36, 0.78)", th.p2, 2.5);
-    ctx.fillStyle = th.p1;
-    ctx.font = "bold 30px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`◆ BAN QUẢN TRỊ / QTV (${admins.length})`, W / 2, curY + 48);
-
+    ctx.fillStyle = th.p1; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(`◆ TẦNG 2 • QUẢN TRỊ VIÊN (${admins.length})`, W / 2, curY + 48);
     const cw = 245, ch = 200, ga = 26;
     for (let r = 0; r < adminRows; r++) {
       const row = admins.slice(r * adminCols, (r + 1) * adminCols);
-      const rw = row.length * cw + (row.length - 1) * ga;
-      const sx = (W - rw) / 2;
-      const sy = curY + 74 + r * 220;
-
+      const sx = (W - (row.length * cw + (row.length - 1) * ga)) / 2, sy = curY + 74 + r * 220;
       row.forEach((adm, c) => {
         const cx = sx + c * (cw + ga) + cw / 2;
         chamferBox(ctx, sx + c * (cw + ga), sy, cw, ch, 16, th.card, th.p1, 2);
-        drawCircleAvatar(ctx, avMap.get(adm.id), cx, sy + 70, 54, th.p1, th.p2, adm.name);
-
-        chamferBox(ctx, cx - 68, sy + 115, 136, 25, 6, th.p2, null, 0);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 16px sans-serif";
-        ctx.fillText("ADMIN • QTV", cx, sy + 133);
-
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = "bold 21px sans-serif";
-        ctx.fillText(fitStr(ctx, adm.name, cw - 24), cx, sy + 174);
+        drawAvatar(ctx, avMap.get(adm.id), cx, sy + 70, 54, th.p1, th.p2, adm.name);
+        chamferBox(ctx, cx - 76, sy + 115, 152, 25, 6, th.p2, null, 0);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 15px sans-serif"; ctx.fillText("QUẢN TRỊ VIÊN", cx, sy + 133);
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 21px sans-serif"; ctx.fillText(fitStr(ctx, adm.name, cw - 24), cx, sy + 174);
       });
     }
     curY += adminH;
   }
-
   chamferBox(ctx, 90, curY, W - 180, memH - 20, 24, "rgba(8, 12, 28, 0.74)", th.p1, 2);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 30px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(`◆ ĐỘI HÌNH THÀNH VIÊN (${members.length})`, W / 2, curY + 50);
-
-  const areaW = W - 240;
-  const cellW = areaW / memCols;
-  const avR = Math.min(48, Math.floor(cellW * 0.34));
-
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(`◆ TẦNG 3 • THÀNH VIÊN (${members.length})`, W / 2, curY + 50);
+  const cellW = (W - 240) / memCols, avR = Math.min(48, Math.floor(cellW * 0.34));
   members.forEach((mem, idx) => {
-    const r = Math.floor(idx / memCols);
-    const c = idx % memCols;
+    const r = Math.floor(idx / memCols), c = idx % memCols;
     const inRow = (r === memRows - 1 && members.length % memCols !== 0) ? (members.length % memCols) : memCols;
-    const rsx = (W - inRow * cellW) / 2;
-    const cx = rsx + c * cellW + cellW / 2;
-    const cy = curY + 138 + r * memRowH;
-
-    drawCircleAvatar(ctx, avMap.get(mem.id), cx, cy, avR, th.p1, th.p2, mem.name);
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "bold 18px sans-serif";
-    ctx.textAlign = "center";
+    const cx = (W - inRow * cellW) / 2 + c * cellW + cellW / 2, cy = curY + 138 + r * memRowH;
+    drawAvatar(ctx, avMap.get(mem.id), cx, cy, avR, th.p1, th.p2, mem.name);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center";
     ctx.fillText(fitStr(ctx, mem.name, cellW - 14), cx, cy + avR + 28);
   });
-
   const nowStr = moment().tz("Asia/Ho_Chi_Minh").format("DD/MM/YYYY • HH:mm");
-  ctx.fillStyle = th.p1;
-  ctx.font = "bold 25px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("★ CIBO BOT VIP • SUPREME EDITION", 96, H - 48);
-
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "22px sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText(`Ngày tạo: ${nowStr} (GMT+7)  |  100% Real Avatars (${all.length} TV)`, W - 96, H - 48);
-
+  ctx.fillStyle = th.p1; ctx.font = "bold 25px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("★ CIBO BOT VIP • ẢNH THÀNH VIÊN BOX", 96, H - 48);
+  ctx.fillStyle = "#cbd5e1"; ctx.font = "22px sans-serif"; ctx.textAlign = "right";
+  ctx.fillText(`Ngày tạo: ${nowStr} (GMT+7)  |  Tổng: ${all.length} thành viên`, W - 96, H - 48);
   return cv.toBuffer("image/png");
 }
-function renderVertical(ti, all, avMap, th) {
-  const adminSet = new Set((ti.adminIDs || []).map(a => String(typeof a === "object" ? a.id : a)));
+
+function renderVertical(boxTitle, all, avMap, th) {
   const W = 1200, cols = 4, rowH = 195, headerH = 220, footerH = 80;
-  const rows = Math.max(1, Math.ceil(all.length / cols));
-  const H = headerH + rows * rowH + footerH;
+  const rows = Math.max(1, Math.ceil(all.length / cols)), H = headerH + rows * rowH + footerH;
   const cv = createCanvas(W, H), ctx = cv.getContext("2d");
-
-  ctx.fillStyle = th.bg1;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = th.bg1; ctx.fillRect(0, 0, W, H);
   chamferBox(ctx, 24, 24, W - 48, H - 48, 24, null, th.p1, 3);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 46px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(fitStr(ctx, (ti.threadName || "BOX VIP").toUpperCase(), W - 120), W / 2, 105);
-  ctx.fillStyle = th.gold;
-  ctx.font = "bold 24px sans-serif";
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 46px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(fitStr(ctx, boxTitle.toUpperCase(), W - 120), W / 2, 105);
+  ctx.fillStyle = th.gold; ctx.font = "bold 24px sans-serif";
   ctx.fillText(`THÀNH VIÊN: ${all.length}  •  ${th.name}`, W / 2, 155);
-
   const cellW = (W - 100) / cols;
   all.forEach((m, i) => {
-    const r = Math.floor(i / cols), c = i % cols;
-    const cx = 50 + c * cellW + cellW / 2, cy = headerH + r * rowH + 70;
-    const isAdm = adminSet.has(m.id);
-    drawCircleAvatar(ctx, avMap.get(m.id), cx, cy, 48, isAdm ? th.gold : th.p1, th.p2, m.name);
-    ctx.fillStyle = isAdm ? th.gold : "#ffffff";
-    ctx.font = "bold 19px sans-serif";
+    const r = Math.floor(i / cols), c = i % cols, cx = 50 + c * cellW + cellW / 2, cy = headerH + r * rowH + 70;
+    const isTop = m.isOwner || m.isAdmin;
+    drawAvatar(ctx, avMap.get(m.id), cx, cy, 48, isTop ? th.gold : th.p1, th.p2, m.name);
+    ctx.fillStyle = isTop ? th.gold : "#ffffff"; ctx.font = "bold 19px sans-serif";
     ctx.fillText(fitStr(ctx, m.name, cellW - 20), cx, cy + 78);
   });
-
-  ctx.fillStyle = th.p1;
-  ctx.font = "bold 20px sans-serif";
-  ctx.fillText("CIBO BOT VIP • SUPREME EDITION", W / 2, H - 38);
+  ctx.fillStyle = th.p1; ctx.font = "bold 20px sans-serif"; ctx.fillText("CIBO BOT VIP • ẢNH THÀNH VIÊN BOX", W / 2, H - 38);
   return cv.toBuffer("image/png");
-}
-
-async function collectData({ ti }) {
-  const adminSet = new Set((ti.adminIDs || []).map(String));
-  const all = (ti.userInfo || []).map(u => ({
-    id: String(u.id),
-    name: u.name || "Thành viên",
-    isOwner: String(u.id) === "100048899777855",
-    isAdmin: adminSet.has(String(u.id)),
-    thumb: u.thumbSrc || ""
-  }));
-  return { all, boxTitle: ti.threadName || "CỘNG ĐỒNG VIP" };
 }
 
 const POSTER_CACHE = new Map();
@@ -340,12 +209,11 @@ async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang"
   const key = String(threadID || "default");
   let cached = POSTER_CACHE.get(key);
   if (!cached || Date.now() - cached.ts > CACHE_TTL) {
-    ti = await ensureThreadInfo(api, ti, threadID, group, botID);
-    const { all, boxTitle } = await collectData({ api, ti, threadID, group, botID });
+    const { all, boxTitle } = await buildBoxData({ api, ti, threadID, group, botID });
     const avMap = new Map();
-    for (let i = 0; i < all.length; i += 5) {
-      await Promise.all(all.slice(i, i + 5).map(async m => avMap.set(m.id, await fetchRealAvatar(m.id, m.thumb))));
-      if (i + 5 < all.length) await sleep(350);
+    for (let i = 0; i < all.length; i += 6) {
+      await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await downloadAvatar(m.thumb))));
+      if (i + 6 < all.length) await sleep(300);
     }
     cached = { ts: Date.now(), all, boxTitle, avMap };
     POSTER_CACHE.set(key, cached);
