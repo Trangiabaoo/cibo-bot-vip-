@@ -100,13 +100,44 @@ function addNewUpdate(db, saveDB, { feat, fix, test }) {
 async function broadcastRentUpdate(api, db, saveDB, force = false) {
   const list = readUps(), top = list[0];
   if (!top || (!force && (top.sent === true || !top.id || db.config?.lastBroadcastId === top.id))) return 0;
-  top.sent = true; saveUps([top]);
-  if (!db.config) db.config = {}; db.config.lastBroadcastId = top.id; db.config.updates = [top]; saveDB();
-  const ids = Object.keys(db.rentals || {}).filter(id => Number(db.rentals[id]?.expireAt || 0) > Date.now());
+  const rentalIds = Object.keys(db.rentals || {}).filter(id => Number(db.rentals[id]?.expireAt || 0) > Date.now());
+  const ids = [...new Set([...Object.keys(db.groups || {}), ...rentalIds])];
   if (!ids.length) return 0;
   const p = db.config?.prefix || "!", img = await renderUpdatePoster(top, db, api).catch(() => null);
-  const body = `👑 CẬP NHẬT VIP (${top.ver})\n✨ Mới: ${top.feat}\n🛠️ Fix: ${top.fix}\n👉 Thử: ${(top.test || "!menu").replace(/^!/, p)}`;
-  let sent = 0; for (const tid of ids) { try { await api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, tid, null, true); sent++; } catch {} await new Promise(r => setTimeout(r, 3500)); }
+  const body = `👑 CẬP NHẬT CIBO BOT VIP (${top.ver})\n✨ Mới: ${top.feat || top.title}\n🛠️ Fix: ${top.fix}\n👉 Thử: ${(top.test || "!menu").replace(/^!/, p)}`;
+  top.sentTo = Array.isArray(top.sentTo) ? top.sentTo : [];
+  let sent = 0;
+  for (const tid of ids) {
+    if (top.sentTo.includes(String(tid))) continue;
+    try {
+      const info = await api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, tid, null, true);
+      if (info?.messageID) { top.sentTo.push(String(tid)); sent++; saveUps(list); }
+    } catch {}
+    await new Promise(r => setTimeout(r, 1200));
+  }
+  if (ids.every(id => top.sentTo.includes(String(id)))) {
+    top.sent = true; saveUps(list);
+    if (!db.config) db.config = {};
+    db.config.lastBroadcastId = top.id; saveDB();
+  }
   return sent;
 }
-module.exports = { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster };
+async function broadcastDeploymentUpdate(api, db, saveDB) {
+  const commit = String(process.env.RENDER_GIT_COMMIT || "").trim();
+  if (!commit) return broadcastRentUpdate(api, db, saveDB, false);
+  if (db.config?.lastNotifiedDeploy === commit) return 0;
+  const id = "DEPLOY-" + commit.slice(0, 12);
+  let list = readUps();
+  if (list[0]?.id !== id) {
+    const entry = { id, ver: "DEPLOY-" + commit.slice(0, 7), time: new Date().toLocaleDateString("vi-VN"),
+      title: "CIBO BOT VIP vừa được triển khai phiên bản mới",
+      feat: "Cập nhật phiên bản mới cho CIBO BOT VIP",
+      fix: "Tối ưu menu, lệnh và trải nghiệm sử dụng", test: "!menu", sent: false, sentTo: [] };
+    list = [entry, ...list].slice(0, 15); saveUps(list);
+  }
+  const count = await broadcastRentUpdate(api, db, saveDB, false);
+  const latest = readUps()[0];
+  if (latest?.id === id && latest.sent) { if (!db.config) db.config = {}; db.config.lastNotifiedDeploy = commit; saveDB(); }
+  return count;
+}
+module.exports = { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, broadcastDeploymentUpdate, renderUpdatePoster };
