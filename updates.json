@@ -1,6 +1,4 @@
 [
   {"time":"18/12/2026","title":"Thêm hệ thống điểm tiềm năng !stat (Máu/Công/Thủ) tương đương Cảnh Giới để săn Boss","test":"!stat và !stat cong 30"},
-  {"time":"18/12/2026","title":"Thêm chế độ !sanboss (tỷ lệ rơi đồ 10% -> 1%), !tudo và !deotrangbi tự mặc trang bị mạnh nhất","test":"!sanboss"},
-  {"time":"18/12/2026","title":"Thêm lệnh !canhgioitutien xem bảng mốc tin nhắn cảnh giới và danh sách Tên (UID) [Cảnh Giới]","test":"!canhgioitutien"},
-  {"time":"18/12/2026","title":"Thêm lệnh !addtuvi cộng tu vi và nâng thẳng cảnh giới cho bản thân và thành viên (@tag)","test":"!addtuvi @Tên 50000"}
+  {"time":"18/12/2026","title":"Thêm chế độ !sanboss (tỷ lệ rơi đồ 10% -> 1%), !tudo và !deotrangbi tự mặc trang bị mạnh nhất","test":"!sanboss"}
 ]

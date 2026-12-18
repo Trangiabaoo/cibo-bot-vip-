@@ -265,6 +265,7 @@ module.exports.commands.sanboss = sanBoss;
 module.exports.commands.tudo = tuDo;
 module.exports.commands.deotrangbi = deoTrangBi;
 
+
 const calcStatPts = t => {
   if (!t.statAlloc) t.statAlloc = { hp: 0, atk: 0, def: 0 };
   const total = ((Number(t.realmIndex) || 0) + 1) * 10;
@@ -280,17 +281,16 @@ async function nangStat({ api, event, args, user }) {
   if (!user.tutien?.created) return api.sendSafe("⚠️ Bạn chưa nhập môn Tu Tiên!", threadID, messageID);
   const t = user.tutien, p = calcStatPts(t), rName = REALMS[t.realmIndex]?.name || "Phàm Nhân";
   const sub = (args[0] || "").toLowerCase(), val = parseInt(args[1], 10);
-  if (sub === "reset") { t.statAlloc = { hp: 0, atk: 0, def: 0 }; saveDB(); return api.sendSafe(`♻️ Đã tẩy tủy hoàn lại toàn bộ ${p.total} điểm tiềm năng!`, threadID, messageID); }
+  if (sub === "reset") { t.statAlloc = { hp: 0, atk: 0, def: 0 }; saveDB(); return api.sendSafe(`♻️ Đã hoàn lại ${p.total} điểm tiềm năng!`, threadID, messageID); }
   const map = { hp: "hp", mau: "hp", atk: "atk", cong: "atk", def: "def", thu: "def" };
   if (map[sub]) {
-    if (isNaN(val) || val <= 0) return api.sendSafe("⚠️ Nhập số điểm muốn cộng! VD: !stat cong 30", threadID, messageID);
-    if (val > p.free) return api.sendSafe(`❌ Bạn chỉ còn ${p.free} điểm tiềm năng chưa cộng!`, threadID, messageID);
+    if (isNaN(val) || val <= 0 || val > p.free) return api.sendSafe(`⚠️ Nhập số điểm hợp lệ (1 - ${p.free})! VD: !stat cong 30`, threadID, messageID);
     t.statAlloc[map[sub]] += val; saveDB();
     const st = getFullStats(t);
-    return api.sendSafe(`✅ Đã cộng +${val} điểm vào ${map[sub] === "hp" ? "MÁU (HP)" : map[sub] === "atk" ? "CÔNG KÍCH" : "PHÒNG THỦ"}!\n🎯 Điểm còn lại: ${p.free - val}/${p.total}\n📊 Chỉ số mới: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}`, threadID, messageID);
+    return api.sendSafe(`✅ Đã cộng +${val} điểm!\n🎯 Còn lại: ${p.free - val}/${p.total}\n📊 Chỉ số mới: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}`, threadID, messageID);
   }
   const st = getFullStats(t);
-  return api.sendSafe(`╔══『 ⚡ BẢNG ĐIỂM TIỀM NĂNG 』══╗\n🌟 Cảnh giới: ${rName} (Tối đa ${p.total} điểm)\n🎯 Điểm chưa cộng: ${p.free} điểm\n────────────────────\n📌 Đã phân bổ:\n  • ❤️ Máu (hp/mau): ${p.alloc.hp} điểm (+${p.alloc.hp * 500} HP)\n  • ⚔️ Công (atk/cong): ${p.alloc.atk} điểm (+${p.alloc.atk * 80} Công)\n  • 🛡️ Thủ (def/thu): ${p.alloc.def} điểm (+${p.alloc.def * 50} Thủ)\n📊 Tổng chỉ số: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}\n────────────────────\n👉 Cộng điểm: !stat hp <số> | !stat atk <số> | !stat def <số>\n👉 Tẩy điểm: !stat reset`, threadID, messageID);
+  return api.sendSafe(`╔══『 ⚡ BẢNG ĐIỂM TIỀM NĂNG 』══╗\n🌟 Cảnh giới: ${rName} (Tối đa ${p.total} điểm)\n🎯 Điểm chưa cộng: ${p.free} điểm\n• ❤️ Máu (hp/mau): ${p.alloc.hp} (+${p.alloc.hp * 500} HP)\n• ⚔️ Công (atk/cong): ${p.alloc.atk} (+${p.alloc.atk * 80} Công)\n• 🛡️ Thủ (def/thu): ${p.alloc.def} (+${p.alloc.def * 50} Thủ)\n📊 Tổng: ❤️${st.hp} | ⚔️${st.atk} | 🛡️${st.def}\n👉 Cộng: !stat hp <số> | !stat atk <số> | !stat def <số> | !stat reset`, threadID, messageID);
 }
 module.exports.commands.stat = nangStat;
 module.exports.commands.nangstat = nangStat;
