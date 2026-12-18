@@ -20,7 +20,7 @@ async function getOwnerAvatar(db, api) {
       }),
       new Promise(res => setTimeout(() => res({}), 4000))
     ]);
-    const o = inf?.[ownerId] || {}; u0 = [o.thumbSrc, o.profilePicture, o.imageSrc, o.thumb, o.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)) || ("https://graph.facebook.com/" + ownerId + "/picture?type=large");
+    const o = inf?.[ownerId] || {}; const fresh = [o.thumbSrc, o.profilePicture, o.imageSrc, o.thumb, o.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)); u0 = fresh || (u0 && !u0.includes("rsrc.php") ? u0 : ("https://graph.facebook.com/" + ownerId + "/picture?type=large"));
     if (u0 && db?.users) { if (!db.users[ownerId]) db.users[ownerId] = {}; db.users[ownerId].thumb = u0; }
   }
   if (!u0) return null;
