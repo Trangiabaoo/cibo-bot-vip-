@@ -103,7 +103,7 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   const list = readUps(), top = list[0];
   if (!top || (!force && (top.sent === true || !top.id || db.config?.lastBroadcastId === top.id))) return 0;
   const rentalIds = Object.keys(db.rentals || {}).filter(id => Number(db.rentals[id]?.expireAt || 0) > Date.now());
-  const ids = [...new Set([...Object.keys(db.groups || {}), ...rentalIds])];
+  const ids = [...new Set(rentalIds)];
   if (typeof api.getThreadList === "function") {
     try {
       const rows = await new Promise(resolve => {
