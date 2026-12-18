@@ -150,7 +150,7 @@ async function handleMessage(api, event, modules) {
     for (const uid of mentioned) {
       const isOwnerTag = ownerIds.has(uid);
       if (!isOwnerTag && !qtvIds.has(uid)) continue;
-      if (await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag)) break;
+      await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
     }
   }
 
@@ -217,11 +217,13 @@ async function handleMessage(api, event, modules) {
     if (!ids.length) return api.sendSafe("📋 Trống.", threadID, event.messageID); const out = []; for (let i = 0; i < ids.length; i++) { const x = ids[i]; let nm = db.users?.[x]?.name; if (!nm || nm === "Thành viên" || nm === "Đạo Hữu" || nm === x) { try { const ui = await api.getUserInfo(x); nm = ui?.[x]?.name || x; if (db.users?.[x]) db.users[x].name = nm; } catch { nm = x; } } out.push((i + 1) + ". " + nm + " (" + x + ")"); } saveDB(); return api.sendSafe("👑 QTV BOX:\n" + out.join("\n"), threadID, event.messageID);
   }
 
-  const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "bot", "owner", "addqtv"];
-  if (false && isGroup && !isBotAdmin && !freeCommands.includes(commandName)) {
+  const freeCommands = ["thue", "rent", "menu", "help", "id", "boxid", "owner", "bot"];
+  if (db.config?.rentalEnforcement === true && isGroup && !isBotAdmin && !freeCommands.includes(commandName)) {
     const rental = db.rentals?.[threadID];
-    if (!rental || rental.expireAt < Date.now()) {
-      return api.sendSafe(`⏳ NHÓM CHƯA THUÊ BOT HOẶC ĐÃ HẾT HẠN!\n🆔 ID Box: ${threadID}\n👉 Gõ ${prefix}owner để liên hệ kích hoạt.`, threadID, event.messageID);
+    const expiry = Number(rental?.expireAt || 0);
+    const active = !!rental && (expiry > Date.now() || expiry > 8640000000000000);
+    if (!active) {
+      return api.sendSafe("⏳ NHÓM CHƯA THUÊ BOT HOẶC ĐÃ HẾT HẠN!\n🆔 ID Box: " + threadID + "\n👉 Gõ " + prefix + "thue check để xem trạng thái hoặc " + prefix + "owner để liên hệ kích hoạt.", threadID, event.messageID);
     }
   }
 
