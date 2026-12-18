@@ -161,6 +161,7 @@ async function handleMessage(api, event, modules) {
   }
 
   if (!text.startsWith(prefix)) return;
+  if (global.LAST_MENU_MSG?.[threadID]) { api.unsendMessage(global.LAST_MENU_MSG[threadID], () => {}); delete global.LAST_MENU_MSG[threadID]; }
   const args = text.slice(prefix.length).trim().split(/\s+/);
   let commandName = (args.shift() || "").toLowerCase();
   if (!commandName) return;
