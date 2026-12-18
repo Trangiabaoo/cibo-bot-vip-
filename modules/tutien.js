@@ -134,7 +134,7 @@ module.exports.commands.exp = ({ api, event, user }) => {
   return api.sendSafe(`✨ TU VI & KINH NGHIỆM\n• Cảnh giới: ${r.name} (Tầng ${t.level || 1})\n• EXP hiện tại: ${t.exp || 0} / ${req}\n• Trạng thái: ${(t.exp || 0) >= req ? "✅ Đủ EXP! Gõ !breakthrough để đột phá" : "⏳ Tiếp tục tương tác hoặc !tuluyen"}`, event.threadID, event.messageID);
 };
 
-async function addTuVi({ api, event, args, isOwner, db, getUser, saveDB }) {
+async function addTuVi({ api, event, args, isOwner, db, saveDB }) {
   const { threadID, messageID, senderID, mentions, messageReply } = event;
   if (!isOwner) return api.sendSafe("⛔ Chỉ Chủ Sở Hữu (Owner) mới được dùng lệnh cộng Tu Vi!", threadID, messageID);
   const nums = args.filter(a => /^-?\d+$/.test(a));
@@ -163,7 +163,7 @@ module.exports.commands.addtuvi = addTuVi;
 module.exports.commands.settuvi = addTuVi;
 
 const MSG_MILESTONES = [50, 150, 300, 500, 800, 1200, 1800, 2600, 3600, 5000];
-async function canhGioiTuTien({ api, event, group, getUser, saveDB }) {
+async function canhGioiTuTien({ api, event, group, saveDB }) {
   const { threadID, messageID } = event;
   const ti = await new Promise(r => api.getThreadInfo(threadID, (e, d) => r(e ? null : d)));
   const botID = String(api.getCurrentUserID());
