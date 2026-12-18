@@ -121,7 +121,7 @@ async function handleMessage(api, event, modules) {
     if ((s.banned || []).map(String).includes(String(senderID))) { api.removeUserFromGroup(senderID, threadID, () => {}); return; }
     if ((s.muted || []).map(String).includes(String(senderID))) { api.sendSafe(`🔇 ${user.name} đang bị MUTE trong nhóm này!`, threadID, event.messageID); return; }
     if (s.antilink && /(https?:\/\/|www\.|zalo\.me|t\.me|fb\.com)/i.test(body || "")) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG GỬI LINK!`, threadID, event.messageID); return; }
-    if (s.antitag && Object.keys(event.mentions || {}).length >= 5) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG TAG ALL!`, threadID, event.messageID); return; }
+    if ((s.antitag || group.antispam?.tagAll) && Object.keys(event.mentions || {}).length >= 5) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG TAG ALL!`, threadID, event.messageID); return; }
     const atts = event.attachments || [];
     if (s.antisticker && atts.some(a => a.type === "sticker")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Sticker!", threadID, event.messageID);
     if (s.antiimage && atts.some(a => a.type === "photo")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Hình ảnh!", threadID, event.messageID);
