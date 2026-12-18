@@ -84,12 +84,6 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
 }
 
 async function handleMessage(api, event, modules) {
-  if (event?.senderID && api?.getUserInfo && db?.users && (!db.users[event.senderID]?.thumbTs || Date.now() - db.users[event.senderID].thumbTs > 43200000)) {
-    if (!db.users[event.senderID]) db.users[event.senderID] = {};
-    db.users[event.senderID].thumbTs = Date.now();
-    api.getUserInfo(event.senderID, (e, d) => { const t = d?.[event.senderID]?.thumbSrc; if (t && !t.includes("rsrc.php")) { db.users[event.senderID].thumb = t; try { saveDB(); } catch {} } });
-  }
-
   const db = getDB();
   if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
     const p = db.groups?.[event.threadID]?.prefix || db.config?.prefix || "!";
