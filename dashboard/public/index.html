@@ -72,7 +72,7 @@ async function unlock(){
     document.getElementById('gList').innerHTML=Object.entries(d.groups||{}).map(([id,g])=>{
       const rental=d.rentals?.[id], exp=rental?.expireAt?new Date(rental.expireAt).toLocaleString('vi-VN'):'Chưa thuê';
       const rentButton=rental?'<button onclick="act(\'rentDel\',\''+esc(id)+'\')">Xóa hợp đồng</button>':'';
-      return '<div class="row"><span><b>'+esc(g.name||id)+'</b><br><small>ID: '+esc(id)+' | Hạn: '+esc(exp)+' | Người thuê: '+esc(rental?.renterName||'—')+'</small></span><span><button onclick="act(\'toggleGroup\',\''+esc(id)+'\')">'+(g.botEnabled===false?'🔴 Tắt':'🟢 Bật')+'</button><button onclick="act(\'rentAdd\',\''+esc(id)+'\',30)">+30 ngày</button>'+rentButton+'</span></div>';
+      return '<div class="row"><span><b>'+esc(g.name||id)+'</b><br><small>ID: '+esc(id)+' | Hạn: '+esc(exp)+' | Người thuê: '+esc(rental?.renterName||'—')+'</small></span><span><button onclick="act(\'toggleGroup\',\''+esc(id)+'\')">'+(g.botEnabled===false?'🟢 Bật':'🔴 Tắt')+'</button><button onclick="act(\'rentAdd\',\''+esc(id)+'\',30)">+30 ngày</button>'+rentButton+'</span></div>';
     }).join('')||'Chưa có nhóm nào.';
     document.getElementById('lList').innerHTML=(d.logs||[]).map(l=>'<div>• '+esc(typeof l==='string'?l:(l.time||'')+' '+(l.type||'')+' '+(l.message||''))+'</div>').join('')||'Trống.';
   }catch(e){document.getElementById('err').textContent=e.message;document.getElementById('adminBox').style.display='none';}
