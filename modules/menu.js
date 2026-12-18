@@ -42,7 +42,7 @@ function renderSub(cat, prefix, db) {
   return `╔═══『 ${cat.name} 』═══╗\n────────────────────\n${cmds}${note}\n────────────────────\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
 }
 function makeMenuPoster(isOwner, prefix, db) {
-  const list = getList(isOwner), W = 1200, H = 1480, cv = createCanvas(W, H), ctx = cv.getContext("2d");
+  const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
   const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#05070f"); bg.addColorStop(.48, "#11152b"); bg.addColorStop(1, "#260b1a"); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   for (let x = 0; x < W; x += 48) { ctx.strokeStyle = "rgba(212,175,95,.055)"; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   ctx.strokeStyle = "#d6b46a"; ctx.lineWidth = 5; ctx.strokeRect(24, 24, W - 48, H - 48); ctx.strokeStyle = "rgba(192,132,60,.7)"; ctx.lineWidth = 2; ctx.strokeRect(40, 40, W - 80, H - 80);
@@ -68,7 +68,13 @@ async function sendMenu(api, event, content, visual = false, isOwner = false, pr
     try { api.unsendMessage(oldId, () => {}); } catch (_) {}
     delete global.LAST_MENU_MSG[event.threadID];
   }
-  const info = await api.sendSafe(content, event.threadID, event.messageID, true);
+  let img = null, info = null;
+  try {
+    if (visual) {
+      img = makeMenuPoster(isOwner, prefix, db || require("../core/database").getDB());
+      info = await api.sendSafe({ body: content, attachment: fs.createReadStream(img) }, event.threadID, event.messageID, true);
+    } else info = await api.sendSafe(content, event.threadID, event.messageID, true);
+  } finally { if (img && fs.existsSync(img)) fs.unlink(img, () => {}); }
   if (info?.messageID) global.LAST_MENU_MSG[event.threadID] = info.messageID;
   return info;
 }
