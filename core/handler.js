@@ -144,20 +144,19 @@ async function handleMessage(api, event, modules) {
 
   if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
-    const qtvIds = new Set([
-      ...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)
-    ]);
-    for (const mentionId of Object.keys(event.mentions || {})) {
-      const uid = String(mentionId).trim();
-      if (!/^\d+$/.test(uid)) continue;
-      if (ownerIds.has(uid)) {
-        await modules.shortcut.triggerTag(api, event, group, db, uid, true);
-        break;
-      }
-      if (qtvIds.has(uid)) {
-        await modules.shortcut.triggerTag(api, event, group, db, uid, false);
-        break;
-      }
+    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
+    const mentioned = Object.keys(event.mentions || {}).map(String).filter(uid => /^\d+$/.test(uid));
+    if (mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
+      const liveInfo = await getInfoSafe(api, threadID);
+      const liveAdmins = [...idsFrom(liveInfo?.adminIDs)];
+      for (const u of (liveInfo?.userInfo || [])) if (u?.isAdmin || u?.admin || u?.type === "ADMIN") liveAdmins.push(String(u.id || u.userID || ""));
+      for (const uid of liveAdmins.filter(x => /^\d+$/.test(x))) qtvIds.add(uid);
+      if (liveAdmins.length) { group._fbAdmins = [...new Set(liveAdmins)]; group._fbAdminsTime = Date.now(); saveDB(); }
+    }
+    for (const uid of mentioned) {
+      const isOwnerTag = ownerIds.has(uid);
+      if (!isOwnerTag && !qtvIds.has(uid)) continue;
+      if (await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag)) break;
     }
   }
 
