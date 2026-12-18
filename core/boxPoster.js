@@ -1,92 +1,356 @@
 const { createCanvas, loadImage } = require("canvas");
 const axios = require("axios");
-const { getDB } = require("./database");
+const fs = require("fs");
+const path = require("path");
+const moment = require("moment-timezone");
 
 const THEMES = {
-  neon: { name: "NEON CYBERPUNK", bg: ["#070514", "#150a36", "#06182c"], p: "#00f5d4", s: "#9b5de5", glow: "rgba(0,245,212,0.55)" },
-  hoangkim: { name: "HOÀNG KIM ĐẾ VƯƠNG", bg: ["#0d0904", "#261a08", "#0f0b05"], p: "#ffd166", s: "#f77f00", glow: "rgba(255,209,102,0.6)" },
-  galaxy: { name: "VŨ TRỤ GALAXY", bg: ["#04030f", "#140c38", "#1d1147"], p: "#c77dff", s: "#4cc9f0", glow: "rgba(199,125,255,0.55)" },
-  huyetma: { name: "HUYẾT MA RỰC LỬA", bg: ["#0c0204", "#2b060c", "#120306"], p: "#ff2a55", s: "#ff9e00", glow: "rgba(255,42,85,0.6)" },
-  ngocbich: { name: "NGỌC BÍCH TIÊN CẢNH", bg: ["#03120e", "#082e24", "#041712"], p: "#2ec4b6", s: "#cbf3f0", glow: "rgba(46,196,182,0.55)" }
+  neon: { name: "NEON CYBERPUNK", bg1: "#050714", bg2: "#0f173a", p1: "#00f3ff", p2: "#b829ff", gold: "#ffd700", card: "rgba(12, 20, 48, 0.88)" },
+  hoangkim: { name: "HOÀNG KIM ĐẾ VƯƠNG", bg1: "#120b03", bg2: "#291a07", p1: "#ffd700", p2: "#ff8c00", gold: "#fff2a6", card: "rgba(38, 24, 9, 0.90)" },
+  galaxy: { name: "VŨ TRỤ HUYỀN ẢO", bg1: "#080317", bg2: "#1d0c42", p1: "#ff4ecd", p2: "#4deeea", gold: "#ffe066", card: "rgba(24, 11, 56, 0.88)" },
+  huyetma: { name: "HUYẾT MA ĐẠO", bg1: "#140205", bg2: "#2e060d", p1: "#ff1e42", p2: "#ff7b00", gold: "#ffd166", card: "rgba(40, 7, 13, 0.90)" },
+  ngocbich: { name: "NGỌC BÍCH TIÊN CẢNH", bg1: "#021411", bg2: "#072e28", p1: "#00ffa3", p2: "#00c3ff", gold: "#ffe66d", card: "rgba(7, 40, 35, 0.88)" }
 };
+function getCookieHeader() {
+  for (const f of ["appstate.json", "fbstate.json"]) {
+    const p = path.join(__dirname, "..", f);
+    if (fs.existsSync(p)) {
+      try {
+        const data = JSON.parse(fs.readFileSync(p, "utf8"));
+        if (Array.isArray(data)) return data.map(c => `${c.key || c.name}=${c.value}`).join("; ");
+      } catch (e) {}
+    }
+  }
+  return "";
+}
 
-async function fetchAvt(uid, thumb) {
-  const g1 = "https://facebook.com" + uid + "/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662";
-  const g2 = "https://facebook.com" + uid + "/picture?type=large";
-  for (const u of [g1, thumb, g2].filter(Boolean)) {
-    try {
-      const res = await axios.get(u, { responseType: "arraybuffer", timeout: 8000, headers: { "User-Agent": "Mozilla/5.0" } });
-      const img = await loadImage(Buffer.from(res.data));
-      if (img && img.width > 20) return img;
-    } catch {}
+async function fetchRealAvatar(uid, thumbSrc, cookie) {
+  const urls = [];
+  if (thumbSrc && /^https?:\/\//.test(thumbSrc) && !thumbSrc.includes("static.xx.fbcdn.net/rsrc.php")) {
+    urls.push(thumbSrc);
+  }
+  urls.push(`https://facebook.com{uid}/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662`);
+  urls.push(`https://facebook.com{uid}/picture?type=large&redirect=true&width=500&height=500`);
+
+  for (const url of urls) {
+    for (let retry = 0; retry < 2; retry++) {
+      try {
+        const res = await axios.get(url, {
+          responseType: "arraybuffer",
+          timeout: 12000,
+          maxRedirects: 5,
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36",
+            ...(cookie ? { Cookie: cookie } : {})
+          }
+        });
+        const ctype = String(res.headers["content-type"] || "");
+        if (ctype.includes("image") && res.data && res.data.byteLength > 1000) {
+          return await loadImage(Buffer.from(res.data));
+        }
+      } catch (e) {}
+    }
   }
   return null;
 }
+async function collectAllMembers(api, ti) {
+  const pIDs = (ti.participantIDs || []).map(String);
+  const rawUsers = Array.isArray(ti.userInfo) ? ti.userInfo : [];
+  const nicks = ti.nicknames || {};
+  const userMap = new Map();
 
-const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
-const badN = (n, id) => !n || n === "Đạo Hữu" || n === "Thành viên" || String(n) === String(id);
-const cleanTitle = s => String(s || "").normalize("NFKD").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
+  for (const u of rawUsers) userMap.set(String(u.id), u);
+  const missing = pIDs.filter(id => !userMap.has(id) || !userMap.get(id).thumbSrc);
 
-async function renderBoxPoster({ api, ti, threadID, group, botID, mode, themeKey }) {
-  const db = getDB(), th = THEMES[themeKey] || THEMES.neon;
-  const isVert = mode === "doc", OWNER_ID = "100048899777855";
-  const admins = new Set([...toArr(group?.qtvList), ...toArr(group?.admins), ...((ti?.adminIDs || []).map(x => String(x.id || x)))].map(String));
-  const uMap = Object.fromEntries((ti?.userInfo || []).map(u => [String(u.id), { name: u.name, thumb: u.thumbSrc }]));
-  const rawSet = new Set([...(ti?.participantIDs || []), ...Object.keys(uMap), ...Object.keys(group?.interact?.users || {}), ...admins].map(String));
-  rawSet.delete(String(botID)); rawSet.delete("");
-  const rawIDs = [...rawSet];
-
-  for (let i = 0; i < rawIDs.length; i += 40) {
-    try {
-      const inf = await new Promise(r => api.getUserInfo(rawIDs.slice(i, i + 40), (e, d) => r(e ? {} : (d || {}))));
-      for (const [id, v] of Object.entries(inf)) uMap[id] = { name: v?.name || uMap[id]?.name, thumb: v?.thumbSrc || uMap[id]?.thumb };
-    } catch {}
-  }
-  const getName = id => id === OWNER_ID ? "Bảo Trần" : ((!badN(uMap[id]?.name, id) && uMap[id].name) || (!badN(group?.interact?.names?.[id], id) && group.interact.names[id]) || (!badN(db.users?.[id]?.name, id) && db.users[id].name) || ti?.nicknames?.[id] || `TV_${id.slice(-4)}`);
-  const members = rawIDs.map(id => ({ id, name: cleanTitle(getName(id)) || `TV_${id.slice(-4)}`, role: id === OWNER_ID ? 0 : admins.has(id) ? 1 : 2, thumb: uMap[id]?.thumb || "" })).sort((a, b) => a.role - b.role);
-  const rawBox = ti?.name || ti?.threadName || db.rentals?.[threadID]?.boxName || group?.name || "";
-  const boxTitle = cleanTitle(rawBox) || `BOX ${threadID}`;
-  const avts = new Array(members.length).fill(null);
-  for (let i = 0; i < members.length; i += 20) {
-    const chunk = await Promise.all(members.slice(i, i + 20).map(m => fetchAvt(m.id, m.thumb)));
-    chunk.forEach((img, j) => { avts[i + j] = img; });
+  if (missing.length > 0 && api && typeof api.getUserInfo === "function") {
+    for (let i = 0; i < missing.length; i += 40) {
+      const chunk = missing.slice(i, i + 40);
+      try {
+        const info = await new Promise((res) => api.getUserInfo(chunk, (e, d) => res(e ? {} : (d || {}))));
+        for (const id of chunk) {
+          if (info[id]) {
+            const old = userMap.get(id) || { id };
+            userMap.set(id, { ...old, id, name: info[id].name || old.name, thumbSrc: info[id].thumbSrc || old.thumbSrc });
+          }
+        }
+      } catch (e) {}
+    }
   }
 
-  const n = Math.max(1, members.length), W = isVert ? 1600 : 2500;
-  const cols = isVert ? Math.max(4, Math.min(8, Math.ceil(Math.sqrt(n * 0.65)))) : Math.max(6, Math.min(12, Math.ceil(Math.sqrt(n * 1.5))));
-  const rows = Math.ceil(n / cols), areaW = W - 140, cellW = areaW / cols, cellH = Math.max(145, Math.min(225, cellW * 1.15));
-  const H = Math.max(isVert ? 2200 : 1450, 230 + rows * cellH + 150);
-  const cv = createCanvas(W, H), ctx = cv.getContext("2d");
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, th.bg[0]); g.addColorStop(0.5, th.bg[1]); g.addColorStop(1, th.bg[2]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 180; i++) { ctx.beginPath(); ctx.arc(Math.random() * W, Math.random() * H, Math.random() * 2.5 + 0.5, 0, Math.PI * 2); ctx.fillStyle = i % 2 ? th.p + "55" : th.s + "44"; ctx.fill(); }
-  ctx.strokeStyle = th.p; ctx.lineWidth = 8; ctx.strokeRect(26, 26, W - 52, H - 52);
-  ctx.strokeStyle = th.s + "88"; ctx.lineWidth = 2; ctx.strokeRect(42, 42, W - 84, H - 84);
+  for (const id of pIDs) if (!userMap.has(id)) userMap.set(id, { id, name: "Thành viên" });
 
-  ctx.textAlign = "center"; ctx.fillStyle = th.p; ctx.font = "bold 54px Sans";
-  ctx.fillText(boxTitle.toUpperCase().slice(0, 40), W / 2, 112);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px Sans";
-  ctx.fillText(`THÀNH VIÊN: ${members.length}  •  QUẢN TRỊ VIÊN: ${admins.size}  •  ${th.name}`, W / 2, 162);
+  return Array.from(userMap.values()).map(u => {
+    const id = String(u.id);
+    const displayName = (nicks[id] && nicks[id].trim()) ? nicks[id].trim() : (u.name || "Thành viên");
+    return { id, name: displayName, thumbSrc: u.thumbSrc || "" };
+  });
+}
 
-  const rad = Math.max(26, Math.min(cellW * 0.34, cellH * 0.32)), maxChars = Math.max(10, Math.floor(cellW / 11));
-  for (let i = 0; i < members.length; i++) {
-    const r = Math.floor(i / cols), c = i % cols, m = members[i];
-    const rowCount = r === rows - 1 ? n - r * cols : cols;
-    const cx = 70 + (areaW - rowCount * cellW) / 2 + c * cellW + cellW / 2, cy = 220 + r * cellH + rad + 10;
-    ctx.save(); ctx.shadowColor = m.role === 0 ? "#ffd166" : m.role === 1 ? th.p : th.glow; ctx.shadowBlur = m.role < 2 ? 22 : 10;
-    ctx.beginPath(); ctx.arc(cx, cy, rad + 5, 0, Math.PI * 2); ctx.fillStyle = m.role === 0 ? "#ffd166" : m.role === 1 ? th.p : th.s; ctx.fill(); ctx.restore();
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.clip();
-    if (avts[i]) ctx.drawImage(avts[i], cx - rad, cy - rad, rad * 2, rad * 2);
-    else { ctx.fillStyle = "#1f2438"; ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); ctx.fillStyle = "#fff"; ctx.font = `bold ${Math.floor(rad * 0.7)}px Sans`; ctx.fillText(m.name.slice(0, 2).toUpperCase(), cx, cy + rad * 0.25); }
-    ctx.restore();
-    const tag = m.role === 0 ? "[OWNER] " : m.role === 1 ? "[QTV] " : "";
-    ctx.fillStyle = m.role === 0 ? "#ffd166" : m.role === 1 ? th.p : "#f8fafc";
-    ctx.font = `bold ${Math.max(12, Math.min(16, Math.floor(cellW * 0.095)))}px Sans`;
-    ctx.fillText((tag + m.name).slice(0, maxChars), cx, cy + rad + 24);
+async function loadAvatarsBatch(members) {
+  const cookie = getCookieHeader();
+  const avMap = new Map();
+  for (let i = 0; i < members.length; i += 16) {
+    const batch = members.slice(i, i + 16);
+    await Promise.all(batch.map(async m => {
+      avMap.set(m.id, await fetchRealAvatar(m.id, m.thumbSrc, cookie));
+    }));
   }
-  ctx.fillStyle = th.p; ctx.font = "bold 32px Sans"; ctx.fillText("CIBO BOT VIP • SUPREME EDITION", W / 2, H - 82);
-  ctx.fillStyle = "#e2e8f0"; ctx.font = "24px Sans"; ctx.fillText("Thuê Bot VIP Siêu Mượt (35k/tháng • 100k/3 tháng) — Liên hệ Zalo Owner: 0943157274", W / 2, H - 44);
+  return avMap;
+}
+function chamferBox(ctx, x, y, w, h, cut, fill, stroke, lw = 2) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x + cut, y);
+  ctx.lineTo(x + w - cut, y);
+  ctx.lineTo(x + w, y + cut);
+  ctx.lineTo(x + w, y + h - cut);
+  ctx.lineTo(x + w - cut, y + h);
+  ctx.lineTo(x + cut, y + h);
+  ctx.lineTo(x, y + h - cut);
+  ctx.lineTo(x, y + cut);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  ctx.restore();
+}
+
+function fitStr(ctx, str, maxW) {
+  let s = String(str || "Thành viên");
+  if (ctx.measureText(s).width <= maxW) return s;
+  while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+  return s + "…";
+}
+
+function drawCircleAvatar(ctx, img, cx, cy, r, ring1, ring2, name) {
+  ctx.save();
+  ctx.shadowColor = ring1;
+  ctx.shadowBlur = 20;
+  const rg = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  rg.addColorStop(0, ring1);
+  rg.addColorStop(1, ring2 || ring1);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+  ctx.strokeStyle = rg;
+  ctx.lineWidth = 4.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (img) {
+    const s = Math.min(img.width, img.height);
+    ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, cx - r, cy - r, r * 2, r * 2);
+  } else {
+    const bg = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    bg.addColorStop(0, "#1e293b");
+    bg.addColorStop(1, "#0f172a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    ctx.fillStyle = ring1;
+    ctx.font = `bold ${Math.round(r * 0.6)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const ini = (name || "TV").trim().split(/\s+/).slice(-2).map(w => w[0] || "").join("").toUpperCase() || "TV";
+    ctx.fillText(ini, cx, cy);
+  }
+  ctx.restore();
+}
+function renderHorizontal(ti, all, avMap, th) {
+  const adminSet = new Set((ti.adminIDs || []).map(a => String(typeof a === "object" ? a.id : a)));
+  let owner = all.find(m => m.id === "100048899777855") || all.find(m => adminSet.has(m.id)) || all[0];
+  const admins = all.filter(m => m.id !== owner?.id && adminSet.has(m.id));
+  const members = all.filter(m => m.id !== owner?.id && !adminSet.has(m.id));
+
+  const W = 2400;
+  const headerH = 295;
+  const ownerH = 350;
+  const adminCols = Math.min(Math.max(admins.length, 1), 8);
+  const adminRows = admins.length ? Math.ceil(admins.length / adminCols) : 0;
+  const adminH = admins.length ? (95 + adminRows * 225) : 0;
+
+  const memCols = members.length <= 36 ? 12 : (members.length <= 84 ? 14 : 16);
+  const memRows = members.length ? Math.ceil(members.length / memCols) : 1;
+  const memRowH = 172;
+  const memH = 110 + memRows * memRowH + 40;
+  const footerH = 95;
+  const H = Math.max(1350, headerH + ownerH + adminH + memH + footerH);
+
+  const cv = createCanvas(W, H);
+  const ctx = cv.getContext("2d");
+
+  const bg = ctx.createRadialGradient(W / 2, 240, 120, W / 2, H / 2, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, th.bg2);
+  bg.addColorStop(1, th.bg1);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "rgba(255,255,255,0.035)";
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < W; gx += 60) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+  for (let gy = 0; gy < H; gy += 60) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+  chamferBox(ctx, 34, 34, W - 68, H - 68, 36, null, th.p1, 4);
+  chamferBox(ctx, 50, 50, W - 100, H - 100, 26, null, th.p2, 2);
+  const title = (ti.threadName || "CỘNG ĐỒNG MESSENGER VIP").toUpperCase();
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.shadowColor = th.p1;
+  ctx.shadowBlur = 32;
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 76px sans-serif";
+  ctx.fillText(fitStr(ctx, title, W - 260), W / 2, 138);
+  ctx.restore();
+
+  const pills = [
+    `TỔNG THÀNH VIÊN: ${all.length}`,
+    `OWNER & QTV: ${(owner ? 1 : 0) + admins.length}`,
+    `THÀNH VIÊN: ${members.length}`,
+    `THEME: ${th.name}`
+  ];
+  const pw = 440, pg = 26, spx = (W - (pw * 4 + pg * 3)) / 2;
+  pills.forEach((txt, i) => {
+    const px = spx + i * (pw + pg);
+    chamferBox(ctx, px, 178, pw, 58, 14, th.card, i === 0 ? th.gold : th.p1, 2);
+    ctx.fillStyle = i === 0 ? th.gold : "#ffffff";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(txt, px + pw / 2, 215);
+  });
+
+  let curY = headerH;
+  if (owner) {
+    chamferBox(ctx, 560, curY, W - 1120, 305, 28, th.card, th.gold, 3.5);
+    ctx.fillStyle = th.gold;
+    ctx.font = "bold 26px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("👑  SUPREME OWNER  👑", W / 2, curY + 42);
+
+    drawCircleAvatar(ctx, avMap.get(owner.id), W / 2, curY + 150, 86, th.gold, "#ff9900", owner.name);
+
+    chamferBox(ctx, W / 2 - 100, curY + 220, 200, 34, 8, th.gold, "#ffffff", 1.5);
+    ctx.fillStyle = "#0b0f19";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText("★ OWNER ★", W / 2, curY + 244);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 31px sans-serif";
+    ctx.fillText(fitStr(ctx, owner.name, 820), W / 2, curY + 286);
+  }
+  curY += ownerH;
+  if (admins.length > 0) {
+    chamferBox(ctx, 90, curY, W - 180, adminH - 25, 24, "rgba(10, 15, 36, 0.78)", th.p2, 2.5);
+    ctx.fillStyle = th.p1;
+    ctx.font = "bold 30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`🛡️ BAN QUẢN TRỊ / QTV (${admins.length})`, W / 2, curY + 48);
+
+    const cw = 245, ch = 200, ga = 26;
+    for (let r = 0; r < adminRows; r++) {
+      const row = admins.slice(r * adminCols, (r + 1) * adminCols);
+      const rw = row.length * cw + (row.length - 1) * ga;
+      const sx = (W - rw) / 2;
+      const sy = curY + 74 + r * 220;
+
+      row.forEach((adm, c) => {
+        const cx = sx + c * (cw + ga) + cw / 2;
+        chamferBox(ctx, sx + c * (cw + ga), sy, cw, ch, 16, th.card, th.p1, 2);
+        drawCircleAvatar(ctx, avMap.get(adm.id), cx, sy + 70, 54, th.p1, th.p2, adm.name);
+
+        chamferBox(ctx, cx - 68, sy + 115, 136, 25, 6, th.p2, null, 0);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 16px sans-serif";
+        ctx.fillText("ADMIN • QTV", cx, sy + 133);
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 21px sans-serif";
+        ctx.fillText(fitStr(ctx, adm.name, cw - 24), cx, sy + 174);
+      });
+    }
+    curY += adminH;
+  }
+
+  chamferBox(ctx, 90, curY, W - 180, memH - 20, 24, "rgba(8, 12, 28, 0.74)", th.p1, 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 30px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`⚔️ ĐỘI HÌNH THÀNH VIÊN (${members.length})`, W / 2, curY + 50);
+
+  const areaW = W - 240;
+  const cellW = areaW / memCols;
+  const avR = Math.min(48, Math.floor(cellW * 0.34));
+
+  members.forEach((mem, idx) => {
+    const r = Math.floor(idx / memCols);
+    const c = idx % memCols;
+    const inRow = (r === memRows - 1 && members.length % memCols !== 0) ? (members.length % memCols) : memCols;
+    const rsx = (W - inRow * cellW) / 2;
+    const cx = rsx + c * cellW + cellW / 2;
+    const cy = curY + 138 + r * memRowH;
+
+    drawCircleAvatar(ctx, avMap.get(mem.id), cx, cy, avR, th.p1, th.p2, mem.name);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(fitStr(ctx, mem.name, cellW - 14), cx, cy + avR + 28);
+  });
+
+  const nowStr = moment().tz("Asia/Ho_Chi_Minh").format("DD/MM/YYYY • HH:mm");
+  ctx.fillStyle = th.p1;
+  ctx.font = "bold 25px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("⚡ CIBO BOT VIP • SUPREME EDITION", 96, H - 48);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "22px sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText(`Ngày tạo: ${nowStr} (GMT+7)  |  100% Real Avatars (${all.length} TV)`, W - 96, H - 48);
+
   return cv.toBuffer("image/png");
 }
+function renderVertical(ti, all, avMap, th) {
+  const adminSet = new Set((ti.adminIDs || []).map(a => String(typeof a === "object" ? a.id : a)));
+  const W = 1200, cols = 4, rowH = 195, headerH = 220, footerH = 80;
+  const rows = Math.max(1, Math.ceil(all.length / cols));
+  const H = headerH + rows * rowH + footerH;
+  const cv = createCanvas(W, H), ctx = cv.getContext("2d");
+
+  ctx.fillStyle = th.bg1;
+  ctx.fillRect(0, 0, W, H);
+  chamferBox(ctx, 24, 24, W - 48, H - 48, 24, null, th.p1, 3);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 46px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(fitStr(ctx, (ti.threadName || "BOX VIP").toUpperCase(), W - 120), W / 2, 105);
+  ctx.fillStyle = th.gold;
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText(`THÀNH VIÊN: ${all.length}  •  ${th.name}`, W / 2, 155);
+
+  const cellW = (W - 100) / cols;
+  all.forEach((m, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    const cx = 50 + c * cellW + cellW / 2, cy = headerH + r * rowH + 70;
+    const isAdm = adminSet.has(m.id);
+    drawCircleAvatar(ctx, avMap.get(m.id), cx, cy, 48, isAdm ? th.gold : th.p1, th.p2, m.name);
+    ctx.fillStyle = isAdm ? th.gold : "#ffffff";
+    ctx.font = "bold 19px sans-serif";
+    ctx.fillText(fitStr(ctx, m.name, cellW - 20), cx, cy + 78);
+  });
+
+  ctx.fillStyle = th.p1;
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("CIBO BOT VIP • SUPREME EDITION", W / 2, H - 38);
+  return cv.toBuffer("image/png");
+}
+
+async function renderBoxPoster({ api, ti, mode = "ngang", themeKey = "neon" }) {
+  const th = THEMES[themeKey] || THEMES.neon;
+  const all = await collectAllMembers(api, ti);
+  const avMap = await loadAvatarsBatch(all);
+  if (mode === "doc") return renderVertical(ti, all, avMap, th);
+  return renderHorizontal(ti, all, avMap, th);
+}
+
 module.exports = { renderBoxPoster, THEMES };
