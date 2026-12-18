@@ -38,6 +38,17 @@ function renderSub(cat, prefix, db) {
   const cmds = cat.cmds.map(c => `🔹 ${c.replace(/^!/, prefix)}`).join("\n");
   return `╔═══『 ${cat.name} 』═══╗\n────────────────────\n${cmds}\n────────────────────\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
 }
+async function sendMenu(api, event, content) {
+  global.LAST_MENU_MSG = global.LAST_MENU_MSG || {};
+  const oldId = global.LAST_MENU_MSG[event.threadID];
+  if (oldId) {
+    try { api.unsendMessage(oldId, () => {}); } catch (_) {}
+    delete global.LAST_MENU_MSG[event.threadID];
+  }
+  const info = await api.sendSafe(content, event.threadID, event.messageID, true);
+  if (info?.messageID) global.LAST_MENU_MSG[event.threadID] = info.messageID;
+  return info;
+}
 async function openMenu(ctx) {
   const { api, event, args, isOwner, prefix, db } = ctx;
   const key = `${event.threadID}_${event.senderID}`;
@@ -46,9 +57,9 @@ async function openMenu(ctx) {
   sessions.set(key, { isOwner, prefix, time: Date.now() });
   if (!isNaN(num) && num >= 1 && num <= list.length) {
     const found = list.find(c => c.id === num);
-    return api.sendSafe(renderSub(found, prefix, db), event.threadID, event.messageID, true);
+    return sendMenu(api, event, renderSub(found, prefix, db));
   }
-  return api.sendSafe(renderMain(isOwner, prefix, db), event.threadID, event.messageID, true);
+  return sendMenu(api, event, renderMain(isOwner, prefix, db));
 }
 async function handleMenuReply(api, event, isOwner, prefix, db) {
   const key = `${event.threadID}_${event.senderID}`;
@@ -65,7 +76,7 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
     text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
-  await api.sendSafe(text, event.threadID, event.messageID, true);
+  await sendMenu(api, event, text);
   return true;
 }
 async function updateCmd(ctx) {
