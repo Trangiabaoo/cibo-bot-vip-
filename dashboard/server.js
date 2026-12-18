@@ -60,16 +60,18 @@ function startDashboard() {
       if (!validId(id) || !db.groups[id]) return res.status(404).json({ error: "Không tìm thấy box." });
       db.groups[id].botEnabled = db.groups[id].botEnabled === false;
     } else if (action === "rentAdd") {
-      const days = Number.parseInt(val, 10);
+      const days = Number.parseInt(isRecord(val) ? val.days : val, 10);
       if (!validId(id) || !db.groups[id]) return res.status(404).json({ error: "Không tìm thấy box trong dữ liệu bot." });
       if (!Number.isInteger(days) || days < 1 || days > 3650) return res.status(400).json({ error: "Số ngày phải từ 1 đến 3650." });
       const old = db.rentals?.[id];
       const base = Math.max(Date.now(), Number(old?.expireAt || 0));
+      const renterName = String(isRecord(val) ? val.renterName || old?.renterName || "Dashboard VIP" : old?.renterName || "Dashboard VIP").trim().slice(0, 80);
       db.rentals = db.rentals || {};
       db.rentals[id] = {
         boxID: id,
         boxName: db.groups[id].name || old?.boxName || "Nhóm Messenger",
-        renterName: old?.renterName || "Dashboard VIP",
+        renterName: renterName || "Dashboard VIP",
+        days: (Number(old?.days) || 0) + days,
         createdAt: old?.createdAt || Date.now(),
         expireAt: base + days * 86400000,
         approvedBy: "DASHBOARD"
