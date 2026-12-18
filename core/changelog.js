@@ -3,23 +3,25 @@ const path = require("path");
 const https = require("https");
 const { createCanvas, loadImage } = require("canvas");
 const OWNER_UID = "100048899777855";
+const getOwnerId = db => String((Array.isArray(db?.config?.owners) ? db.config.owners[0] : Object.keys(db?.config?.owners || {})[0]) || OWNER_UID);
 const U_FILE = path.join(__dirname, "../updates.json");
 let AV_CACHE = null;
 const readUps = () => { try { return JSON.parse(fs.readFileSync(U_FILE, "utf8")); } catch { return []; } };
 const saveUps = (l) => { try { fs.writeFileSync(U_FILE, JSON.stringify(l.slice(0, 15), null, 2)); } catch {} };
 async function getOwnerAvatar(db, api) {
   if (AV_CACHE) return AV_CACHE;
-  let u0 = db?.users?.[OWNER_UID]?.thumb || db?.users?.[OWNER_UID]?.thumbSrc || "";
+  const ownerId = getOwnerId(db);
+  let u0 = db?.users?.[ownerId]?.thumb || db?.users?.[ownerId]?.thumbSrc || "";
   if ((!u0 || (u0.includes("rsrc.php") || u0.includes("t1.30497-1"))) && api?.getUserInfo) {
     const inf = await Promise.race([
       new Promise(res => {
-        const r = api.getUserInfo(OWNER_UID, (e, d) => res(e ? {} : (d || {})));
+        const r = api.getUserInfo(ownerId, (e, d) => res(e ? {} : (d || {})));
         if (r && typeof r.then === "function") r.then(d => res(d || {})).catch(() => res({}));
       }),
       new Promise(res => setTimeout(() => res({}), 4000))
     ]);
-    const o = inf?.[OWNER_UID] || {}; u0 = [o.thumbSrc, o.profilePicture, o.imageSrc, o.thumb].find(x => x && !x.includes("rsrc.php") && !x.includes("t1.30497-1")) || ("https://facebook.com" + OWNER_UID + "/picture?width=512&height=512");
-    if (u0 && db?.users) { if (!db.users[OWNER_UID]) db.users[OWNER_UID] = {}; db.users[OWNER_UID].thumb = u0; }
+    const o = inf?.[ownerId] || {}; u0 = [o.thumbSrc, o.profilePicture, o.imageSrc, o.thumb, o.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)) || ("https://graph.facebook.com/" + ownerId + "/picture?type=large");
+    if (u0 && db?.users) { if (!db.users[ownerId]) db.users[ownerId] = {}; db.users[ownerId].thumb = u0; }
   }
   if (!u0) return null;
   return new Promise((res) => {
