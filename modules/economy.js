@@ -81,10 +81,18 @@ async function handleBank({ api, event, args, user }) {
 }
 
 async function topRich({ api, event, db }) {
-    const list = Object.values(db.users).map(u => ({ name: u.name, total: (u.balance || 0) + (u.bank || 0) })).sort((a, b) => b.total - a.total).slice(0, 10);
-    let msg = `🏆 BXH ĐẠI GIA LINH THẠCH\n━━━━━━━━━━━━━━━━━━━━\n`;
-    list.forEach((u, i) => { msg += `#${i + 1} ${u.name} — ${fmt(u.total)} 💎\n`; });
-    return api.sendSafe(msg, event.threadID, event.messageID);
+  const arr = Object.entries(db.users || {}).map(([id, u]) => ({ id, bal: Number(u.balance || 0), name: u.name })).sort((a, b) => b.bal - a.bal).slice(0, 10);
+  const lines = [];
+  for (let i = 0; i < arr.length; i++) {
+    const x = arr[i];
+    let nm = x.name;
+    if (!nm || nm === "Đạo Hữu" || nm === "Thành viên" || nm === x.id) {
+      try { const ui = await api.getUserInfo(x.id); nm = ui?.[x.id]?.name || x.id; if (db.users[x.id]) db.users[x.id].name = nm; } catch { nm = x.id; }
+    }
+    lines.push(`#${i + 1} ${nm} (${x.id}) — ${x.bal.toLocaleString()} 💎`);
+  }
+  saveDB();
+  return api.sendSafe("🏆 BXH ĐẠI GIA LINH THẠCH\n━━━━━━━━━━━━━━\n" + lines.join("\n"), event.threadID, event.messageID);
 }
 
 async function txHistory({ api, event, user }) {

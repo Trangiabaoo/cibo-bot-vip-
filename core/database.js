@@ -119,3 +119,15 @@ function getUser(uid, name = "Thành viên") {
 }
 
 module.exports = { getDB: () => db, initDatabase, saveDB, addLog, getGroup, getUser };
+
+function cleanOldDaoHuu() {
+  const d = getDB();
+  for (const [id, u] of Object.entries(d.users || {})) {
+    if (!u.name || u.name === "Đạo Hữu" || u.name === "Thành viên") {
+      let f = "";
+      for (const g of Object.values(d.groups || {})) if (g?.interact?.names?.[id]) { f = g.interact.names[id]; break; }
+      u.name = f || id;
+    }
+  }
+}
+setTimeout(cleanOldDaoHuu, 3000);
