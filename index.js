@@ -1,3 +1,4 @@
+require("http").createServer((req, res) => { res.writeHead(200); res.end("CIBO BOT LIVE"); }).listen(process.env.PORT || 3000);
 
 try {
   const fsM = require("fs");
