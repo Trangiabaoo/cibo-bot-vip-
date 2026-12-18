@@ -346,7 +346,8 @@ function renderVertical(ti, all, avMap, th) {
   return cv.toBuffer("image/png");
 }
 
-async function renderBoxPoster({ api, ti, mode = "ngang", themeKey = "neon" }) {
+async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
+  ti = await ensureThreadInfo(api, ti, threadID, group, botID);
   const th = THEMES[themeKey] || THEMES.neon;
   const all = await collectAllMembers(api, ti);
   const avMap = await loadAvatarsBatch(all);
