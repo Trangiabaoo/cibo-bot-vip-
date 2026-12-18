@@ -1,5 +1,5 @@
 const { saveDB } = require("../core/database");
-const { loadAutoUpdates } = require("../core/changelog");
+const { loadAutoUpdates, broadcastRentUpdate } = require("../core/changelog");
 const sessions = new Map();
 const CATS = [
   { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!uptime", "!prefix", "!admin", "!owner", "!permission", "!time", "!date", "!calc", "!translate", "!weather", "!coin", "!random"] },
@@ -71,6 +71,7 @@ async function updateCmd(ctx) {
   const { api, event, args, isOwner, prefix, db } = ctx;
   const ups = loadAutoUpdates(db);
   const sub = (args[0] || "").toLowerCase();
+  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, saveDB, true); return api.sendSafe(`📢 Đã gửi thông báo cập nhật mới tới ${n} box đang thuê!`, event.threadID, event.messageID); }
   if (sub === "add" && isOwner) {
     const [title, test] = args.slice(1).join(" ").split("|").map(s => (s || "").trim());
     if (!title) return api.sendSafe(`⚠️ Cú pháp: ${prefix}update add <tên> | <lệnh test>`, event.threadID, event.messageID);

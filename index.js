@@ -68,7 +68,8 @@ async function startBot() {
         });
 
         if (opts.proxy) api.setOptions({ proxy: opts.proxy });
-  api.listenMqtt(async (lErr, event) => {
+  setTimeout(() => { try { const { getDB, saveDB } = require("./core/database"); require("./core/changelog").broadcastRentUpdate(api, getDB(), saveDB, false); } catch {} }, 15000);
+        api.listenMqtt(async (lErr, event) => {
             if (lErr) console.error("[MQTT ERR]", lErr);
   if (lErr || !event) return;
             try {

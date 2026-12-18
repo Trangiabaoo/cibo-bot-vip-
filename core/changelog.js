@@ -23,3 +23,24 @@ function loadAutoUpdates(db) {
   return db.config.updates;
 }
 module.exports = { loadAutoUpdates };
+
+async function broadcastRentUpdate(api, db, saveDB, force = false) {
+  const list = loadAutoUpdates(db);
+  if (!list.length) return 0;
+  const top = list[0];
+  if (!force && db.config.lastBroadcastTitle === top.title) return 0;
+  db.config.lastBroadcastTitle = top.title;
+  saveDB();
+  const rentals = db.rentals || {};
+  const activeIDs = Object.keys(rentals).filter(id => Number(rentals[id]?.expireAt || 0) > Date.now());
+  if (!activeIDs.length) return 0;
+  const p = db.config?.prefix || "!";
+  const msg = `╔══『 🆕 CẬP NHẬT HỆ THỐNG 』══╗\n📅 Ngày: ${top.time}\n✨ Nội dung: ${top.title}\n👉 Thử ngay: ${top.test.replace(/^!/, p)}\n────────────────────\n💡 Gõ ${p}menu -> chọn mục 14 để xem toàn bộ cập nhật mới!\n© CIBO BOT VIP • SUPREME`;
+  let sent = 0;
+  for (const tid of activeIDs) {
+    try { await api.sendSafe(msg, tid, null, true); sent++; } catch {}
+    await new Promise(r => setTimeout(r, 3500));
+  }
+  return sent;
+}
+module.exports = { loadAutoUpdates, broadcastRentUpdate };

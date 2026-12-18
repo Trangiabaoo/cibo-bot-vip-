@@ -1,5 +1,7 @@
 [
-  {"time":"18/12/2026","title":"Tự động nhắc nhở khi gõ sai lệnh có dấu !","test":"!testlenhsai (Bot báo lệnh không tồn tại)"},
-  {"time":"18/12/2026","title":"Tự động cập nhật phiên bản mới bằng tiếng Việt trong Menu","test":"!menu 14 hoặc !update"},
+  {"time":"18/12/2026","title":"Tự động gửi thông báo cập nhật tính năng mới tới toàn bộ box đang thuê bot","test":"!update tb (hoặc tự gửi khi bot cập nhật)"},
+  {"time":"18/12/2026","title":"Nâng cấp tự động nhắc nhở và gợi ý lệnh đúng khi gõ sai lệnh có dấu !","test":"!ownr"},
+  {"time":"18/12/2026","title":"Gắn link trang cá nhân chính chủ của Owner vào lệnh !owner và Menu","test":"!owner và !menu"},
+  {"time":"18/12/2026","title":"Thêm mục 14 UPDATE NEW tự động cập nhật bằng tiếng Việt trong Menu","test":"!menu 14 hoặc !update"},
   {"time":"18/12/2026","title":"Sửa lỗi nhận diện riêng UID & Tên khi @tag (không nhận nhầm acc clone trùng tên Owner)","test":"!kick @Tên"}
 ]
