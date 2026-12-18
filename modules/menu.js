@@ -1,5 +1,5 @@
 const { saveDB } = require("../core/database");
-const { loadAutoUpdates, broadcastRentUpdate } = require("../core/changelog");
+const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster } = require("../core/changelog");
 const sessions = new Map();
 const CATS = [
   { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!uptime", "!prefix", "!admin", "!owner", "!permission", "!time", "!date", "!calc", "!translate", "!weather", "!coin", "!random"] },
@@ -68,17 +68,20 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
   return true;
 }
 async function updateCmd(ctx) {
-  const { api, event, args, isOwner, prefix, db } = ctx;
-  const ups = loadAutoUpdates(db);
-  const sub = (args[0] || "").toLowerCase();
-  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, saveDB, true); return api.sendSafe(`📢 Đã gửi thông báo cập nhật mới tới ${n} box đang thuê!`, event.threadID, event.messageID); }
-  if (sub === "add" && isOwner) {
-    const [title, test] = args.slice(1).join(" ").split("|").map(s => (s || "").trim());
-    if (!title) return api.sendSafe(`⚠️ Cú pháp: ${prefix}update add <tên> | <lệnh test>`, event.threadID, event.messageID);
-    ups.unshift({ time: new Date().toLocaleDateString("vi-VN"), title, test: test || "Gõ lệnh để kiểm tra" });
-    saveDB();
-    return api.sendSafe(`✅ Đã lưu vào UPDATE NEW:\n✨ ${title}`, event.threadID, event.messageID);
+  const { api, event, args, isOwner, prefix, db, saveDB } = ctx, ups = loadAutoUpdates(db), sub = (args[0] || "").toLowerCase();
+  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, saveDB, true); return api.sendSafe(`📢 Đã gửi Thiệp Update VIP tới ${n} box!`, event.threadID, event.messageID); }
+  if ((sub === "add" || sub === "fix") && isOwner) {
+    const r = args.slice(1).join(" ").split("|").map(x => (x || "").trim());
+    const feat = sub === "fix" ? "Nâng cấp & Vá lỗi hệ thống VIP" : r[0], fix = sub === "fix" ? r[0] : (r[1] || "Tối ưu hệ thống"), test = sub === "fix" ? (r[1] || "!menu") : (r[2] || "!menu");
+    if (!feat && !fix) return api.sendSafe(`⚠️ Dùng: ${prefix}update add <tính năng> | <fix lỗi> | <lệnh test>`, event.threadID, event.messageID);
+    const en = addNewUpdate(db, saveDB, { feat, fix, test }), img = await renderUpdatePoster(en, db).catch(() => null);
+    const body = `✅ ĐÃ TẠO UPDATE MỚI & RESET TRẠNG THÁI!
+🔖 ${en.ver} | ✨ ${en.feat}
+🛠️ Fix: ${en.fix}
+👉 Gõ ${prefix}update tb để phát toàn bộ box!`;
+    return api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, event.threadID, event.messageID);
   }
-  return api.sendSafe(renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db), event.threadID, event.messageID, true);
+  const latest = ups[0], img = latest ? await renderUpdatePoster(latest, db).catch(() => null) : null, txt = renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db);
+  return api.sendSafe(img ? { body: txt, attachment: fs.createReadStream(img) } : txt, event.threadID, event.messageID, true);
 }
 module.exports = { name: "menu", handleMenuReply, commands: { menu: openMenu, help: openMenu, update: updateCmd, new: updateCmd } };
