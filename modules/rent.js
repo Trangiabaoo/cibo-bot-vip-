@@ -37,7 +37,7 @@ async function handleRent({ api, event, args, prefix, isOwner, db }) {
   if (sub === "add") {
     const id = args[1], days = parseInt(args[2], 10);
     const renterName = args.slice(3).join(" ") || "Khách VIP";
-    if (!/^\\d{5,30}$/.test(String(id || "")) || !Number.isInteger(days) || days <= 0 || days > 3650) return api.sendSafe(`⚠️ Dùng: ${prefix}thue add <ID Box> <ngày 1-3650> <tên người thuê>`, threadID, messageID);
+    if (!/^\d{5,30}$/.test(String(id || "")) || !Number.isInteger(days) || days <= 0 || days > 3650) return api.sendSafe(`⚠️ Dùng: ${prefix}thue add <ID Box> <ngày 1-3650> <tên người thuê>`, threadID, messageID);
     let boxName = db.groups?.[id]?.name || "Nhóm Messenger";
     try {
       const ti = await new Promise(resolve => {
@@ -72,7 +72,7 @@ async function handleRent({ api, event, args, prefix, isOwner, db }) {
 
   if (sub === "giahan") {
     const id = args[1], days = parseInt(args[2], 10);
-    if (!/^\\d{5,30}$/.test(String(id || "")) || !db.rentals[id] || !Number.isInteger(days) || days <= 0 || days > 3650) return api.sendSafe(`⚠️ Dùng: ${prefix}thue giahan <ID Box> <ngày 1-3650>`, threadID, messageID);
+    if (!/^\d{5,30}$/.test(String(id || "")) || !db.rentals[id] || !Number.isInteger(days) || days <= 0 || days > 3650) return api.sendSafe(`⚠️ Dùng: ${prefix}thue giahan <ID Box> <ngày 1-3650>`, threadID, messageID);
     const oldExpiry = Number(db.rentals[id].expireAt || 0);
     if (oldExpiry > 8640000000000000) return api.sendSafe("ℹ️ Box này đang có thời hạn vĩnh viễn.", threadID, messageID);
     db.rentals[id].expireAt = Math.max(Date.now(), oldExpiry) + days * 86400000;
