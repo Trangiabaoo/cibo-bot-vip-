@@ -319,6 +319,18 @@ function renderVertical(ti, all, avMap, th) {
   return cv.toBuffer("image/png");
 }
 
+async function collectData({ ti }) {
+  const adminSet = new Set((ti.adminIDs || []).map(String));
+  const all = (ti.userInfo || []).map(u => ({
+    id: String(u.id),
+    name: u.name || "Thành viên",
+    isOwner: String(u.id) === "100048899777855",
+    isAdmin: adminSet.has(String(u.id)),
+    thumb: u.thumbSrc || ""
+  }));
+  return { all, boxTitle: ti.threadName || "CỘNG ĐỒNG VIP" };
+}
+
 const POSTER_CACHE = new Map();
 const CACHE_TTL = 6 * 60 * 60 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
