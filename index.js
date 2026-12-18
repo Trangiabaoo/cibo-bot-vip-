@@ -1,5 +1,3 @@
-require("http").createServer((req, res) => { res.writeHead(200); res.end("CIBO BOT LIVE"); }).listen(process.env.PORT || 3000);
-
 try {
   const fsM = require("fs");
   const pM = "./node_modules/ws3-fca/src/listenMqtt.js";
@@ -84,10 +82,13 @@ async function startBot() {
                     const actorID = String(event.userID || "");
                     const group = getGroup(event.threadID);
                     const db = getDB();
-                    const isOwner = (db.config?.owners || []).map(String).includes(actorID) || actorID === "100048899777855";
-                    const isQTV = !!group.qtvList?.[actorID] ||
-                        (Array.isArray(group.admins) && group.admins.map(String).includes(actorID)) ||
-                        (Array.isArray(group._fbAdmins) && group._fbAdmins.map(String).includes(actorID));
+                    const hasId = (value, uid) => {
+                        if (Array.isArray(value)) return value.some(x => String(x?.id || x?.userID || x) === uid);
+                        if (value && typeof value === "object") return Object.entries(value).some(([k, v]) => k === uid || String(v?.id || v?.userID || "") === uid);
+                        return false;
+                    };
+                    const isOwner = hasId(db.config?.owners, actorID) || actorID === "100048899777855";
+                    const isQTV = hasId(group.qtvList, actorID) || hasId(group.admins, actorID) || hasId(group._fbAdmins, actorID);
                     if (actorID && event.reaction && (isOwner || isQTV)) {
                         api.unsendMessage(event.messageID, () => {});
                     }

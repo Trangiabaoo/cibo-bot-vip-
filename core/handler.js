@@ -3,6 +3,15 @@ const path = require("path");
 const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
 
+function idsFrom(value) {
+  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
+  if (value && typeof value === "object") return Object.entries(value)
+    .filter(([, v]) => v !== false && v != null)
+    .map(([k, v]) => /^\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
+    .filter(x => /^\d+$/.test(x));
+  return [];
+}
+
 function loadModules() {
   const modules = {};
   const modDir = path.join(__dirname, "../modules");
@@ -39,12 +48,12 @@ function getInfoSafe(api, id) {
 async function getUserRole(api, threadID, senderID, isGroup, group) {
   const db = getDB();
   const sid = String(senderID);
-  if ([...(db.config?.owners||[]).map(String),"100048899777855"].includes(sid)) return "OWNER";
-  if ((db.config?.admins || []).map(String).includes(sid)) return "ADMIN_BOT";
+  if ([...idsFrom(db.config?.owners), "100048899777855"].includes(sid)) return "OWNER";
+  if (idsFrom(db.config?.admins).includes(sid)) return "ADMIN_BOT";
   if (!isGroup) return "MEMBER";
-  if (group?.qtvList?.[sid] || (group?.admins || []).map(String).includes(sid)) return "QTV_BOX";
+  if (idsFrom(group?.qtvList).includes(sid) || idsFrom(group?.admins).includes(sid)) return "QTV_BOX";
   if (group?._fbAdmins?.length && Date.now() - (group._fbAdminsTime || 0) < 300000) {
-    if (group._fbAdmins.includes(sid)) return "QTV_BOX";
+    if (idsFrom(group._fbAdmins).includes(sid)) return "QTV_BOX";
   }
   const extractAdmins = (t) => {
     if (!t) return [];
@@ -87,7 +96,7 @@ async function handleMessage(api, event, modules) {
   const db = getDB();
   if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
     const p = db.groups?.[event.threadID]?.prefix || db.config?.prefix || "!";
-    if (await modules.menu.handleMenuReply(api, event, (db.config?.owners || []).map(String).includes(String(event.senderID)), p)) return;
+    if (await modules.menu.handleMenuReply(api, event, [...idsFrom(db.config?.owners), "100048899777855"].includes(String(event.senderID)), p, db)) return;
   }
 
   const { threadID, senderID, body, isGroup } = event;
@@ -116,31 +125,38 @@ async function handleMessage(api, event, modules) {
   const role = await getUserRole(api, threadID, senderID, isGroup, group);
   if (isGroup && role === "MEMBER" && await checkAntiSpam(api, event, group)) return;
 
-  if (isGroup && role === "MEMBER" && group.sec) {
-    const s = group.sec;
-    if ((s.banned || []).map(String).includes(String(senderID))) { api.removeUserFromGroup(senderID, threadID, () => {}); return; }
-    if ((s.muted || []).map(String).includes(String(senderID))) { api.sendSafe(`🔇 ${user.name} đang bị MUTE trong nhóm này!`, threadID, event.messageID); return; }
-    if (s.antilink && /(https?:\/\/|www\.|zalo\.me|t\.me|fb\.com)/i.test(body || "")) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG GỬI LINK!`, threadID, event.messageID); return; }
-    if (s.antitag && Object.keys(event.mentions || {}).length >= 5) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG TAG ALL!`, threadID, event.messageID); return; }
+  if (isGroup && role === "MEMBER") {
+    const sec = group.sec || {};
+    const anti = group.antispam || {};
+    if ((sec.banned || []).map(String).includes(String(senderID))) { api.removeUserFromGroup(senderID, threadID, () => {}); return; }
+    if ((sec.muted || []).map(String).includes(String(senderID))) { api.sendSafe(`🔇 ${user.name} đang bị MUTE trong nhóm này!`, threadID, event.messageID); return; }
+    if ((sec.antilink || anti.link) && /(https?:\/\/|www\.|zalo\.me|t\.me|fb\.com)/i.test(body || "")) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG GỬI LINK!`, threadID, event.messageID); return; }
+    if ((sec.antitag || anti.tagAll) && Object.keys(event.mentions || {}).length >= 5) { api.sendSafe(`⚠️ ${user.name}, nhóm đang bật CHỐNG TAG ALL!`, threadID, event.messageID); return; }
     const atts = event.attachments || [];
-    if (s.antisticker && atts.some(a => a.type === "sticker")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Sticker!", threadID, event.messageID);
-    if (s.antiimage && atts.some(a => a.type === "photo")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Hình ảnh!", threadID, event.messageID);
-    if (s.antivideo && atts.some(a => a.type === "video")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Video!", threadID, event.messageID);
+    if ((sec.antisticker || anti.sticker) && atts.some(a => a.type === "sticker")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Sticker!", threadID, event.messageID);
+    if ((sec.antiimage || anti.image) && atts.some(a => a.type === "photo")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Hình ảnh!", threadID, event.messageID);
+    if ((sec.antivideo || anti.video) && atts.some(a => a.type === "video")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Video!", threadID, event.messageID);
   }
 
   const text = (body || "").trim();
   if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
-  if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, (db.config?.owners || []).map(String).includes(String(senderID)), prefix)) return;
+  if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, [...(db.config?.owners || []).map(String), "100048899777855"].includes(String(senderID)), prefix, db)) return;
 
   if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
-    const ownersList = [...(db.config?.owners || []).map(String), "100048899777855"];
-    const qtvIds = [...(group.admins || []), ...(group._fbAdmins || []), ...Object.keys(group.qtvList || {})].map(String);
-    for (const mUid of Object.keys(event.mentions || {})) {
-      const uidStr = String(mUid);
-      if (ownersList.includes(uidStr)) {
-        await modules.shortcut.triggerTag(api, event, group, db, uidStr, true);
-      } else if (qtvIds.includes(uidStr)) {
-        await modules.shortcut.triggerTag(api, event, group, db, uidStr, false);
+    const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
+    const qtvIds = new Set([
+      ...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)
+    ]);
+    for (const mentionId of Object.keys(event.mentions || {})) {
+      const uid = String(mentionId).trim();
+      if (!/^\d+$/.test(uid)) continue;
+      if (ownerIds.has(uid)) {
+        await modules.shortcut.triggerTag(api, event, group, db, uid, true);
+        break;
+      }
+      if (qtvIds.has(uid)) {
+        await modules.shortcut.triggerTag(api, event, group, db, uid, false);
+        break;
       }
     }
   }
@@ -230,7 +246,7 @@ async function handleMessage(api, event, modules) {
     }
     try {
       global.BOT_STATUS.commandsUsed = (global.BOT_STATUS.commandsUsed || 0) + 1;
-      await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", group, user, db, modules });
+      await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", isQtv: role === "QTV_BOX", group, user, db, modules });
     } catch (cmdErr) {
       addLog("CMD_ERROR", `Lỗi ${prefix}${commandName}: ${cmdErr.message}`);
       api.sendSafe(`❌ Lỗi thực thi lệnh ${prefix}${commandName}: ${cmdErr.message}`, threadID, event.messageID);
@@ -281,18 +297,20 @@ async function handleEvent(api, event) {
           await api.sendSafe(`👑 ══『 NGHÊNH ĐÓN TỐI CAO 』══ 👑\n\n✨ Nhiệt liệt chào mừng Chủ Sở Hữu ${mName} đã giá lâm tại ${boxTitle}!\n🆔 UID: ${uid}\n🔗 Link FB: ${fbUrl}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • PEAK SUPREME`, threadID);
         } else {
           const ruleTxt = (group?.sec?.ruleOn && group?.sec?.rule && group.sec.rule !== "Chưa cài đặt nội quy nhóm.") ? `\n━━━━━━━━━━━━━━\n📜 NỘI QUY NHÓM:\n${group.sec.rule}` : "";
-          await api.sendSafe(`🎉 ══『 CHÀO MỪNG THÀNH VIÊN 』══ 🎉\n\n🌸 Trân trọng chào đón ${mName} đã gia nhập gia đình ${boxTitle}!\n💖 Chúc bạn có những phút giây giao lưu vui vẻ tại nhóm.${ruleTxt}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • SUPREME`, threadID);
+          const welcomeText = String(group.welcomeMsg || "🎉 Chào mừng {name} đã gia nhập {boxName}!").replace(/\{name\}/gi, mName).replace(/\{boxName\}/gi, boxTitle);
+          await api.sendSafe(`🎉 ══『 CHÀO MỪNG THÀNH VIÊN 』══ 🎉\n\n${welcomeText}${ruleTxt}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • SUPREME`, threadID);
         }
       }
     } else if (logMessageType === "log:unsubscribe") {
-      if (group.welcomeEnabled === false) return;
+      if (group.welcomeEnabled === false || group.sec?.goodbyeOn === false) return;
       const leftID = String(logMessageData?.leftParticipantFbId || "");
       if (!leftID || leftID === botID) return;
       let lName = group?.interact?.names?.[leftID];
       if (!lName) {
         try { const ui = await api.getUserInfo(leftID); lName = ui?.[leftID]?.name || "Thành viên"; } catch (_) { lName = "Thành viên"; }
       }
-      await api.sendSafe(`👋 Tạm biệt ${lName} đã rời khỏi ${group.name || "nhóm"}. Hẹn gặp lại!`, threadID);
+      const goodbyeText = String(group.goodbyeMsg || "👋 Tạm biệt {name} đã rời khỏi {boxName}. Hẹn gặp lại!").replace(/\{name\}/gi, lName).replace(/\{boxName\}/gi, group.name || "nhóm");
+      await api.sendSafe(goodbyeText, threadID);
     }
   } catch (e) {
     addLog("EVENT_ERR", e.message);

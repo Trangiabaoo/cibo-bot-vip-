@@ -1,16 +1,20 @@
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
-const { db, saveDB } = require("../core/database");
+const { getDB, saveDB } = require("../core/database");
 
 function startDashboard(modules) {
   const app = express();
+  const db = getDB();
   const PORT = process.env.PORT || 3000;
-  const PIN = process.env.DASHBOARD_PIN || "2026";
+  const PIN = String(process.env.DASHBOARD_PIN || process.env.DASHBOARD_TOKEN || "");
   app.use(express.json({ limit: "5mb" }));
   app.use(express.static(path.join(__dirname, "public")));
 
-  const auth = (req, res, next) => (req.headers["x-pin"] === PIN || req.query.pin === PIN) ? next() : res.status(401).json({ error: "Sai mã PIN Owner!" });
+  const auth = (req, res, next) => {
+    if (!PIN) return res.status(503).json({ error: "Dashboard chưa được cấu hình DASHBOARD_PIN." });
+    return (req.headers["x-pin"] === PIN || req.query.pin === PIN) ? next() : res.status(401).json({ error: "Sai mã PIN Owner!" });
+  };
 
   app.get("/api/stats", (req, res) => {
     res.json({

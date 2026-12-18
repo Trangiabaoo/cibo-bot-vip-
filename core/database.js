@@ -90,7 +90,7 @@ function getGroup(threadID) {
             botEnabled: true,
             prefix: db.config.prefix || "!",
             autoUnsend: true,
-            unsendDelay: 15,
+            unsendDelay: 60,
             welcomeEnabled: true,
             welcomeMsg: "🎉 Chào mừng {name} đã gia nhập {boxName}! Chúc bạn vui vẻ!",
             goodbyeMsg: "👋 Tạm biệt {name}, hẹn gặp lại!",
@@ -99,6 +99,10 @@ function getGroup(threadID) {
             qtvList: {},
             disabledModules: []
         };
+        saveDB();
+    }
+    if (db.groups[threadID].unsendDelay === 15) {
+        db.groups[threadID].unsendDelay = 60;
         saveDB();
     }
     return db.groups[threadID];

@@ -8,6 +8,14 @@ const FX = {
   "4": (role, name, msg, extra) => `✨「 ${role} • ${name} 」✨\n💬 ${msg}${extra}`
 };
 module.exports = { name: "shortcut", title: "Shortcut Tương Tác VIP", usage: ["!shortcut", "!shortcut @tag", "!sc xem", "!sc xoa"], commands: { shortcut: startWizard, sc: startWizard }, triggerTag, handleShortcutReply };
+function idsFrom(value) {
+  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
+  if (value && typeof value === "object") return Object.entries(value)
+    .filter(([, v]) => v !== false && v != null)
+    .map(([k, v]) => /^\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
+    .filter(x => /^\d+$/.test(x));
+  return [];
+}
 function getMedia(e) {
   const all = [...(e.attachments || []), ...(e.messageReply?.attachments || [])];
   const m = all.find(a => a && ["video", "animated_image", "photo"].includes(a.type));
@@ -36,9 +44,9 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m, true);
   if (!group.qtvList) group.qtvList = {};
   const targetUid = String((isBotAdmin && tag[0]) ? tag[0] : senderID);
-  const targetIsOwner = [...(db.config?.owners || []).map(String), "100048899777855"].includes(targetUid);
-  const targetIsQTV = [...(group.admins || []), ...(group._fbAdmins || []), ...Object.keys(group.qtvList || {})].map(String).includes(targetUid);
-  if (tag.length && isBotAdmin && !targetIsOwner && !targetIsQTV) return api.sendSafe("⚠️ Chỉ được cài Shortcut cho Owner hoặc QTV của box!", t, m, true);
+  const targetIsOwner = [...idsFrom(db.config?.owners), "100048899777855"].includes(targetUid);
+  const targetIsQTV = [...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)].includes(targetUid);
+  if (!targetIsOwner && !targetIsQTV) return api.sendSafe("⚠️ Chỉ Owner hoặc QTV của box mới được cài Shortcut!", t, m, true);
   if (!isBotAdmin && targetUid !== String(senderID)) return api.sendSafe("⛔ QTV chỉ được quản lý Shortcut của chính mình!", t, m, true);
   if (sub === "xoa" || sub === "del") { if (targetIsOwner) db.ownerShortcut = {}; else { group.shortcuts = group.shortcuts || {}; delete group.shortcuts[targetUid]; const old = group.qtvList[targetUid]; if (old && typeof old === "object") group.qtvList[targetUid] = true; } saveDB(); return api.sendSafe("🗑️ Đã xóa Shortcut!", t, m, true); }
   if (sub === "xem") { const d = targetIsOwner ? db.ownerShortcut : (group.shortcuts?.[targetUid] || group.qtvList[targetUid]); if (!d?.message && !d?.videoUrl) return api.sendSafe("ℹ️ Chưa cài Shortcut nào!", t, m, true); return triggerTag(api, event, group, db, targetUid, targetIsOwner); }
