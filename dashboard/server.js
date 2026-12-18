@@ -98,6 +98,7 @@ function startDashboard() {
       return res.status(400).json({ error: "File backup không hợp lệ." });
     }
     Object.assign(db, data);
+    db.rentals = isRecord(db.rentals) ? db.rentals : {};
     db.config = { ...(db.config || {}), rentalEnforcement: db.config?.rentalEnforcement === true };
     saveDB();
     return res.json({ ok: true });
