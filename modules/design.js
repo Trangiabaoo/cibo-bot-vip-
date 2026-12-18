@@ -5,7 +5,7 @@ module.exports = {
   name: "design",
   title: "Vẽ ảnh AI",
   commands: {
-    ve: async ({ api, event, args }) => {
+    ve: async ({ api, event, args, group }) => {
       const p = args.join(" ");
       if (!p) return api.sendSafe("⚠️ Nhập mô tả ảnh (tiếng Anh)!", event.threadID, event.messageID);
       const img = path.join(__dirname, `../temp_${Date.now()}.jpg`);
@@ -22,7 +22,7 @@ module.exports = {
 };
 
 const { createCanvas } = require("canvas");
-module.exports.commands.design = async ({ api, event, args }) => {
+module.exports.commands.design = async ({ api, event, args, group }) => {
   const mode = (args[0] || "banner").toLowerCase();
   const raw = args.slice(1).join(" ").split("|");
   const title = (raw[0] || "CIBO BOT VIP").trim().toUpperCase();
@@ -88,7 +88,7 @@ module.exports.commands.boximg = async ({ api, event, args, group, db }) => {
 module.exports.commands.boxmap = module.exports.commands.boximg;
 
 const { renderBoxPoster, THEMES } = require("../core/boxPoster");
-module.exports.commands.taoanhbox = async ({ api, event, args }) => {
+module.exports.commands.taoanhbox = async ({ api, event, args, group }) => {
   const { threadID, messageID } = event;
   const mode = (args[0] || "").toLowerCase();
   const eff = (args[1] || "neon").toLowerCase();
@@ -99,7 +99,7 @@ module.exports.commands.taoanhbox = async ({ api, event, args }) => {
   const img = path.join(__dirname, `../box_${Date.now()}.png`);
   try {
     const ti = await new Promise((res, rej) => api.getThreadInfo(threadID, (e, d) => e ? rej(e) : res(d)));
-    const buf = await renderBoxPoster({ ti, botID: api.getCurrentUserID(), mode, themeKey: eff });
+    const buf = await renderBoxPoster({ ti, threadID, group, botID: api.getCurrentUserID(), mode, themeKey: eff });
     fs.writeFileSync(img, buf);
     return api.sendMessage({ body: `🖼️ ẢNH BOX QUẢNG CÁO (${mode.toUpperCase()} • ${THEMES[eff].name})\n👑 Đầy đủ 100% Avatar Thành Viên & QTV!`, attachment: fs.createReadStream(img) }, threadID, () => fs.existsSync(img) && fs.unlinkSync(img), messageID);
   } catch (e) {
