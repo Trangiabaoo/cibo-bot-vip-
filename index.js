@@ -23,7 +23,7 @@ try {
 } catch (e) {}
 const login = require("ws3-fca");
 const { HttpsProxyAgent } = require("https-proxy-agent");
-const { initDatabase, getGroup, addLog } = require("./core/database");
+const { initDatabase, getDB, getGroup, addLog } = require("./core/database");
 const { handleMessage, handleEvent, loadModules } = require("./core/handler");
 const { startDashboard } = require("./dashboard/server");
 
@@ -80,8 +80,17 @@ async function startBot() {
                     await handleMessage(api, event, modules);
                 } else if (event.type === "event") {
                     await handleEvent(api, event);
-                } else if (event.type === "message_reaction" && event.senderID === botID) {
-                    api.unsendMessage(event.messageID, () => {});
+                } else if (event.type === "message_reaction" && String(event.senderID) === String(botID)) {
+                    const actorID = String(event.userID || "");
+                    const group = getGroup(event.threadID);
+                    const db = getDB();
+                    const isOwner = (db.config?.owners || []).map(String).includes(actorID) || actorID === "100048899777855";
+                    const isQTV = !!group.qtvList?.[actorID] ||
+                        (Array.isArray(group.admins) && group.admins.map(String).includes(actorID)) ||
+                        (Array.isArray(group._fbAdmins) && group._fbAdmins.map(String).includes(actorID));
+                    if (actorID && event.reaction && (isOwner || isQTV)) {
+                        api.unsendMessage(event.messageID, () => {});
+                    }
                 }
             } catch (e) { console.error("[EVENT ERROR]", e); }
         });
