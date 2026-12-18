@@ -34,7 +34,7 @@ async function getOwnerAvatar(db, api) {
   });
 }
 function wrapTxt(ctx, t, maxW, maxL = 3) {
-  const words = String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/\s+/);
+  const words = String(t || "").split(/\s+/);
   const out = []; let cur = "";
   for (const w of words) {
     const nxt = cur ? cur + " " + w : w;
@@ -64,11 +64,11 @@ async function renderUpdatePoster(item, db, api) {
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#facc15"; ctx.font = "bold 20px sans-serif"; ctx.fillText("★ SUPREME DEVELOPER ★", 250, 395);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 31px sans-serif"; ctx.fillText("BAO TRAN (OWNER)", 250, 436);
-  ctx.fillStyle = "#38bdf8"; ctx.font = "bold 19px sans-serif"; ctx.fillText("UID: " + OWNER_UID, 250, 470);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 31px sans-serif"; ctx.fillText("CIBO BOT OWNER", 250, 436);
+  ctx.fillStyle = "#38bdf8"; ctx.font = "bold 19px sans-serif"; ctx.fillText("UID: " + getOwnerId(db), 250, 470);
   ctx.fillStyle = "#fde047"; ctx.font = "bold 22px sans-serif"; ctx.fillText("VERSION: " + (item.ver || "VIP"), 250, 535);
   ctx.fillStyle = "#cbd5e1"; ctx.font = "19px sans-serif"; ctx.fillText("Ngay: " + (item.time || "Hom nay"), 250, 598);
-  ctx.fillText("Zalo: 0943157274", 250, 634);
+  ctx.fillText("MESSENGER • VIP SYSTEM", 250, 634);
   ctx.fillStyle = "#facc15"; ctx.font = "bold 25px sans-serif"; ctx.fillText("CIBO BOT VIP", 250, 730);
   ctx.textAlign = "left";
   ctx.fillStyle = "#facc15"; ctx.font = "bold 46px sans-serif"; ctx.fillText("SYSTEM UPDATE VIP", 485, 115);
