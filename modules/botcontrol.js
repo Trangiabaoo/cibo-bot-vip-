@@ -15,10 +15,20 @@ module.exports = {
       if (!args[0]) return api.sendSafe("📌 Prefix: " + (group.prefix || "!"), event.threadID, event.messageID);
       group.prefix = args[0]; saveDB(); return api.sendSafe("✅ Prefix mới: " + args[0], event.threadID, event.messageID);
     },
-    unsend: async ({ api, event, isStaff }) => {
-      if (!isStaff || !event.messageReply) return;
-      return api.unsendMessage(event.messageReply.messageID);
-    },
+    unsend: async ({ api, event, args, isStaff, group }) => {
+    if (!isStaff) return api.sendSafe("⛔ Chỉ QTV Box hoặc Owner mới dùng được lệnh này!", event.threadID, event.messageID);
+    const sub = (args[0] || "").toLowerCase();
+    if (sub === "time" || sub === "delay") {
+      const sec = parseInt(args[1], 10);
+      if (isNaN(sec) || sec < 5 || sec > 3600) return api.sendSafe("⚠️ Nhập số giây hợp lệ (5 - 3600s). VD: !unsend time 50", event.threadID, event.messageID);
+      group.autoUnsend = true; group.unsendDelay = sec; saveDB();
+      return api.sendSafe(`⏱️ Đã bật tự thu hồi tin nhắn bot sau ${sec} giây!`, event.threadID, event.messageID);
+    }
+    if (sub === "on") { group.autoUnsend = true; group.unsendDelay = group.unsendDelay || 60; saveDB(); return api.sendSafe(`✅ Đã BẬT tự thu hồi tin nhắn bot (${group.unsendDelay}s)!`, event.threadID, event.messageID); }
+    if (sub === "off") { group.autoUnsend = false; saveDB(); return api.sendSafe("🔕 Đã TẮT tự thu hồi tin nhắn bot!", event.threadID, event.messageID); }
+    if (event.messageReply) return api.unsendMessage(event.messageReply.messageID);
+    return api.sendSafe(`⏱️ Tự thu hồi: ${group.autoUnsend ? `BẬT (${group.unsendDelay || 60}s)` : "TẮT"}\n💡 Dùng: !unsend time <giây> | !unsend on/off | Reply + !unsend`, event.threadID, event.messageID);
+  },
     admin: async ({ api, event, args, isOwner, db }) => {
       const tid = event.threadID, mid = event.messageID, sub = (args[0] || "list").toLowerCase();
       db.config = db.config || {}; db.config.admins = db.config.admins || [];
