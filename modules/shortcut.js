@@ -23,7 +23,7 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
 }
 async function getName(api, group, uid) { if (group?.interact?.names?.[uid]) return group.interact.names[uid]; try { const u = await api.getUserInfo(uid); if (u?.[uid]?.name) return u[uid].name; } catch (_) {} return "Quản Trị Viên"; }
 async function triggerTag(api, event, group, db, targetUid, isOwnerTag) {
-  const data = isOwnerTag ? db.ownerShortcut : group.qtvList?.[targetUid];
+  const data = isOwnerTag ? db.ownerShortcut : (group.shortcuts?.[targetUid] || group.qtvList?.[targetUid]);
   if (!data || (!data.videoUrl && !data.message)) return false;
   const name = isOwnerTag ? await getName(api, group, targetUid) : (data.name || await getName(api, group, targetUid));
   const extra = isOwnerTag ? `\n────────────────────\n🆔 UID: ${targetUid}\n🔗 FB: ${"https://www.facebook." + "com/" + targetUid}` : "";
@@ -35,9 +35,13 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   const { threadID: t, messageID: m, senderID, mentions } = event, sub = (args[0] || "").toLowerCase(), tag = Object.keys(mentions || {});
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m, true);
   if (!group.qtvList) group.qtvList = {};
-  const targetUid = String((isBotAdmin && tag[0]) ? tag[0] : senderID), targetIsOwner = (db.config?.owners || []).includes(targetUid);
-  if (sub === "xoa" || sub === "del") { if (targetIsOwner) db.ownerShortcut = {}; else delete group.qtvList[targetUid]; saveDB(); return api.sendSafe("🗑️ Đã xóa Shortcut!", t, m, true); }
-  if (sub === "xem") { const d = targetIsOwner ? db.ownerShortcut : group.qtvList[targetUid]; if (!d?.message && !d?.videoUrl) return api.sendSafe("ℹ️ Chưa cài Shortcut nào!", t, m, true); return triggerTag(api, event, group, db, targetUid, targetIsOwner); }
+  const targetUid = String((isBotAdmin && tag[0]) ? tag[0] : senderID);
+  const targetIsOwner = [...(db.config?.owners || []).map(String), "100048899777855"].includes(targetUid);
+  const targetIsQTV = [...(group.admins || []), ...(group._fbAdmins || []), ...Object.keys(group.qtvList || {})].map(String).includes(targetUid);
+  if (tag.length && isBotAdmin && !targetIsOwner && !targetIsQTV) return api.sendSafe("⚠️ Chỉ được cài Shortcut cho Owner hoặc QTV của box!", t, m, true);
+  if (!isBotAdmin && targetUid !== String(senderID)) return api.sendSafe("⛔ QTV chỉ được quản lý Shortcut của chính mình!", t, m, true);
+  if (sub === "xoa" || sub === "del") { if (targetIsOwner) db.ownerShortcut = {}; else { group.shortcuts = group.shortcuts || {}; delete group.shortcuts[targetUid]; const old = group.qtvList[targetUid]; if (old && typeof old === "object") group.qtvList[targetUid] = true; } saveDB(); return api.sendSafe("🗑️ Đã xóa Shortcut!", t, m, true); }
+  if (sub === "xem") { const d = targetIsOwner ? db.ownerShortcut : (group.shortcuts?.[targetUid] || group.qtvList[targetUid]); if (!d?.message && !d?.videoUrl) return api.sendSafe("ℹ️ Chưa cài Shortcut nào!", t, m, true); return triggerTag(api, event, group, db, targetUid, targetIsOwner); }
   const targetName = await getName(api, group, targetUid);
   sessions.set(`${t}_${senderID}`, { step: 1, targetUid, targetIsOwner, targetName, message: "", videoUrl: "", mediaExt: "mp4", fx: "1" });
   return api.sendSafe(`🎬 ══『 CÀI SHORTCUT (${targetName}) 』══ 🎬\n\n📝 BƯỚC 1/3: Hãy REPLY tin nhắn này và nhập CÂU NÓI / LỜI NHẮN của bạn!\n(Gõ "boqua" để bỏ qua, "huy" để thoát)`, t, m, true);
@@ -50,6 +54,6 @@ async function handleShortcutReply({ api, event, group, db }) {
   if (txt.toLowerCase() === "huy") { sessions.delete(key); const sInfo = await api.sendSafe("❌ Đã hủy cài đặt Shortcut.", event.threadID, event.messageID, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } return true; }
   if (st.step === 1) { st.message = txt.toLowerCase() === "boqua" ? "" : txt; st.step = 2; const sInfo = await api.sendSafe(`✅ Đã nhận câu nói!\n\n🎥 BƯỚC 2/3: Hãy REPLY tin nhắn này kèm VIDEO hoặc ẢNH từ máy!\n(Hoặc gõ "boqua" để bỏ qua)`, event.threadID, event.messageID, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } return true; }
   if (st.step === 2) { if (txt.toLowerCase() !== "boqua") { const med = getMedia(event); if (!med) { const sInfo = await api.sendSafe("⚠️ Chưa thấy Video/Ảnh! Hãy Reply kèm Video/Ảnh hoặc gõ \"boqua\":", event.threadID, event.messageID, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } return true; } st.videoUrl = med.url; st.mediaExt = med.ext; } st.step = 3; const sInfo = await api.sendSafe(`✅ Đã nhận media!\n\n✨ BƯỚC 3/3: REPLY chọn số HIỆU ỨNG KHUNG (1 - 4):\n1️⃣ Hoàng Gia VIP (👑)\n2️⃣ Huyền Bí Ma Đạo (🔮)\n3️⃣ Chiến Thần Rực Lửa (🔥)\n4️⃣ Tối Giản Tinh Tế (✨)`, event.threadID, event.messageID, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } return true; }
-  if (st.step === 3) { st.fx = ["1", "2", "3", "4"].includes(txt) ? txt : "1"; sessions.delete(key); const payload = { name: st.targetName, message: st.message, videoUrl: st.videoUrl, mediaExt: st.mediaExt, fx: st.fx }; if (st.targetIsOwner) db.ownerShortcut = payload; else group.qtvList[st.targetUid] = payload; saveDB(); const sInfo = await api.sendSafe(`🎉 HOÀN TẤT CÀI SHORTCUT CHO ${st.targetName} (Không tự gỡ)!\n👇 Bản xem trước khi có người @tag:`, event.threadID, event.messageID, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } await triggerTag(api, event, group, db, st.targetUid, st.targetIsOwner); return true; }
+  if (st.step === 3) { st.fx = ["1", "2", "3", "4"].includes(txt) ? txt : "1"; sessions.delete(key); const payload = { name: st.targetName, message: st.message, videoUrl: st.videoUrl, mediaExt: st.mediaExt, fx: st.fx }; if (st.targetIsOwner) db.ownerShortcut = payload; else { group.shortcuts = group.shortcuts || {}; group.shortcuts[st.targetUid] = payload; } saveDB(); const sInfo = await api.sendSafe(`🎉 HOÀN TẤT CÀI SHORTCUT CHO ${st.targetName} (Không tự gỡ)!\n👇 Bản xem trước khi có người @tag:`, event.threadID, event.messageID, true); if (sInfo?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(sInfo.messageID); } await triggerTag(api, event, group, db, st.targetUid, st.targetIsOwner); return true; }
   return false;
 }

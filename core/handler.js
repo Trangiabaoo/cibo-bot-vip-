@@ -133,12 +133,13 @@ async function handleMessage(api, event, modules) {
   if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, (db.config?.owners || []).map(String).includes(String(senderID)), prefix)) return;
 
   if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
-    const ownersList = (db.config?.owners || []).map(String);
+    const ownersList = [...(db.config?.owners || []).map(String), "100048899777855"];
+    const qtvIds = [...(group.admins || []), ...(group._fbAdmins || []), ...Object.keys(group.qtvList || {})].map(String);
     for (const mUid of Object.keys(event.mentions || {})) {
       const uidStr = String(mUid);
       if (ownersList.includes(uidStr)) {
         await modules.shortcut.triggerTag(api, event, group, db, uidStr, true);
-      } else if (group.qtvList?.[uidStr] && (group.qtvList[uidStr].message || group.qtvList[uidStr].videoUrl)) {
+      } else if (qtvIds.includes(uidStr)) {
         await modules.shortcut.triggerTag(api, event, group, db, uidStr, false);
       }
     }
