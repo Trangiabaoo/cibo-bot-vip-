@@ -7,7 +7,7 @@ function startDashboard(modules) {
   const app = express();
   const db = getDB();
   const PORT = process.env.PORT || 3000;
-  const PIN = String(process.env.DASHBOARD_PIN || "");
+  const PIN = String(process.env.DASHBOARD_PIN || process.env.DASHBOARD_TOKEN || "");
   app.use(express.json({ limit: "5mb" }));
   app.use(express.static(path.join(__dirname, "public")));
 
