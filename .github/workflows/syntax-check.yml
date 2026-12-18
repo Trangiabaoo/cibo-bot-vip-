@@ -1,0 +1,26 @@
+name: JavaScript syntax check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ["codex/cibo-vip-safe-update-2026-12-18"]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --check "$file"
+          done < <(find . -path './node_modules' -prune -o -type f -name '*.js' -print0)
