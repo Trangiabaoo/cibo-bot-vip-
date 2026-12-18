@@ -26,7 +26,7 @@ function renderMain(isOwner, prefix, db) {
   const lines = list.map(c => `🔸 [${c.id}] ${c.name}`).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
   const fbLink = `https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr`;
-  const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
+  const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n📱 Zalo/SĐT: 0943157274\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
   return `╔═══『 CIBO BOT VIP 』═══╗\n⚜️ PEAK SUPREME EDITION ⚜️\n────────────────────\n${lines}\n────────────────────\n💡 Nhắn/Reply số (1-${list.length}) hoặc ${prefix}menu <số>\n⚙️ Prefix: ${prefix} | Không tự thu hồi\n────────────────────\n${footer}\n© CIBO BOT VIP • SUPREME`;
 }
 function renderSub(cat, prefix, db) {

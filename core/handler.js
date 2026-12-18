@@ -173,7 +173,7 @@ async function handleMessage(api, event, modules) {
   if (commandName === "owner") {
     let n = db.users?.["100048899777855"]?.name || "Bảo Trần";
     try { const u = await api.getUserInfo("100048899777855"); if (u?.["100048899777855"]?.name) n = u["100048899777855"].name; } catch {}
-    return api.sendSafe("👑 OWNER BOT: " + n + "\n🆔 UID: 100048899777855\n🔗 FB: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr Quyền: TỐI CAO", threadID, event.messageID);
+    return api.sendSafe("👑 OWNER BOT: " + n + "\n🆔 UID: 100048899777855\n🔗 FB: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr 📱 Zalo/SĐT: 0943157274\n👑 Quyền: TỐI CAO", threadID, event.messageID);
   }
   const findUid = async (a) => {
     if (event.messageReply?.senderID) return String(event.messageReply.senderID);
@@ -236,7 +236,12 @@ async function handleMessage(api, event, modules) {
     }
     return;
   }
-  if (/^[a-z0-9_]+$/i.test(commandName)) return api.sendSafe(`⚠️ Lệnh "${prefix}${commandName}" không tồn tại!\n👉 Gõ ${prefix}menu để xem danh sách lệnh.`, threadID, event.messageID);
+
+  if(commandName&&!/^[!?.,]+$/.test(commandName)){
+    const all=["owner","addqtv","delqtv","listqtv",...Object.values(modules).flatMap(m=>Object.keys(m.commands||{}))];
+    const h=all.find(c=>c.startsWith(commandName.slice(0,3))||commandName.startsWith(c.slice(0,3)));
+    return api.sendSafe(`⚠️ Lệnh "${prefix}${commandName}" không tồn tại!${h?`\n💡 Gợi ý: ${prefix}${h}`:""}\n👉 Gõ ${prefix}menu để xem lệnh.`,threadID,event.messageID);
+  }
 }
 
 async function handleEvent(api, event) {

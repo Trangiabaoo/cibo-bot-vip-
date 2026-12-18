@@ -32,6 +32,7 @@ async function handleRent({ api, event, args, prefix, isOwner, db }) {
   }
   if (!isOwner) return api.sendSafe("⛔ Chỉ Owner Tối Cao mới được quản lý thuê bot!", threadID, messageID);
 
+  if (sub === "nhac" || sub === "remind") { const n = await require("../core/rentReminder").checkRentReminders(api, true); return api.sendSafe(`⏳ Đã gửi nhắc nhở gia hạn tới ${n} box sắp hết hạn (<= 3 ngày)!`, threadID, messageID); }
   if (sub === "add") {
     const id = args[1], days = parseInt(args[2], 10);
     const renterName = args.slice(3).join(" ") || "Khách VIP";
