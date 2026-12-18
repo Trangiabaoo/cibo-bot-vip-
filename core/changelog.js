@@ -104,6 +104,24 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   if (!top || (!force && (top.sent === true || !top.id || db.config?.lastBroadcastId === top.id))) return 0;
   const rentalIds = Object.keys(db.rentals || {}).filter(id => Number(db.rentals[id]?.expireAt || 0) > Date.now());
   const ids = [...new Set([...Object.keys(db.groups || {}), ...rentalIds])];
+  if (typeof api.getThreadList === "function") {
+    try {
+      const rows = await new Promise(resolve => {
+        let settled = false;
+        const done = value => { if (!settled) { settled = true; resolve(value || []); } };
+        const ret = api.getThreadList(100, null, [], (err, list) => done(err ? [] : list));
+        if (ret && typeof ret.then === "function") ret.then(done).catch(() => done([]));
+        setTimeout(() => done([]), 6000);
+      });
+      for (const row of rows) {
+        const count = Array.isArray(row.participantIDs) ? row.participantIDs.length : Number(row.participantCount || 0);
+        if (row.isGroup === true || row.threadType === "GROUP" || count > 2) {
+          const tid = String(row.threadID || row.threadId || "");
+          if (/^\d+$/.test(tid) && !ids.includes(tid)) ids.push(tid);
+        }
+      }
+    } catch {}
+  }
   if (!ids.length) return 0;
   const p = db.config?.prefix || "!", img = await renderUpdatePoster(top, db, api).catch(() => null);
   const body = `👑 CẬP NHẬT CIBO BOT VIP (${top.ver})\n✨ Mới: ${top.feat || top.title}\n🛠️ Fix: ${top.fix}\n👉 Thử: ${(top.test || "!menu").replace(/^!/, p)}`;
