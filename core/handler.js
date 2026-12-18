@@ -94,10 +94,6 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
 
 async function handleMessage(api, event, modules) {
   const db = getDB();
-  if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
-    const p = db.groups?.[event.threadID]?.prefix || db.config?.prefix || "!";
-    if (await modules.menu.handleMenuReply(api, event, [...idsFrom(db.config?.owners), "100048899777855"].includes(String(event.senderID)), p, db)) return;
-  }
 
   const { threadID, senderID, body, isGroup } = event;
   if (!senderID || String(senderID) === String(global.BOT_STATUS?.botID)) return;
@@ -135,6 +131,11 @@ async function handleMessage(api, event, modules) {
 
   const text = (body || "").trim();
   if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
+  if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
+    const p = group.prefix || db.config?.prefix || "!";
+    const isOwnerMenu = [...idsFrom(db.config?.owners), "100048899777855"].includes(String(senderID));
+    if (await modules.menu.handleMenuReply(api, event, isOwnerMenu, p, db)) return;
+  }
 
   if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
