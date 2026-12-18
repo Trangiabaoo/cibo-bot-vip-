@@ -57,7 +57,7 @@ function fetchBuffer(url, depth = 0) {
 }
 
 async function downloadAvatar(thumbSrc) {
-  if (!thumbSrc || !/^https?:\/\//.test(thumbSrc) || (thumbSrc.includes("rsrc.php") || thumbSrc.includes("t1.30497-1"))) return null;
+  if (!thumbSrc || !/^https?:\/\//.test(thumbSrc)) return null;
   try {
     const buf = await fetchBuffer(thumbSrc);
     if (buf && buf.length > 800) {
@@ -68,6 +68,7 @@ async function downloadAvatar(thumbSrc) {
   return null;
 }
 const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
+const idsOf = v => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v) : []).map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
 const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
 
 async function buildBoxData({ api, ti, threadID, group, botID }) {
@@ -76,7 +77,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
   const idOf = a => String(a?.id || a?.userID || a || "").trim();
   const admins = new Set([
     ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
-    ...toArr(base.adminIDs).map(idOf), ...OWNER_IDS
+    ...idsOf(base.adminIDs), ...OWNER_IDS
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
   for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
@@ -84,7 +85,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
     uMap[id] = { name: u.name, thumb: t };
     if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
-  const rawSet = new Set([...(Array.isArray(base.participantIDs) ? base.participantIDs : []), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
+  const rawSet = new Set([...idsOf(base.participantIDs), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
   if (botID) rawSet.delete(String(botID));
   rawSet.delete("");
   const rawIDs = [...rawSet];
@@ -102,7 +103,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
           new Promise(res => setTimeout(() => res({}), 5000))
         ]);
         for (const [id, v] of Object.entries(inf || {})) {
-          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb].find(x => x && !x.includes("rsrc.php") && !x.includes("t1.30497-1")); const t = rawT || ("https://graph.facebook.com/" + id + "/picture?type=large");
+          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb, v?.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)); const t = rawT || ("https://graph.facebook.com/" + id + "/picture?type=large");
           uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
           if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
         }
@@ -263,7 +264,7 @@ function renderSquare(boxTitle, all, avMap, th) {
 }
 
 const POSTER_CACHE = new Map();
-const CACHE_TTL = 5 * 60 * 1000;
+const CACHE_TTL = 30 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
