@@ -54,7 +54,7 @@ function handle(error, source, api) {
       const ids = Array.isArray(raw)
         ? raw.map(x => String(x?.id || x?.userID || x || ""))
         : raw && typeof raw === "object" ? Object.keys(raw) : [];
-      for (const id of [...new Set(ids)].filter(x => /^\\d+$/.test(x))) {
+      for (const id of [...new Set(ids)].filter(x => /^\d+$/.test(x))) {
         try { api.sendMessage(safeMessage, id, () => {}); } catch (_) {}
       }
     }
