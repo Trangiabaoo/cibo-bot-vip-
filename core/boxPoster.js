@@ -271,25 +271,34 @@ function renderSquare(boxTitle, all, avMap, th) {
   return cv.toBuffer("image/png");
 }
 
-const POSTER_CACHE = new Map();
-const CACHE_TTL = 0;
+const AVATAR_CACHE = new Map();
+const AVATAR_CACHE_TTL = 10 * 60 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function getCachedAvatar(member) {
+  const cacheKey = member.id + "|" + member.thumb;
+  const old = AVATAR_CACHE.get(cacheKey);
+  if (old && Date.now() - old.ts < AVATAR_CACHE_TTL) return old.image;
+  const image = await downloadAvatar(member.thumb, member.id);
+  AVATAR_CACHE.set(cacheKey, { ts: Date.now(), image });
+  if (AVATAR_CACHE.size > 2000) {
+    const cutoff = Date.now() - AVATAR_CACHE_TTL;
+    for (const [key, value] of AVATAR_CACHE) if (value.ts < cutoff) AVATAR_CACHE.delete(key);
+    while (AVATAR_CACHE.size > 2000) AVATAR_CACHE.delete(AVATAR_CACHE.keys().next().value);
+  }
+  return image;
+}
 
 async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
   const th = THEMES[themeKey] || THEMES.neon;
-  const key = String(threadID || "default");
-  let cached = POSTER_CACHE.get(key);
-  if (!cached || Date.now() - cached.ts > CACHE_TTL) {
-    const { all, boxTitle } = await buildBoxData({ api, ti, threadID, group, botID });
-    const avMap = new Map();
-    for (let i = 0; i < all.length; i += 6) {
-      await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await downloadAvatar(m.thumb, m.id))));
-      if (i + 6 < all.length) await sleep(300);
-    }
-    cached = { ts: Date.now(), all, boxTitle, avMap };
-    POSTER_CACHE.set(key, cached);
+  // Always refresh the participant roster; cache only avatar downloads to keep box membership current.
+  const { all, boxTitle } = await buildBoxData({ api, ti, threadID, group, botID });
+  const avMap = new Map();
+  for (let i = 0; i < all.length; i += 6) {
+    await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await getCachedAvatar(m))));
+    if (i + 6 < all.length) await sleep(300);
   }
-  return mode === "doc" ? renderVertical(cached.boxTitle, cached.all, cached.avMap, th) : mode === "vuong" ? renderSquare(cached.boxTitle, cached.all, cached.avMap, th) : renderHorizontal(cached.boxTitle, cached.all, cached.avMap, th);
+  return mode === "doc" ? renderVertical(boxTitle, all, avMap, th) : mode === "vuong" ? renderSquare(boxTitle, all, avMap, th) : renderHorizontal(boxTitle, all, avMap, th);
 }
 
 module.exports = { renderBoxPoster, THEMES };
