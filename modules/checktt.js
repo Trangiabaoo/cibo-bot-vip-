@@ -76,7 +76,8 @@ async function locMembers(c) {
     else if (/^\d+$/.test(a)) nums.add(Number(a));
   }
   if (!nums.size) return api.sendSafe("⚠️ Vui lòng nhập số thứ tự hợp lệ!", t, mid);
-  const qtvs = new Set([...(group.qtvList || []), ...(group.admins || []), ...((inf?.adminIDs || []).map(x => String(x.id || x)))].map(String));
+  const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
+  const qtvs = new Set([...toArr(group.qtvList), ...toArr(group.admins), ...((inf?.adminIDs || []).map(x => String(x.id || x)))].map(String));
   const owners = new Set(["100048899777855", ...(db?.config?.owners || []).map(String), ...(db?.config?.admins || []).map(String)]);
   const kicked = [], skipped = [];
   for (const idx of [...nums].sort((a, b) => a - b)) {
