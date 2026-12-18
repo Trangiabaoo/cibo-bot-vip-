@@ -113,8 +113,8 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
 
   const all = rawIDs.map(id => ({
     id,
-    name: id === OWNER ? "Bảo Trần" : (cleanTxt(uMap[id]?.name || g.interact?.names?.[id] || g.members?.[id]?.name || db.users?.[id]?.name || base.nicknames?.[id]) || `TV_${id.slice(-4)}`),
-    isOwner: id === OWNER,
+    name: cleanTxt(uMap[id]?.name || g.interact?.names?.[id] || g.members?.[id]?.name || db.users?.[id]?.name || base.nicknames?.[id] || (OWNER_IDS.has(id) ? "Owner" : "")) || `TV_${id.slice(-4)}`,
+    isOwner: OWNER_IDS.has(id),
     isAdmin: admins.has(id),
     thumb: uMap[id]?.thumb || db.users[id]?.thumb || ""
   }));
