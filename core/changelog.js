@@ -89,7 +89,8 @@ async function renderUpdatePoster(item, db, api) {
   ctx.strokeStyle = "#facc15"; ctx.lineWidth = 4; ctx.strokeRect(22, 22, W - 44, H - 44);
   ctx.fillStyle = "rgba(15,23,42,0.88)"; ctx.fillRect(55, 58, 390, 724);
   ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2; ctx.strokeRect(55, 58, 390, 724);
-  const owner = await getOwnerProfile(db, api);\n  const av = owner.image;
+  const owner = await getOwnerProfile(db, api);
+  const av = owner.image;
   ctx.save(); ctx.beginPath(); ctx.arc(250, 235, 112, 0, Math.PI * 2); ctx.clip();
   if (av) ctx.drawImage(av, 138, 123, 224, 224); else { ctx.fillStyle = "#1e293b"; ctx.fillRect(138, 123, 224, 224); }
   ctx.restore();
