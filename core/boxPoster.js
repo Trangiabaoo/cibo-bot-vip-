@@ -11,11 +11,13 @@ const THEMES = {
 };
 
 async function fetchAvt(uid, thumb) {
-  const gUrl = `https://facebook.com{uid}/picture?width=320&height=320&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662`;
-  for (const u of [thumb, gUrl].filter(Boolean)) {
+  const g1 = "https://facebook.com" + uid + "/picture?width=512&height=512&access_token=6628568379%7Cc1e620fa708a1d5696fb991c1bde5662";
+  const g2 = "https://facebook.com" + uid + "/picture?type=large";
+  for (const u of [g1, thumb, g2].filter(Boolean)) {
     try {
       const res = await axios.get(u, { responseType: "arraybuffer", timeout: 8000, headers: { "User-Agent": "Mozilla/5.0" } });
-      if (res.data && res.data.length > 800) return await loadImage(Buffer.from(res.data));
+      const img = await loadImage(Buffer.from(res.data));
+      if (img && img.width > 20) return img;
     } catch {}
   }
   return null;
