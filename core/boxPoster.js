@@ -45,10 +45,14 @@ function fetchBuffer(url, depth = 0) {
         res.resume();
         return resolve(fetchBuffer(new URL(res.headers.location, url).toString(), depth + 1));
       }
-      if (res.statusCode !== 200) { res.resume(); return resolve(null); }
-      const chunks = [];
-      res.on("data", c => chunks.push(c));
-      res.on("end", () => resolve(Buffer.concat(chunks)));
+      if (res.statusCode !== 200 || !/^image\//i.test(String(res.headers["content-type"] || ""))) { res.resume(); return resolve(null); }
+      const chunks = []; let size = 0;
+      res.on("data", c => {
+        size += c.length;
+        if (size > 8 * 1024 * 1024) { req.destroy(); return; }
+        chunks.push(c);
+      });
+      res.on("end", () => resolve(size ? Buffer.concat(chunks) : null));
       res.on("error", () => resolve(null));
     });
     req.on("timeout", () => { req.destroy(); resolve(null); });
@@ -76,17 +80,24 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
     ...idsOf(base.adminIDs), ...OWNER_IDS
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
-  for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
-    const id = String(u.id || u.userID || ""); if (!/^\d+$/.test(id)) continue; const t = u.thumbSrc || u.profilePicture || u.imageSrc || u.avatar || "";
-    uMap[id] = { name: u.name || u.fullName, thumb: t };
-    if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
+  const infoRows = Array.isArray(base.userInfo) ? base.userInfo : (base.userInfo && typeof base.userInfo === "object" ? Object.entries(base.userInfo).map(([id, u]) => ({ id, ...(u || {}) })) : []);
+  for (const u of infoRows) {
+    const id = String(u.id || u.userID || ""); if (!/^\d+$/.test(id)) continue;
+    const t = [u.thumbSrc, u.profilePicture, u.imageSrc, u.avatar, u.thumb, u.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)) || "";
+    uMap[id] = { name: u.name || u.fullName || u.firstName, thumb: t };
+    if (t) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
   const rawSet = new Set([...idsOf(base.participantIDs), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
   if (botID) rawSet.delete(String(botID));
   rawSet.delete("");
   const rawIDs = [...rawSet];
 
-  const needInfo = rawIDs.filter(id => !uMap[id]?.thumb && !db.users[id]?.thumb);
+  // Refresh profile data for every participant with a missing/known-bad avatar URL.
+  // Existing valid URLs are retained to avoid unnecessary Messenger API calls.
+  const needInfo = rawIDs.filter(id => {
+    const t = uMap[id]?.thumb || db.users[id]?.thumb || "";
+    return !t || /rsrc\.php/i.test(t);
+  });
   if (needInfo.length > 0 && api?.getUserInfo) {
     for (let i = 0; i < needInfo.length; i += 20) {
       const batch = needInfo.slice(i, i + 20);
@@ -99,9 +110,10 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
           new Promise(res => setTimeout(() => res({}), 5000))
         ]);
         for (const [id, v] of Object.entries(inf || {})) {
-          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb, v?.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)); const t = rawT || ("https://graph.facebook.com/" + id + "/picture?type=large");
-          uMap[id] = { name: v?.name || uMap[id]?.name, thumb: t };
-          if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
+          const rawT = [v?.thumbSrc, v?.profilePicture, v?.imageSrc, v?.avatar, v?.thumb, v?.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x));
+          const t = rawT || uMap[id]?.thumb || db.users[id]?.thumb || ("https://graph.facebook.com/" + id + "/picture?type=large");
+          uMap[id] = { name: v?.name || v?.fullName || uMap[id]?.name, thumb: t };
+          if (t) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
         }
       } catch {}
     }
@@ -113,7 +125,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
     name: cleanTxt(uMap[id]?.name || g.interact?.names?.[id] || g.members?.[id]?.name || db.users?.[id]?.name || base.nicknames?.[id] || (OWNER_IDS.has(id) ? "Owner" : "")) || `TV_${id.slice(-4)}`,
     isOwner: OWNER_IDS.has(id),
     isAdmin: admins.has(id),
-    thumb: uMap[id]?.thumb || db.users[id]?.thumb || ""
+    thumb: uMap[id]?.thumb || db.users[id]?.thumb || (id ? "https://graph.facebook.com/" + id + "/picture?type=large" : "")
   }));
   const rawTitle = base.name || base.threadName || db.rentals?.[threadID]?.boxName || g.name || "";
   const boxTitle = cleanTxt(rawTitle) || `BOX ${threadID}`;
