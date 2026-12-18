@@ -3,6 +3,15 @@ const path = require("path");
 const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
 
+function idsFrom(value) {
+  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\\d+$/.test(x));
+  if (value && typeof value === "object") return Object.entries(value)
+    .filter(([, v]) => v !== false && v != null)
+    .map(([k, v]) => /^\\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
+    .filter(x => /^\\d+$/.test(x));
+  return [];
+}
+
 function loadModules() {
   const modules = {};
   const modDir = path.join(__dirname, "../modules");
@@ -39,12 +48,12 @@ function getInfoSafe(api, id) {
 async function getUserRole(api, threadID, senderID, isGroup, group) {
   const db = getDB();
   const sid = String(senderID);
-  if ([...(db.config?.owners||[]).map(String),"100048899777855"].includes(sid)) return "OWNER";
-  if ((db.config?.admins || []).map(String).includes(sid)) return "ADMIN_BOT";
+  if ([...idsFrom(db.config?.owners), "100048899777855"].includes(sid)) return "OWNER";
+  if (idsFrom(db.config?.admins).includes(sid)) return "ADMIN_BOT";
   if (!isGroup) return "MEMBER";
-  if (group?.qtvList?.[sid] || (group?.admins || []).map(String).includes(sid)) return "QTV_BOX";
+  if (idsFrom(group?.qtvList).includes(sid) || idsFrom(group?.admins).includes(sid)) return "QTV_BOX";
   if (group?._fbAdmins?.length && Date.now() - (group._fbAdminsTime || 0) < 300000) {
-    if (group._fbAdmins.includes(sid)) return "QTV_BOX";
+    if (idsFrom(group._fbAdmins).includes(sid)) return "QTV_BOX";
   }
   const extractAdmins = (t) => {
     if (!t) return [];
@@ -133,13 +142,10 @@ async function handleMessage(api, event, modules) {
   if (modules.menu?.handleMenuReply && await modules.menu.handleMenuReply(api, event, [...(db.config?.owners || []).map(String), "100048899777855"].includes(String(senderID)), prefix, db)) return;
 
   if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
-    const ownerIds = new Set([...(db.config?.owners || []).map(String), "100048899777855"]);
-    const asId = value => String(value?.id || value?.userID || value || "").trim();
+    const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const qtvIds = new Set([
-      ...(Array.isArray(group.admins) ? group.admins : Object.keys(group.admins || {})),
-      ...(Array.isArray(group._fbAdmins) ? group._fbAdmins : []),
-      ...Object.keys(group.qtvList || {})
-    ].map(asId).filter(id => /^\d+$/.test(id)));
+      ...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)
+    ]);
     for (const mentionId of Object.keys(event.mentions || {})) {
       const uid = String(mentionId).trim();
       if (!/^\d+$/.test(uid)) continue;
