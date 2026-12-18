@@ -51,7 +51,7 @@ async function go(c, m) {
 async function show({ api, event, group }, m) {
   const { threadID: t, messageID: mid, senderID: sid } = event;
   if (!group.interact) group.interact = { keys: keys(), users: {}, names: {} };
-  const inf = await names(api, t, group); const botId = String(api.getCurrentUserID()); (inf?.userInfo || []).forEach(u => { const uid = String(u.id); if (uid && uid !== botId && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
+  const inf = await names(api, t, group); const botId = String(api.getCurrentUserID()); (inf?.userInfo || []).forEach(u => { const uid = String(u.id || u.userID || ""); if (uid && uid !== botId && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
   const T = { day: "TƯƠNG TÁC NGÀY", week: "TƯƠNG TÁC TUẦN", month: "TƯƠNG TÁC THÁNG", all: "TƯƠNG TÁC TỔNG" };
   const l = Object.entries(group.interact.users).map(([id, s]) => ({ id, n: group.interact.names[id] || id, c: s[m] || 0 })).sort((a, b) => b.c - a.c);
   let msg = `📊 ══『 ${T[m]} 』══ 📊\n💬 Tổng: ${l.reduce((a, b) => a + b.c, 0)} tin\n────────────────────\n`;
@@ -65,11 +65,11 @@ async function prof({ api, event, group, role, db }) {
   if (!group.interact) group.interact = { keys: keys(), users: {}, names: {} };
   const uid = Object.keys(mentions || {})[0] || messageReply?.senderID || sid;
   const inf = await names(api, t, group);
-  const listIds = v => Array.isArray(v) ? v.map(x => String(x?.id || x)) : v && typeof v === "object" ? Object.keys(v).map(String) : [];
+  const listIds = v => Array.isArray(v) ? v.map(x => String(x?.id || x?.userID || x)) : v && typeof v === "object" ? Object.keys(v).map(String) : [];
   const ownerIds = new Set([...listIds(db?.config?.owners), ...(uid === String(event.senderID) && role === "OWNER" ? [uid] : [])]);
   const botAdmins = new Set([...listIds(db?.config?.admins), ...(uid === String(event.senderID) && role === "ADMIN_BOT" ? [uid] : [])]);
   const qtvs = new Set([...listIds(group.qtvList), ...(uid === String(event.senderID) && role === "QTV_BOX" ? [uid] : [])]);
-  const fbAdmins = new Set((inf?.adminIDs || []).map(a => String(a.id || a)));
+  const fbAdmins = new Set(listIds(inf?.adminIDs));
   const title = ownerIds.has(String(uid)) ? "Owner" : botAdmins.has(String(uid)) ? "Admin Bot" : qtvs.has(String(uid)) || fbAdmins.has(String(uid)) ? "Quản Trị Viên" : "Thành Viên";
   const st = group.interact.users[uid] || { day: 0, week: 0, month: 0, all: 0 };
   const rk = Object.entries(group.interact.users || {}).sort((a, b) => (b[1].all || 0) - (a[1].all || 0)).findIndex(([id]) => id === uid) + 1;
@@ -145,14 +145,14 @@ async function cancelReset({ api, event }) {
 }
 
 async function locMembers(c) {
-  const { api, event, args, group, db, isOwner, isAdminBot, isQtv } = c;
+  const { api, event, args, group, db, isOwner, isBotAdmin, isQtv } = c;
   const { threadID: t, messageID: mid } = event;
-  if (!isOwner && !isAdminBot && !isQtv) return api.sendSafe("⛔ Chỉ QTV Box, Admin Bot hoặc Owner mới dùng được lệnh lọc thành viên!", t, mid);
+  if (!isOwner && !isBotAdmin && !isQtv) return api.sendSafe("⛔ Chỉ QTV Box, Admin Bot hoặc Owner mới dùng được lệnh lọc thành viên!", t, mid);
   if (!args.length) return api.sendSafe("⚠️ Dùng: !loc 90 91 92 hoặc !loc 90-95 (theo số thứ tự bảng !checktt)", t, mid);
   if (!group.interact) group.interact = { users: {}, names: {} };
   const inf = await names(api, t, group);
   const botID = String(api.getCurrentUserID());
-  (inf?.userInfo || []).forEach(u => { const uid = String(u.id); if (uid && uid !== botID && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
+  (inf?.userInfo || []).forEach(u => { const uid = String(u.id || u.userID || ""); if (uid && uid !== botID && !group.interact.users[uid]) group.interact.users[uid] = { day: 0, week: 0, month: 0, all: 0 }; });
   const l = Object.entries(group.interact.users).map(([id, s]) => ({ id, n: group.interact.names[id] || id, c: s.all || 0 })).sort((a, b) => b.c - a.c);
   const nums = new Set();
   for (const a of args) {
