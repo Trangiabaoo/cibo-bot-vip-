@@ -61,7 +61,7 @@ function makeMenuPoster(isOwner, prefix, db) {
   const dir = path.join(__dirname, "../data/cache"); if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   const out = path.join(dir, `menu_${Date.now()}.png`); fs.writeFileSync(out, cv.toBuffer("image/png")); return out;
 }
-async function sendMenu(api, event, content, visual = false) {
+async function sendMenu(api, event, content, visual = false, isOwner = false, prefix = "!", db = null) {
   global.LAST_MENU_MSG = global.LAST_MENU_MSG || {};
   const oldId = global.LAST_MENU_MSG[event.threadID];
   if (oldId) {
@@ -88,7 +88,7 @@ async function openMenu(ctx) {
     const found = list.find(c => c.id === num);
     return sendMenu(api, event, renderSub(found, prefix, db));
   }
-  return sendMenu(api, event, renderMain(isOwner, prefix, db), true);
+  return sendMenu(api, event, renderMain(isOwner, prefix, db), true, isOwner, prefix, db);
 }
 async function handleMenuReply(api, event, isOwner, prefix, db) {
   const key = `${event.threadID}_${event.senderID}`;
@@ -105,7 +105,7 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
     text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
-  await sendMenu(api, event, text, choice === 0);
+  await sendMenu(api, event, text, choice === 0, isOwner, prefix, db);
   return true;
 }
 async function updateCmd(ctx) {
