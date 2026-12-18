@@ -173,7 +173,7 @@ async function handleMessage(api, event, modules) {
   if (commandName === "owner") {
     let n = db.users?.["100048899777855"]?.name || "Bảo Trần";
     try { const u = await api.getUserInfo("100048899777855"); if (u?.["100048899777855"]?.name) n = u["100048899777855"].name; } catch {}
-    return api.sendSafe("👑 OWNER BOT: " + n + "\n🆔 UID: 100048899777855\n🔗 FB: https://facebook.com Quyền: TỐI CAO", threadID, event.messageID);
+    return api.sendSafe("👑 OWNER BOT: " + n + "\n🆔 UID: 100048899777855\n🔗 FB: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr Quyền: TỐI CAO", threadID, event.messageID);
   }
   const findUid = async (a) => {
     if (event.messageReply?.senderID) return String(event.messageReply.senderID);
@@ -271,7 +271,7 @@ async function handleEvent(api, event) {
           try { const ui = await api.getUserInfo(uid); mName = ui?.[uid]?.name || "Thành viên mới"; } catch (_) { mName = "Thành viên mới"; }
         }
         if (owners.includes(uid)) {
-          const fbUrl = "https://facebook.com" + uid;
+          const fbUrl = "https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr" + uid;
           await api.sendSafe(`👑 ══『 NGHÊNH ĐÓN TỐI CAO 』══ 👑\n\n✨ Nhiệt liệt chào mừng Chủ Sở Hữu ${mName} đã giá lâm tại ${boxTitle}!\n🆔 UID: ${uid}\n🔗 Link FB: ${fbUrl}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • PEAK SUPREME`, threadID);
         } else {
           const ruleTxt = (group?.sec?.ruleOn && group?.sec?.rule && group.sec.rule !== "Chưa cài đặt nội quy nhóm.") ? `\n━━━━━━━━━━━━━━\n📜 NỘI QUY NHÓM:\n${group.sec.rule}` : "";
