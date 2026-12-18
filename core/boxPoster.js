@@ -43,7 +43,7 @@ function fetchBuffer(url, depth = 0) {
     }, res => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
-        return resolve(fetchBuffer(res.headers.location, depth + 1));
+        return resolve(fetchBuffer(new URL(res.headers.location, url).toString(), depth + 1));
       }
       if (res.statusCode !== 200) { res.resume(); return resolve(null); }
       const chunks = [];
@@ -81,8 +81,8 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
   for (const u of (Array.isArray(base.userInfo) ? base.userInfo : [])) {
-    const id = String(u.id), t = u.thumbSrc || "";
-    uMap[id] = { name: u.name, thumb: t };
+    const id = String(u.id || u.userID || ""); if (!/^\\d+$/.test(id)) continue; const t = u.thumbSrc || u.profilePicture || u.imageSrc || u.avatar || "";
+    uMap[id] = { name: u.name || u.fullName, thumb: t };
     if (t && !t.includes("rsrc.php")) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
   const rawSet = new Set([...idsOf(base.participantIDs), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
