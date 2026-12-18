@@ -15,15 +15,6 @@ async function ensureThreadInfo(api, ti, threadID, group, botID) {
   rawSet.delete("");
   const rawIDs = [...rawSet];
 
-  if (api && typeof api.getUserInfo === "function") {
-    for (let i = 0; i < rawIDs.length; i += 25) {
-      try {
-        const inf = await Promise.race([new Promise(r => api.getUserInfo(rawIDs.slice(i, i + 25), (e, d) => r(e ? {} : (d || {})))), new Promise(r => setTimeout(() => r({}), 4000))]);
-        for (const [id, v] of Object.entries(inf)) uMap[id] = { id, name: v?.name || uMap[id]?.name, thumbSrc: v?.thumbSrc || v?.thumb || uMap[id]?.thumbSrc || "" };
-      } catch {}
-    }
-  }
-
   const userInfo = rawIDs.map(id => ({
     id,
     name: id === OWNER ? "Bảo Trần" : (cleanTxt(uMap[id]?.name || g.interact?.names?.[id] || g.members?.[id]?.name || db.users?.[id]?.name) || `TV_${id.slice(-4)}`),

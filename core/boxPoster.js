@@ -319,13 +319,26 @@ function renderVertical(ti, all, avMap, th) {
   return cv.toBuffer("image/png");
 }
 
+const POSTER_CACHE = new Map();
+const CACHE_TTL = 6 * 60 * 60 * 1000;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
-  ti = await ensureThreadInfo(api, ti, threadID, group, botID);
   const th = THEMES[themeKey] || THEMES.neon;
-  const all = await collectAllMembers(api, ti);
-  const avMap = await loadAvatarsBatch(all);
-  if (mode === "doc") return renderVertical(ti, all, avMap, th);
-  return renderHorizontal(ti, all, avMap, th);
+  const key = String(threadID || "default");
+  let cached = POSTER_CACHE.get(key);
+  if (!cached || Date.now() - cached.ts > CACHE_TTL) {
+    ti = await ensureThreadInfo(api, ti, threadID, group, botID);
+    const { all, boxTitle } = await collectData({ api, ti, threadID, group, botID });
+    const avMap = new Map();
+    for (let i = 0; i < all.length; i += 5) {
+      await Promise.all(all.slice(i, i + 5).map(async m => avMap.set(m.id, await fetchRealAvatar(m.id, m.thumb))));
+      if (i + 5 < all.length) await sleep(350);
+    }
+    cached = { ts: Date.now(), all, boxTitle, avMap };
+    POSTER_CACHE.set(key, cached);
+  }
+  return mode === "doc" ? renderVertical(cached.boxTitle, cached.all, cached.avMap, th) : renderHorizontal(cached.boxTitle, cached.all, cached.avMap, th);
 }
 
 module.exports = { renderBoxPoster, THEMES };
