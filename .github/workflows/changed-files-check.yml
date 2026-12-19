@@ -27,6 +27,9 @@ jobs:
           node --check modules/poll.js
           node --check modules/warnings.js
           node --check core/boxInsights.js
+          node --check core/boxBackup.js
+          node --check scripts/test-box-backup.js
+          node scripts/test-box-backup.js
           node --check modules/insights.js
           node --check scripts/test-box-insights.js
           node --check scripts/test-audit-integrity.js
