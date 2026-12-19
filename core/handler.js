@@ -34,20 +34,35 @@ function ensureBotNickname(api, threadID) {
   } catch (err) { done(err); }
 }
 function extractThreadAdminIds(info) {
-  if (!info) return [];
+  if (!info || typeof info !== "object") return [];
   const out = [];
   const add = value => {
-    const id = String(value?.id || value?.userID || value?.userFbId || value || "").trim();
+    const id = String(value?.id || value?.userID || value?.userFbId || value?.uid || value || "").trim();
     if (/^\d{6,}$/.test(id)) out.push(id);
   };
-  if (Array.isArray(info.adminIDs)) info.adminIDs.forEach(add);
-  else if (info.adminIDs && typeof info.adminIDs === "object") Object.keys(info.adminIDs).forEach(add);
-  if (Array.isArray(info.admin_ids)) info.admin_ids.forEach(add);
-  if (Array.isArray(info.threadAdmins)) info.threadAdmins.forEach(add);
-  for (const user of (info.userInfo || [])) {
-    if (user?.isAdmin || user?.admin || user?.type === "ADMIN") add(user);
+  const addField = value => {
+    if (Array.isArray(value)) value.forEach(add);
+    else if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) {
+        if (/^\d{6,}$/.test(key) && item !== false && item != null) out.push(key);
+        else add(item);
+      }
+    }
+  };
+  addField(info.adminIDs);
+  addField(info.admin_ids);
+  addField(info.threadAdmins);
+  for (const user of (Array.isArray(info.userInfo) ? info.userInfo : [])) {
+    if (user?.isAdmin === true || user?.admin === true || user?.type === "ADMIN") add(user);
   }
   return [...new Set(out)];
+}
+function hasThreadAdminMetadata(info) {
+  if (!info || typeof info !== "object") return false;
+  if (["adminIDs", "admin_ids", "threadAdmins"].some(key => Object.prototype.hasOwnProperty.call(info, key))) return true;
+  return Array.isArray(info.userInfo) && info.userInfo.some(user =>
+    user && (Object.prototype.hasOwnProperty.call(user, "isAdmin") ||
+      Object.prototype.hasOwnProperty.call(user, "admin") || user.type === "ADMIN"));
 }
 
 function loadModules() {
@@ -91,40 +106,34 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
   if ([...idsFrom(db.config?.owners), "100048899777855"].includes(sid)) return "OWNER";
   if (idsFrom(db.config?.admins).includes(sid)) return "ADMIN_BOT";
   if (!isGroup) return "MEMBER";
+
+  // Bot-level QTV grants remain separate from Messenger's live admin role.
   if (idsFrom(group?.qtvList).includes(sid) || idsFrom(group?.admins).includes(sid)) return "QTV_BOX";
-  if (group?._fbAdmins?.length && Date.now() - (group._fbAdminsTime || 0) < 300000) {
-    if (idsFrom(group._fbAdmins).includes(sid)) return "QTV_BOX";
-  }
-  const extractAdmins = (t) => {
-    if (!t) return [];
-    let raw = [];
-    if (Array.isArray(t.adminIDs)) raw.push(...t.adminIDs);
-    else if (t.adminIDs && typeof t.adminIDs === "object") raw.push(...Object.keys(t.adminIDs));
-    if (Array.isArray(t.admin_ids)) raw.push(...t.admin_ids);
-    if (Array.isArray(t.threadAdmins)) raw.push(...t.threadAdmins);
-    const uAdmin = (t.userInfo || []).filter(u => u?.isAdmin || u?.admin || u?.type === "ADMIN").map(u => String(u.id || u.userID));
-    return [...new Set([...raw.map(a => String(a?.id || a?.userID || a)), ...uAdmin])].filter(x => x && x !== "undefined" && x !== "[object Object]");
-  };
-  const ti = await getInfoSafe(api, threadID);
-  if (ti && !ti.adminIDs?.length && typeof api.getThreadList === "function") {
+
+  const cacheFresh = Array.isArray(group?._fbAdmins) &&
+    Date.now() - Number(group?._fbAdminsTime || 0) < 30000;
+  if (cacheFresh) return group._fbAdmins.includes(sid) ? "QTV_BOX" : "MEMBER";
+
+  // Only trust admin metadata returned for this exact thread. Never inherit
+  // parent/community admins, and never turn a stale cached role into a grant.
+  let info = await getInfoSafe(api, threadID);
+  if (info && !hasThreadAdminMetadata(info) && typeof api.getThreadList === "function") {
     try {
-      const list = await new Promise(r => api.getThreadList(20, null, [], (e, l) => r(e ? [] : l)));
-      const found = (list || []).find(x => String(x.threadID) === String(threadID) || String(x.threadID) === String(ti.parentThreadID || ti.communityThreadID));
-      if (found?.adminIDs?.length) ti.adminIDs = found.adminIDs;
+      const list = await new Promise(resolve => api.getThreadList(50, null, [], (err, rows) => resolve(err ? [] : rows)));
+      const found = (list || []).find(item => String(item?.threadID || item?.threadId || "") === String(threadID));
+      if (found && hasThreadAdminMetadata(found)) info = found;
     } catch (_) {}
   }
-  let allIds = extractAdmins(ti);
-  const parentId = ti?.parentThreadID || ti?.communityThreadID || ti?.folderId;
-  if (parentId) {
-    const pti = await getInfoSafe(api, parentId);
-    allIds = [...new Set([...allIds, ...extractAdmins(pti)])];
-  }
-  if (group && allIds.length > 0) {
-    // Cache current Messenger admins separately; do not persist temporary roles.
-    group._fbAdmins = allIds;
+  if (info && hasThreadAdminMetadata(info)) {
+    group._fbAdmins = extractThreadAdminIds(info);
     group._fbAdminsTime = Date.now();
+    return group._fbAdmins.includes(sid) ? "QTV_BOX" : "MEMBER";
   }
-  return allIds.includes(sid) ? "QTV_BOX" : "MEMBER";
+  // Metadata unavailable: fail closed for automatic Messenger-admin detection.
+  // Manual QTV Bot grants above remain usable.
+  group._fbAdmins = [];
+  group._fbAdminsTime = Date.now();
+  return "MEMBER";
 }
 
 async function handleMessage(api, event, modules) {
@@ -166,16 +175,16 @@ async function handleMessage(api, event, modules) {
     // so the first tag of a real Facebook admin could be ignored.
     if (mentioned.length) {
       const threadInfo = await getInfoSafe(api, threadID);
-      const freshAdmins = extractThreadAdminIds(threadInfo);
-      if (freshAdmins.length) {
-        // Live Messenger admin status must not become a permanent QTV grant.
-        group._fbAdmins = freshAdmins;
+      if (threadInfo && hasThreadAdminMetadata(threadInfo)) {
+        // Refresh only from this exact box; an empty authoritative list clears old roles.
+        group._fbAdmins = extractThreadAdminIds(threadInfo);
         group._fbAdminsTime = Date.now();
       }
     }
 
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
-    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
+    const liveAdmins = Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : [];
+    const qtvIds = new Set([...idsFrom(group.admins), ...liveAdmins, ...idsFrom(group.qtvList)]);
     if (process.env.DEBUG_SHORTCUT_TAG === "1") {
       console.log("[SHORTCUT TAG]", JSON.stringify({
         threadID: String(threadID),
@@ -307,7 +316,8 @@ async function handleMessage(api, event, modules) {
   }
 
   const selfCmds = ["bal", "money", "sodu", "profile", "info", "myinfo", "uid", "id", "owner"];
-  if (group.botEnabled === false && !isStaff && !selfCmds.includes(commandName)) {
+  const eventParticipationAllowed = commandName === "event" && group.event?.status === "open";
+  if (group.botEnabled === false && !isStaff && !selfCmds.includes(commandName) && !eventParticipationAllowed) {
     return api.sendSafe(`🔒 Bot đang TẠM KHÓA với thành viên. QTV mở lại bằng: ${prefix}bot on`, threadID, event.messageID);
   }
 
