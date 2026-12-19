@@ -45,6 +45,20 @@ async function handlePoll({ api, event, args, prefix, group, isStaff }) {
     if (question.length > 140 || parts.some(x => x.length > 70)) return api.sendSafe("⚠️ Câu hỏi tối đa 140 ký tự; mỗi lựa chọn tối đa 70 ký tự.", threadID, messageID);
     const unique = new Set(parts.map(x => x.toLocaleLowerCase("vi")));
     if (unique.size !== parts.length) return api.sendSafe("⚠️ Các lựa chọn không được trùng nhau.", threadID, messageID);
+    if (group.poll?.status === "closed") {
+      const archived = group.poll;
+      const counts = archived.options.map(() => 0);
+      for (const choice of Object.values(archived.votes || {})) {
+        if (Number.isInteger(choice) && counts[choice] !== undefined) counts[choice]++;
+      }
+      if (!Array.isArray(group.pollHistory)) group.pollHistory = [];
+      group.pollHistory.push({
+        id: archived.id, question: archived.question, options: archived.options,
+        counts, total: Object.values(archived.votes || {}).length,
+        createdAt: archived.createdAt, closedAt: archived.closedAt || Date.now()
+      });
+      group.pollHistory = group.pollHistory.slice(-10);
+    }
     group.poll = {
       id: String(Date.now()),
       question,
@@ -56,6 +70,16 @@ async function handlePoll({ api, event, args, prefix, group, isStaff }) {
     };
     saveDB();
     return api.sendSafe(`🗳️ ĐÃ TẠO BÌNH CHỌN\n❓ ${question}\n━━━━━━━━━━━━━━━━━━\n${parts.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n━━━━━━━━━━━━━━━━━━\n👉 Bình chọn: ${prefix}poll vote <số hoặc lựa chọn>\n📊 Xem kết quả: ${prefix}poll results\n🔒 Mỗi người có một phiếu và có thể đổi lựa chọn.`, threadID, messageID);
+  }
+
+  if (sub === "history" || sub === "lichsu") {
+    const history = Array.isArray(group.pollHistory) ? group.pollHistory.slice(-5).reverse() : [];
+    if (!history.length) return api.sendSafe("📭 Box chưa có lịch sử bình chọn đã lưu.", threadID, messageID);
+    const lines = history.map((item, i) => {
+      const result = (item.options || []).map((option, index) => `${index + 1}. ${option}: ${item.counts?.[index] || 0}`).join(" | ");
+      return `${i + 1}. ${item.question}\n   ${result}\n   Tổng: ${item.total || 0} phiếu`;
+    });
+    return api.sendSafe("📚 LỊCH SỬ BÌNH CHỌN (5 GẦN NHẤT)\n━━━━━━━━━━━━━━━━━━\n" + lines.join("\n\n"), threadID, messageID);
   }
 
   const poll = activePoll(group);
@@ -93,6 +117,6 @@ module.exports = {
   name: "poll",
   title: "Bình Chọn Nhóm",
   description: "Tạo bình chọn riêng từng box, một phiếu mỗi người, được đổi lựa chọn và lưu qua khởi động lại.",
-  usage: ["!poll create <câu hỏi> | <A> | <B>", "!poll vote <số>", "!poll results", "!poll close"],
+  usage: ["!poll create <câu hỏi> | <A> | <B>", "!poll vote <số>", "!poll results", "!poll close", "!poll history"],
   commands: { poll: handlePoll }
 };
