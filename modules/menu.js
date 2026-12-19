@@ -181,13 +181,13 @@ function renderSub(cat, prefix, db) {
     return "┃ ✦ " + String(i + 1).padStart(2, "0") + "  " + command.replace(/^!/, prefix) + (hint ? "  •  " + hint : "");
   }).join("\n");
   const note = cat.note ? "\n┃ ✧ GHI CHÚ: " + cat.note.replace(/!([a-z])/gi, prefix + "$1") : "";
-  return "✦ C I B O  B O T  V I P  •  C O M M A N D S ✦\\n" +
-    "  " + String(cat.id).padStart(2, "0") + "  /  " + cat.name + "\\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\\n" +
-    cmds + note + "\\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\\n" +
-    "› 0  •  Quay lại trang chủ\\n" +
-    "› " + prefix + "menu tim <từ khóa>  •  Tìm lệnh\\n" +
+  return "✦ C I B O  B O T  V I P  •  C O M M A N D S ✦\n" +
+    "  " + String(cat.id).padStart(2, "0") + "  /  " + cat.name + "\n" +
+    "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    cmds + note + "\n" +
+    "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    "› 0  •  Quay lại trang chủ\n" +
+    "› " + prefix + "menu tim <từ khóa>  •  Tìm lệnh\n" +
     "✧ P E A K  S U P R E M E ✧";
 }
 function makeMenuPoster(isOwner, prefix, db) {
