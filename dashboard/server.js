@@ -10,7 +10,7 @@ function startDashboard() {
   const PORT = process.env.PORT || 3000;
   const PIN = String(process.env.DASHBOARD_PIN || process.env.DASHBOARD_TOKEN || "");
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "5mb" }));
+  app.use(express.json({ limit: "2mb", strict: true }));
   app.use(express.static(path.join(__dirname, "public")));
 
   const sameSecret = (a, b) => {
@@ -18,10 +18,35 @@ function startDashboard() {
     const y = Buffer.from(String(b || ""));
     return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
   };
+  const authFailures = new Map();
+  const AUTH_WINDOW_MS = 15 * 60 * 1000;
+  const AUTH_MAX_FAILURES = 10;
   const auth = (req, res, next) => {
     if (!PIN) return res.status(503).json({ error: "Dashboard chưa được cấu hình DASHBOARD_PIN." });
-    if (!sameSecret(req.headers["x-pin"], PIN)) return res.status(401).json({ error: "Sai mã PIN Owner!" });
+    const key = String(req.ip || req.socket?.remoteAddress || "unknown");
+    const now = Date.now();
+    const recent = (authFailures.get(key) || []).filter(at => now - at < AUTH_WINDOW_MS);
+    if (recent.length >= AUTH_MAX_FAILURES) {
+      res.set("Retry-After", String(Math.ceil((AUTH_WINDOW_MS - (now - recent[0])) / 1000)));
+      return res.status(429).json({ error: "Quá nhiều lần xác thực thất bại. Hãy thử lại sau." });
+    }
+    if (!sameSecret(req.headers["x-pin"], PIN)) {
+      recent.push(now);
+      authFailures.set(key, recent);
+      return res.status(401).json({ error: "Sai mã PIN Owner!" });
+    }
+    authFailures.delete(key);
     return next();
+  };
+  const recordDashboardAudit = (action, threadID, outcome) => {
+    db.adminAudit = Array.isArray(db.adminAudit) ? db.adminAudit : [];
+    db.adminAudit.unshift({
+      at: new Date().toISOString(),
+      action: String(action).slice(0, 40),
+      threadID: String(threadID || "").slice(0, 30),
+      outcome: String(outcome).slice(0, 30)
+    });
+    db.adminAudit = db.adminAudit.slice(0, 200);
   };
   const validId = id => /^\d{5,30}$/.test(String(id || ""));
   const isRecord = value => value && typeof value === "object" && !Array.isArray(value);
@@ -112,9 +137,14 @@ function startDashboard() {
     }
     const { validateBoxBackup } = require("../core/boxBackup");
     const checked = validateBoxBackup(req.body, threadID);
-    if (!checked.valid) return res.status(400).json({ error: "Backup không hợp lệ: " + checked.reason });
+    if (!checked.valid) {
+      recordDashboardAudit("box_restore", threadID, "rejected_" + checked.reason);
+      saveDB();
+      return res.status(400).json({ error: "Backup không hợp lệ: " + checked.reason });
+    }
     // Replace only the requested box. All other group records remain untouched.
     db.groups[threadID] = checked.group;
+    recordDashboardAudit("box_restore", threadID, "success");
     saveDB();
     return res.json({ ok: true, threadID, message: "Đã khôi phục riêng box; dữ liệu box khác không bị thay đổi." });
   });
