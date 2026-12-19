@@ -1,4 +1,5 @@
 const { getDB } = require("./database");
+const OWNER_ID = "100048899777855";
 const norm = s => String(s || "").normalize("NFKC").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
 function getThreadInfo(api, threadID) {
@@ -47,14 +48,20 @@ async function normalizeMentions(api, event, group, prefix) {
     const key = id + "|" + norm(name), old = candidates.get(key);
     if (!old || priority < old.priority) candidates.set(key, { id, name: String(name), priority });
   };
+  let pIDs = null;
   if (event.isGroup) {
     const ti = await getThreadInfo(api, event.threadID);
-    for (const u of toRows(ti?.userInfo)) add(u.id || u.userID || u.userFbId, u.name || u.fullName, 1);
-    for (const [id, name] of Object.entries(ti?.nicknames || {})) add(id, name, 0);
+    if (Array.isArray(ti?.participantIDs)) pIDs = new Set(ti.participantIDs.map(String));
+    else if (Array.isArray(group?.participantIDs)) pIDs = new Set(group.participantIDs.map(String));
+    for (const u of toRows(ti?.userInfo)) {
+      const id = String(u.id || u.userID || u.userFbId || "");
+      if (!pIDs || pIDs.has(id)) add(id, u.name || u.fullName, 1);
+    }
+    for (const [id, name] of Object.entries(ti?.nicknames || {})) if (!pIDs || pIDs.has(String(id))) add(id, name, 0);
   }
-  for (const [id, name] of Object.entries(group?.nicknames || {})) add(id, name, 0);
-  for (const [id, name] of Object.entries(group?.interact?.names || {})) add(id, name, 2);
-  for (const [id, user] of Object.entries(db.users || {})) add(id, user?.name, 3);
+  for (const [id, name] of Object.entries(group?.nicknames || {})) if (!pIDs || pIDs.has(String(id))) add(id, name, 0);
+  for (const [id, name] of Object.entries(group?.interact?.names || {})) if (!pIDs || pIDs.has(String(id))) add(id, name, 2);
+  if (pIDs) for (const [id, user] of Object.entries(db.users || {})) if (pIDs.has(String(id))) add(id, user?.name, 3);
 
   const all = [...candidates.values()];
   let exact = all.filter(item => norm(item.name) === q);
@@ -71,10 +78,12 @@ async function normalizeMentions(api, event, group, prefix) {
       exact = prefixHits.filter(item => norm(item.name) === norm(rawName));
     }
   }
-  const pool = exact.length ? exact : all.filter(item => {
+  let pool = exact.length ? exact : all.filter(item => {
     const name = norm(item.name);
     return name && (name.startsWith(q) || q.startsWith(name));
   });
+  const isPunish = /^!(kick|ban|mute|warn|delqtv)\b/i.test(body);
+  if (isPunish) pool = pool.filter(item => item.id !== OWNER_ID);
   const uniqueIds = [...new Set(pool.map(item => item.id))];
   if (uniqueIds.length > 1) {
     event.mentionAmbiguous = { query: rawName, candidates: pool.slice(0, 8).map(item => ({ id: item.id, name: item.name })) };
