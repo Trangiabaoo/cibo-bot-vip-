@@ -30,7 +30,7 @@ function extractThreadAdminIds(info) {
       else if (Array.isArray(value.nodes)) value.nodes.forEach(add);
       else {
         for (const [key, item] of Object.entries(value)) {
-          if (/^\d{6,}$/.test(key) && item !== false && item != null) out.add(key);
+          if (item !== false && item != null) add(key);
           else if (item !== false && item != null) add(item);
         }
       }
