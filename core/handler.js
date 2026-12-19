@@ -370,9 +370,13 @@ async function handleEvent(api, event) {
         } else {
           const ruleTxt = (group?.sec?.ruleOn && group?.sec?.rule && group.sec.rule !== "Chưa cài đặt nội quy nhóm.") ? `\n━━━━━━━━━━━━━━\n📜 NỘI QUY NHÓM:\n${group.sec.rule}` : "";
           const welcomeText = String(group.welcomeMsg || "Chào mừng {name} đã gia nhập {boxName}!").replace(/\{name\}/gi, mName).replace(/\{boxName\}/gi, boxTitle);
-          const fbUrl = `https://www.facebook.com/profile.php?id=${encodeURIComponent(uid)}`;
+          // Keep the welcome greeting separate from the newcomer introduction request.
           await api.sendSafe(
-            `🎉 ══『 THÀNH VIÊN MỚI 』══ 🎉\n\n${welcomeText}\n\n👤 TÀI KHOẢN: ${mName}\n🔗 FACEBOOK: ${fbUrl}\n\n📌 VUI LÒNG HOÀN THIỆN THÔNG TIN:\n1️⃣ ĐỔI BIỆT DANH theo quy định của box.\n2️⃣ TỰ GIỚI THIỆU: tên gọi, năm sinh và đôi lời về bản thân.\n3️⃣ SHOW ACC: chia sẻ tài khoản Facebook để mọi người tiện kết bạn.\n\n✨ Hãy chủ động thực hiện để mọi người dễ làm quen nhé!${ruleTxt}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • WELCOME SYSTEM`,
+            `🎉 ══『 CHÀO MỪNG THÀNH VIÊN MỚI 』══ 🎉\n\n${welcomeText}\n\n👤 ${mName}\n🏠 BOX: ${boxTitle}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • WELCOME`,
+            threadID
+          );
+          await api.sendSafe(
+            `📋 ══『 HƯỚNG DẪN THÀNH VIÊN MỚI 』══ 📋\n\n1️⃣ ĐỔI BIỆT DANH theo quy định của box.\n2️⃣ GIỚI THIỆU: tên gọi, năm sinh và đôi lời về bản thân.\n3️⃣ SHOW ACC LIÊN QUÂN: chia sẻ thông tin/tài khoản game Liên Quân để mọi người tiện kết bạn, giao lưu.\n\n⛔ Không yêu cầu show tài khoản Facebook.\n✨ Cảm ơn bạn đã phối hợp! ${ruleTxt}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • NEW MEMBER GUIDE`,
             threadID
           );
         }
