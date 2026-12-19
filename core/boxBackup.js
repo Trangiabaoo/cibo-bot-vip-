@@ -4,7 +4,7 @@ const FORMAT = "cibo-box-backup";
 const VERSION = 1;
 
 function cloneJson(value) {
-  return JSON.parse(JSON.stringify(value));
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
 function stableStringify(value) {
