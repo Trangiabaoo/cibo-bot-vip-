@@ -33,6 +33,11 @@ const defaultData = {
 
 let db = JSON.parse(JSON.stringify(defaultData));
 let isDirty = false;
+let remoteDirty = false;
+let remoteWriteBlocked = false;
+let remoteWriteErrorLogged = false;
+let remoteRetryAfter = 0;
+let remoteFailureCount = 0;
 
 async function initDatabase() {
     try {
@@ -50,7 +55,16 @@ async function initDatabase() {
             }
         }
     } catch (err) {
-        console.error("[DATABASE] Lỗi tải dữ liệu:", err.message);
+        const status = Number(err.response?.status || 0);
+        if (status === 401 || status === 403) {
+            remoteWriteBlocked = true;
+            if (!remoteWriteErrorLogged) {
+                console.error("[DATABASE] JSONBin từ chối quyền đọc (HTTP " + status + "). Tiếp tục dùng bản sao cục bộ; kiểm tra JSONBIN_KEY và quyền của Bin.");
+                remoteWriteErrorLogged = true;
+            }
+        } else {
+            console.error("[DATABASE] Lỗi tải dữ liệu:", err.message);
+        }
     }
 
     if (process.env.OWNER_UID) {
@@ -62,28 +76,56 @@ async function initDatabase() {
 
 let isSaving = false;
 setInterval(async () => {
-    if (!isDirty || isSaving) return;
+    const hasRemote = !!(process.env.JSONBIN_ID && process.env.JSONBIN_KEY);
+    if ((!isDirty && (!remoteDirty || !hasRemote || remoteWriteBlocked || Date.now() < remoteRetryAfter)) || isSaving) return;
     isSaving = true;
-    isDirty = false;
     const tempFile = DB_FILE + ".tmp";
     try {
         const snapshot = JSON.stringify(db, null, 2);
-        fs.writeFileSync(tempFile, snapshot, "utf8");
-        fs.renameSync(tempFile, DB_FILE);
-        if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
+        // Always persist locally first; cloud permission failures must not block local writes.
+        if (isDirty) {
+            fs.writeFileSync(tempFile, snapshot, "utf8");
+            fs.renameSync(tempFile, DB_FILE);
+            isDirty = false;
+        }
+        if (remoteDirty && hasRemote && !remoteWriteBlocked && Date.now() >= remoteRetryAfter) {
             await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, JSON.parse(snapshot), {
-                headers: { "Content-Type": "application/json", "X-Master-Key": process.env.JSONBIN_KEY }
+                headers: { "Content-Type": "application/json", "X-Master-Key": process.env.JSONBIN_KEY },
+                timeout: 15000
             });
+            remoteDirty = false;
+            remoteFailureCount = 0;
+            remoteRetryAfter = 0;
         }
     } catch (err) {
-        isDirty = true;
-        console.error("[DATABASE] Lỗi lưu tự động; sẽ thử lại:", err.message);
+        const status = Number(err.response?.status || 0);
+        if (err.response || err.request) {
+            remoteDirty = true;
+            if (status === 401 || status === 403) {
+                remoteWriteBlocked = true;
+                if (!remoteWriteErrorLogged) {
+                    console.error("[DATABASE] JSONBin từ chối quyền ghi (HTTP " + status + "). Bản cục bộ vẫn được lưu; tạm dừng ghi cloud đến lần khởi động tiếp theo. Kiểm tra JSONBIN_KEY và quyền ghi của Bin.");
+                    remoteWriteErrorLogged = true;
+                }
+            } else {
+                remoteFailureCount = Math.min(remoteFailureCount + 1, 8);
+                remoteRetryAfter = Date.now() + Math.min(30000 * (2 ** (remoteFailureCount - 1)), 30 * 60 * 1000);
+                console.error("[DATABASE] Lỗi đồng bộ cloud" + (status ? " (HTTP " + status + ")" : "") + "; sẽ thử lại sau " + Math.round((remoteRetryAfter - Date.now()) / 1000) + " giây.");
+            }
+        } else {
+            isDirty = true;
+            console.error("[DATABASE] Lỗi ghi bản sao cục bộ:", err.message);
+        }
+        try { if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile); } catch (_) {}
     } finally {
         isSaving = false;
     }
 }, 5000);
 
-function saveDB() { isDirty = true; }
+function saveDB() {
+    isDirty = true;
+    if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) remoteDirty = true;
+}
 
 function addLog(type, message) {
     const time = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
