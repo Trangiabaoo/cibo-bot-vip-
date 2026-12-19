@@ -111,7 +111,7 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
   if (idsFrom(group?.qtvList).includes(sid) || idsFrom(group?.admins).includes(sid)) return "QTV_BOX";
 
   const cacheFresh = Array.isArray(group?._fbAdmins) &&
-    Date.now() - Number(group?._fbAdminsTime || 0) < 60000;
+    Date.now() - Number(group?._fbAdminsTime || 0) < 30000;
   if (cacheFresh) return group._fbAdmins.includes(sid) ? "QTV_BOX" : "MEMBER";
 
   // Only trust admin metadata returned for this exact thread. Never inherit
@@ -183,7 +183,7 @@ async function handleMessage(api, event, modules) {
     }
 
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
-    const liveAdmins = Date.now() - Number(group._fbAdminsTime || 0) < 60000 ? idsFrom(group._fbAdmins) : [];
+    const liveAdmins = Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : [];
     const qtvIds = new Set([...idsFrom(group.admins), ...liveAdmins, ...idsFrom(group.qtvList)]);
     if (process.env.DEBUG_SHORTCUT_TAG === "1") {
       console.log("[SHORTCUT TAG]", JSON.stringify({
