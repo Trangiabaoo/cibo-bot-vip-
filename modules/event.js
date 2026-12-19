@@ -173,7 +173,7 @@ async function startWizard({ api, event, group, isStaff }) {
   if (activeEvent(group)) return api.sendSafe("⚠️ Box đang có event mở. Hãy kết thúc hoặc hủy trước.", threadID, messageID);
   group.eventDraft = { ownerId: String(senderID), step: 0, answers: [], startedAt: Date.now() };
   saveDB();
-  return api.sendSafe("🎉 **BẮT ĐẦU TẠO EVENT**\nBot sẽ hỏi từng mục. Bạn chỉ cần REPLY tin nhắn của bot.\n\n**Bước 1/6:** Nhập tên sự kiện.", threadID, messageID);
+  return api.sendSafe("🎉 **BẮT ĐẦU TẠO EVENT**\nBot sẽ hỏi từng mục. Bạn chỉ cần REPLY tin nhắn của bot.\n\n**Bước 1/6:** Nhập tên sự kiện.", threadID, messageID, true);
 }
 async function handleWizardReply({ api, event, group, db, isStaff }) {
   const draft = group?.eventDraft;
@@ -184,7 +184,7 @@ async function handleWizardReply({ api, event, group, db, isStaff }) {
   if (!event.messageReply || String(event.messageReply.senderID || "") !== botID) return false;
   const answer = clean(event.body || "", 500);
   if (!answer) {
-    await api.sendSafe("⚠️ Bạn hãy reply tin nhắn bot bằng nội dung chữ để tiếp tục.", event.threadID, event.messageID);
+    await api.sendSafe("⚠️ Bạn hãy reply tin nhắn bot bằng nội dung chữ để tiếp tục.", event.threadID, event.messageID, true);
     return true;
   }
   draft.answers[draft.step] = answer;
@@ -198,7 +198,7 @@ async function handleWizardReply({ api, event, group, db, isStaff }) {
   ];
   if (draft.step < 6) {
     saveDB();
-    await api.sendSafe("✦ Đã ghi nhận.\n\n" + prompts[draft.step - 1], event.threadID, event.messageID);
+    await api.sendSafe("✦ Đã ghi nhận.\n\n" + prompts[draft.step - 1], event.threadID, event.messageID, true);
     return true;
   }
   const [title, type, description, customRules, top1, lowerPrizes] = draft.answers;
