@@ -175,9 +175,11 @@ async function startWizard({ api, event, group, isStaff }) {
   saveDB();
   return api.sendSafe("🎉 **BẮT ĐẦU TẠO EVENT**\nBot sẽ hỏi từng mục. Bạn chỉ cần REPLY tin nhắn của bot.\n\n**Bước 1/6:** Nhập tên sự kiện.", threadID, messageID);
 }
-async function handleWizardReply({ api, event, group, db }) {
+async function handleWizardReply({ api, event, group, db, isStaff }) {
   const draft = group?.eventDraft;
   if (!draft || String(draft.ownerId) !== String(event.senderID)) return false;
+  if (!isStaff) { delete group.eventDraft; saveDB(); await api.sendSafe("⛔ Quyền Owner/QTV đã thay đổi, bản nháp event bị hủy.", event.threadID, event.messageID); return true; }
+  if (Date.now() - Number(draft.startedAt || 0) > 30 * 60 * 1000) { delete group.eventDraft; saveDB(); await api.sendSafe("⌛ Bản nháp event đã hết hạn sau 30 phút. Gõ !event batdau để tạo lại.", event.threadID, event.messageID); return true; }
   const botID = String(api.getCurrentUserID?.() || global.BOT_STATUS?.botID || "");
   if (!event.messageReply || String(event.messageReply.senderID || "") !== botID) return false;
   const answer = clean(event.body || "", 500);
