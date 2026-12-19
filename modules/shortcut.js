@@ -67,7 +67,7 @@ function collectMentionIds(event, threadInfo, group) {
     // ws3-fca normally emits numeric UID keys in event.mentions; older delta
     // payloads may retain an "fbid:" or "id:" prefix.
     const id = String(value || "").trim().replace(/^(?:fb)?id[:.]/i, "");
-    if (/^\\d{6,}$/.test(id)) out.add(id);
+    if (/^\d{6,}$/.test(id)) out.add(id);
   };
   const walk = (value, depth = 0) => {
     if (value == null || depth > 5) return;
