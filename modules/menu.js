@@ -5,13 +5,13 @@ const { saveDB } = require("../core/database");
 const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster } = require("../core/changelog");
 const sessions = new Map();
 const CATS = [
-  { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!prefix", "!time", "!date", "!calc", "!translate", "!qr", "!dich", "!wiki", "!userinfo", "!id", "!boxid"] },
+  { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!prefix", "!time", "!date", "!calc", "!translate", "!qr", "!dich", "!wiki", "!userinfo", "!id", "!boxid", "!timlenh <từ khóa>"] },
   { id: 2, name: "THẾ GIỚI TU TIÊN", cmds: ["!tutien create <Chính|Ma>", "!tutien info", "!tuluyen", "!dotpha", "!pk @tag", "!boss", "!trangbi [mua <ID>]", "!toptutien"] },
   { id: 3, name: "KINH TẾ & LINH THẠCH", cmds: ["!bal [@tag]", "!money", "!sodu", "!daily", "!work", "!pay @tag <tiền>", "!bank <gui|rut> <tiền>", "!topbal", "!topcoin", "!lichsu", "!setbal @tag <tiền>"] },
-  { id: 4, name: "TƯƠNG TÁC & GIẢI TRÍ", cmds: ["!check", "!checkall", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck", "!xacnhan", "!huyreset", "!doanchu", "!hoidap", "!traloi", "!topdiem", "!poll create <câu hỏi> | <A> | <B>", "!poll vote <số>", "!poll results", "!poll close", "!poll history"] },
+  { id: 4, name: "TƯƠNG TÁC & GIẢI TRÍ", cmds: ["!check", "!checkall", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck", "!xacnhan", "!huyreset", "!doanchu", "!hoidap", "!traloi", "!topdiem", "!poll create <câu hỏi> | <A> | <B>", "!poll vote <số>", "!poll results", "!poll close", "!poll history", "!diemdanh", "!topdiemdanh"] },
   { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add <UID>", "!kick @tag", "!setname <tên>", "!setnick @tag <tên>", "!members", "!boxinfo", "!boxid", "!id [@tag]", "!qtvset @tag", "!warn @tag <lý do>", "!warns @tag", "!unwarn @tag", "!warn list"] },
   { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag on/off", "!antilink on/off", "!antisticker on/off", "!antiimage on/off", "!antivideo on/off", "!antispam <loại> <on/off>", "!security", "!rule", "!welcome on/off", "!setwelcome <nội dung>", "!goodbye <on/off|nội dung>", "!ban @tag", "!unban @tag", "!mute @tag", "!unmute @tag", "!tagall"] },
-  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!admin list", "!admin add @tag", "!admin remove @tag", "!unsend on/off", "!unsend time <giây>"] },
+  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!admin list", "!admin add @tag", "!admin remove @tag", "!unsend on/off", "!unsend time <giây>", "!audit [số]", "!boxstats"] },
   { id: 8, name: "SHORTCUT & TƯƠNG TÁC", cmds: ["!shortcut", "!sc msg <nội dung>", "!sc video", "!sc xem", "!sc xoa", "!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction <lệnh> <nội dung>"] },
   { id: 9, name: "THIẾT KẾ & ẢNH BOX", cmds: ["!design", "!ve", "!boximg ngang", "!boxmap ngang", "!taoanhbox ngang", "!taoanhbox doc", "!taoanhbox vuong"], note: "🖼️ Lệnh boximg, boxmap và taoanhbox dùng chung bộ dựng poster: lấy danh sách thành viên, phân tầng Owner/QTV và tải avatar từng UID. Có thể chọn hiệu ứng neon, hoangkim, galaxy, huyetma hoặc ngocbich." },
   { id: 10, name: "TRỢ LÝ AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
@@ -60,6 +60,11 @@ const COMMAND_GUIDES = {
   help: "Mở menu hướng dẫn; gửi số để xem danh mục.",
   menu: "Mở menu chính; gửi số để chọn danh mục.",
   ping: "Kiểm tra bot có phản hồi và độ trễ.",
+  diemdanh: "Điểm danh một lần mỗi ngày; dữ liệu riêng từng box.",
+  topdiemdanh: "Xem bảng xếp hạng điểm danh của box hiện tại.",
+  audit: "Owner, Admin Bot hoặc QTV xem nhật ký thao tác quản trị của box.",
+  boxstats: "Xem thống kê thành viên, lệnh và điểm danh của box.",
+  timlenh: "Tìm lệnh theo tên, mô tả hoặc danh mục."
   info: "Xem thông tin phiên bản và prefix.",
   prefix: "Xem hoặc đổi prefix theo quyền được cấp.",
   owner: "Xem thông tin liên hệ Owner.",
