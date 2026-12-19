@@ -145,30 +145,28 @@ async function handleMessage(api, event, modules) {
       group._fbAdmins = [...new Set(liveAdmins)];
       group._fbAdminsTime = Date.now();
     }
-    const qtvIds = new Set([...idsFrom(group.admins), ...liveAdmins, ...idsFrom(group.qtvList)]);
     if (process.env.DEBUG_SHORTCUT_TAG === "1") {
       console.log("[SHORTCUT TAG]", JSON.stringify({
         threadID: String(threadID),
         hasMentionMetadata: !!event.mentions,
         mentionFieldType: Array.isArray(event.mentions) ? "array" : typeof event.mentions,
         visibleAtFallback: hasVisibleTag && mentioned.length > 0,
-        mentionedUIDs: mentioned,
-        recognizedOwnerOrQTV: mentioned.filter(uid => ownerIds.has(uid) || qtvIds.has(uid))
+        mentionedUIDs: mentioned
       }));
     }
+    // The trigger is based on the TARGET UID having a shortcut in this box,
+    // not on the target being Owner/QTV. Every real @mention is checked.
+    // triggerTag itself returns false when this thread has no shortcut for UID.
     for (const uid of [...new Set(mentioned)]) {
-      const isOwnerTag = ownerIds.has(uid);
-      const isQtvTag = qtvIds.has(uid);
-      if (!isOwnerTag && !isQtvTag) continue;
-      // triggerTag sends the saved video as an attachment and replies directly
-      // to the original Messenger message that contained the real @mention.
-      const sent = await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
-      console.log("[SHORTCUT TAG RESULT]", JSON.stringify({
-        threadID: String(threadID), targetUID: uid,
-        role: isOwnerTag ? "OWNER" : "QTV",
-        replyToMessage: !!event.messageID,
-        sent: !!sent
-      }));
+      const sent = await modules.shortcut.triggerTag(api, event, group, db, uid);
+      if (process.env.DEBUG_SHORTCUT_TAG === "1") {
+        console.log("[SHORTCUT TAG RESULT]", JSON.stringify({
+          threadID: String(threadID), targetUID: uid,
+          role: ownerIds.has(uid) ? "OWNER" : liveAdmins.includes(uid) ? "MESSENGER_QTV" : "MEMBER_WITH_SHORTCUT",
+          replyToMessage: !!event.messageID,
+          sent: !!sent
+        }));
+      }
     }
   }
 
