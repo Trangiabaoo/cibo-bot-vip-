@@ -76,7 +76,7 @@ function hasRoster(info) {
     (Array.isArray(info.participants) && info.participants.length) ||
     (info.members && Object.keys(info.members).length)));
 }
-async function getCompleteThreadInfo(api, threadID, group) {
+async function getCompleteThreadInfo(api, threadID, group, event) {
   let info = await invokeApi(api, "getThreadInfo", [threadID], 10000);
   if (hasRoster(info)) return info;
   const threadList = await invokeApi(api, "getThreadList", [100, null, []], 10000);
@@ -85,11 +85,13 @@ async function getCompleteThreadInfo(api, threadID, group) {
     if (hasRoster(found)) return found;
   }
   const cached = { threadID, threadName: group && group.name,
-    participantIDs: group && (group.participantIDs || group.memberIDs || group.membersIDs),
-    participants: group && group.participants, members: group && group.members,
-    userInfo: group && group.userInfo, nicknames: group && group.nicknames,
-    adminIDs: group && (group.adminIDs || group.admins) };
-  if (hasRoster(cached)) return cached;
+    participantIDs: event?.participantIDs || group?.participantIDs || group?.memberIDs || group?.membersIDs,
+    participants: event?.participants || group?.participants,
+    userInfo: event?.userInfo || group?.userInfo,
+    nicknames: event?.nicknames || group?.nicknames,
+    adminIDs: group?.adminIDs || group?.admins };
+  if ((Array.isArray(cached.participantIDs) && cached.participantIDs.length) ||
+      (Array.isArray(cached.participants) && cached.participants.length)) return cached;
   throw new Error("Messenger không trả về danh sách thành viên. Đã thử thông tin nhóm, danh sách hội thoại và dữ liệu cache; không tạo ảnh thiếu người.");
 }
 async function createBoxMemberPoster({ api, event, args, group }) {
@@ -102,7 +104,7 @@ async function createBoxMemberPoster({ api, event, args, group }) {
   await api.sendSafe("⏳ CIBO STUDIO • Đang đồng bộ roster và tải avatar theo UID...", threadID, messageID);
   const out = path.join(__dirname, "../box_poster_" + Date.now() + ".png");
   try {
-    const ti = await getCompleteThreadInfo(api, threadID, group);
+    const ti = await getCompleteThreadInfo(api, threadID, group, event);
     const buf = await renderBoxPoster({ api, ti, threadID, group, botID: api.getCurrentUserID(), mode, themeKey: theme });
     fs.writeFileSync(out, buf);
     return await api.sendSafe({ body: "✦ CIBO BOT VIP • MEMBER INTELLIGENCE\nKhung: " + mode.toUpperCase() + " • " + THEMES[theme].name + "\nĐã xác minh roster và đủ avatar theo 3 tầng: OWNER • QTV • THÀNH VIÊN.", attachment: fs.createReadStream(out) }, threadID, messageID);
