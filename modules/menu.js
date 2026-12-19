@@ -205,7 +205,7 @@ function renderSub(cat, prefix, db) {
       "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
       (ups || "┃ Chưa có bản cập nhật mới.") + "\n" +
       "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
-      "┃ Owner: " + prefix + "update add <tính năng> | <sửa lỗi> | <lệnh thử>\n" +
+      "┃ Owner: " + prefix + "update create <tính năng> | <lệnh mới> | <lệnh sửa> | <fix> | <test>\n" +
       "┃ Gửi 0 để quay lại trang chủ\n" +
       "╰━━━━━━━━━━ PEAK SUPREME ━━━━━╯";
   }
@@ -299,26 +299,100 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
   await sendMenu(api, event, text, false, isOwner, prefix, db);
   return true;
 }
+function formatUpdate(item, prefix) {
+  if (!item) return "✦ CIBO BOT VIP • UPDATE CENTER\nChưa có bản cập nhật được phát hành.";
+  return [
+    "╭━━━━ ✦ CIBO BOT VIP • UPDATE CENTER ✦ ━━━━╮",
+    "┃ PHIÊN BẢN: " + (item.ver || "VIP"),
+    "┃ NGÀY: " + (item.time || "—"),
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫",
+    "✦ TÍNH NĂNG MỚI",
+    item.feat || item.title || "—",
+    item.newCommands ? "✧ LỆNH MỚI\n" + item.newCommands : "",
+    item.changedCommands ? "↻ LỆNH ĐƯỢC ĐIỀU CHỈNH\n" + item.changedCommands : "",
+    "⚙ SỬA LỖI\n" + (item.fix || "—"),
+    "➜ KIỂM TRA: " + String(item.test || "!menu").replace(/^!/, prefix),
+    "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯"
+  ].filter(Boolean).join("\n");
+}
 async function updateCmd(ctx) {
   const { api, event, args, isOwner, prefix, db } = ctx;
   const persist = ctx.saveDB || saveDB;
-  const ups = loadAutoUpdates(db), sub = (args[0] || "").toLowerCase();
-  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, persist, true); return api.sendSafe(`📢 Đã gửi Thiệp Update VIP tới ${n} box!`, event.threadID, event.messageID); }
-  if ((sub === "add" || sub === "fix") && isOwner) {
-    const r = args.slice(1).join(" ").split("|").map(x => (x || "").trim());
-    const feat = sub === "fix" ? "Nâng cấp & Vá lỗi hệ thống VIP" : r[0], fix = sub === "fix" ? r[0] : (r[1] || "Tối ưu hệ thống"), test = sub === "fix" ? (r[1] || "!menu") : (r[2] || "!menu");
-    if (!feat && !fix) return api.sendSafe(`⚠️ Dùng: ${prefix}update add <tính năng> | <fix lỗi> | <lệnh test>`, event.threadID, event.messageID);
-    const en = addNewUpdate(db, persist, { feat, fix, test });
-    const sent = await broadcastRentUpdate(api, db, persist, false);
-    const img = await renderUpdatePoster(en, db, api).catch(() => null);
-    const body = `✅ ĐÃ TẠO BẢN CẬP NHẬT ${en.ver}
-✨ Nội dung mới: ${en.feat}
-🛠️ Sửa lỗi: ${en.fix}
-📢 Đã tự động gửi tới ${sent} nhóm đang thuê bot.
-👉 Dùng ${prefix}update tb nếu Owner muốn gửi lại.`;
-    return api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, event.threadID, event.messageID);
+  if (!db.config) db.config = {};
+  const sub = String(args[0] || "latest").toLowerCase();
+  const history = loadAutoUpdates(db);
+
+  if (["create", "add", "fix"].includes(sub)) {
+    if (!isOwner) return api.sendSafe("⛔ Chỉ Owner được tạo bản cập nhật.", event.threadID, event.messageID);
+    const parts = args.slice(1).join(" ").split("|").map(x => x.trim());
+    const draft = {
+      feat: String(parts[0] || "").slice(0, 1200),
+      newCommands: String(parts[1] || "").slice(0, 1000),
+      changedCommands: String(parts[2] || "").slice(0, 1000),
+      fix: String(parts[3] || "Tối ưu hệ thống").slice(0, 1200),
+      test: String(parts[4] || "!menu").slice(0, 120),
+      createdAt: Date.now()
+    };
+    if (!draft.feat) return api.sendSafe(
+      "Cách dùng:\n" + prefix + "update create <tính năng> | <lệnh mới> | <lệnh chỉnh sửa> | <sửa lỗi> | <lệnh test>",
+      event.threadID, event.messageID
+    );
+    db.config.updateDraft = draft;
+    persist();
+    return api.sendSafe("📝 ĐÃ LƯU BẢN NHÁP UPDATE\n\n" + formatUpdate({ ...draft, ver: "BẢN NHÁP", time: "Chưa phát hành" }, prefix) +
+      "\n\nDùng " + prefix + "update preview để xem lại hoặc " + prefix + "update publish sau khi bản cập nhật đã triển khai.", event.threadID, event.messageID);
   }
-  const latest = ups[0], img = latest ? await renderUpdatePoster(latest, db, api).catch(() => null) : null, txt = renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db);
-  return api.sendSafe(img ? { body: txt, attachment: fs.createReadStream(img) } : txt, event.threadID, event.messageID);
-}
-module.exports = { name: "menu", handleMenuReply, commands: { menu: openMenu, help: openMenu, update: updateCmd, new: updateCmd } };
+
+  if (sub === "preview") {
+    const draft = db.config.updateDraft;
+    return api.sendSafe(draft
+      ? "👁 XEM TRƯỚC BẢN NHÁP\n" + formatUpdate({ ...draft, ver: "BẢN NHÁP", time: "Chưa phát hành" }, prefix)
+      : "Không có bản nháp. Owner tạo bằng " + prefix + "update create ...", event.threadID, event.messageID);
+  }
+
+  if (sub === "cancel") {
+    if (!isOwner) return api.sendSafe("⛔ Chỉ Owner được hủy bản nháp.", event.threadID, event.messageID);
+    if (!db.config.updateDraft) return api.sendSafe("Không có bản nháp để hủy.", event.threadID, event.messageID);
+    db.config.updateDraft = null; persist();
+    return api.sendSafe("🗑 Đã hủy bản nháp; không gửi thông báo tới nhóm thuê.", event.threadID, event.messageID);
+  }
+
+  if (sub === "publish" || sub === "phathanh") {
+    if (!isOwner) return api.sendSafe("⛔ Chỉ Owner được phát hành bản cập nhật.", event.threadID, event.messageID);
+    const draft = db.config.updateDraft;
+    if (!draft?.feat) return api.sendSafe("Không có bản nháp. Tạo trước bằng " + prefix + "update create ...", event.threadID, event.messageID);
+    const item = addNewUpdate(db, persist, draft);
+    db.config.updateDraft = null;
+    persist();
+    const sent = await broadcastRentUpdate(api, db, persist, false);
+    const active = Object.values(db.rentals || {}).filter(r => {
+      const expiry = Number(r?.expireAt || 0);
+      return expiry > Date.now() || expiry > 8640000000000000;
+    }).length;
+    const pending = Math.max(0, active - (item.sentTo || []).length);
+    return api.sendSafe(
+      "✅ ĐÃ PHÁT HÀNH " + item.ver + "\n📢 Đã gửi thành công: " + sent + " box\n" +
+      "⏳ Còn chờ gửi lại: " + pending + " box\n" +
+      "Lệnh " + prefix + "update sẽ hiển thị bản mới nhất.",
+      event.threadID, event.messageID
+    );
+  }
+
+  if (sub === "resend" || sub === "tb" || sub === "broadcast") {
+    if (!isOwner) return api.sendSafe("⛔ Chỉ Owner được gửi lại thông báo.", event.threadID, event.messageID);
+    const latest = history[0];
+    if (!latest) return api.sendSafe("Chưa có bản cập nhật.", event.threadID, event.messageID);
+    const sent = await broadcastRentUpdate(api, db, persist, true);
+    return api.sendSafe("📢 Đã yêu cầu gửi lại bản " + latest.ver + " tới " + sent + " box.", event.threadID, event.messageID);
+  }
+
+  if (sub === "history" || sub === "lichsu") {
+    const lines = history.slice(0, 10).map((item, i) =>
+      (i + 1) + ". " + (item.ver || "VIP") + " • " + (item.time || "—") + "\n" +
+      "   " + (item.feat || item.title || "Cập nhật hệ thống")
+    );
+    return api.sendSafe("📚 LỊCH SỬ CẬP NHẬT\n" + (lines.join("\n\n") || "Chưa có lịch sử."), event.threadID, event.messageID);
+  }
+
+  return api.sendSafe(formatUpdate(history[0], prefix), event.threadID, event.messageID);
+}module.exports = { name: "menu", handleMenuReply, commands: { menu: openMenu, help: openMenu, update: updateCmd, new: updateCmd } };
