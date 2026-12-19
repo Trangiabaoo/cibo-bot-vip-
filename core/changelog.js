@@ -149,11 +149,19 @@ function activeRentalIds(db, now = Date.now()) {
     return exp > now || exp > 8640000000000000;
   }).map(([threadID]) => String(threadID)).filter(id => /^\d+$/.test(id)))];
 }
-function addNewUpdate(db, saveDB, { feat, fix, test }) {
-  const id = "UPD-" + Date.now();
-  const ver = "v" + new Date().toISOString().slice(2, 10).replace(/-/g, ".");
-  const entry = { id, ver, time: new Date().toLocaleDateString("vi-VN"), title: feat, feat, fix: fix || "Tối ưu hệ thống", test: test || "!menu", sent: false, sentTo: [], broadcastRequested: true };
-  persistUpdates([entry], db, saveDB);
+function addNewUpdate(db, saveDB, { feat, newCommands = "", changedCommands = "", fix = "", test = "!menu", deployCommit = "" }) {
+  const now = new Date();
+  const id = "UPD-" + now.getTime();
+  const ver = "v" + now.toISOString().slice(2, 10).replace(/-/g, ".") + "-" + now.toISOString().slice(11, 16).replace(":", "");
+  const entry = {
+    id, ver, time: now.toLocaleDateString("vi-VN"), title: String(feat || "CIBO BOT VIP update").slice(0, 180),
+    feat: String(feat || "").slice(0, 1200), newCommands: String(newCommands || "").slice(0, 1000),
+    changedCommands: String(changedCommands || "").slice(0, 1000), fix: String(fix || "Tối ưu hệ thống").slice(0, 1200),
+    test: String(test || "!menu").slice(0, 120), deployCommit: String(deployCommit || ""),
+    published: true, sent: false, sentTo: [], broadcastRequested: true
+  };
+  const history = loadAutoUpdates(db).filter(item => item && item.id !== id);
+  persistUpdates([entry, ...history], db, saveDB);
   if (db.config) db.config.lastBroadcastId = "";
   if (typeof saveDB === "function") saveDB();
   return entry;
@@ -184,16 +192,20 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   }
   const prefix = db.config && db.config.prefix || "!",
     imagePath = await renderUpdatePoster(top, db, api).catch(() => null);
-  const body = "✦ CIBO BOT VIP • THÔNG BÁO CẬP NHẬT " + (top.ver || "") + "\n" +
-    "◆ TÍNH NĂNG MỚI: " + (top.feat || top.title || "Cải tiến hệ thống") + "\n" +
-    "⚙ SỬA LỖI: " + (top.fix || "Tối ưu hệ thống") + "\n" +
-    "➜ KIỂM TRA: " + String(top.test || "!menu").replace(/^!/, prefix);
+  const body = [
+    "✦ CIBO BOT VIP • THÔNG BÁO CẬP NHẬT " + (top.ver || ""),
+    "◆ TÍNH NĂNG MỚI: " + (top.feat || top.title || "Cải tiến hệ thống"),
+    top.newCommands ? "✧ LỆNH MỚI: " + top.newCommands : "",
+    top.changedCommands ? "↻ LỆNH ĐƯỢC ĐIỀU CHỈNH: " + top.changedCommands : "",
+    "⚙ SỬA LỖI: " + (top.fix || "Tối ưu hệ thống"),
+    "➜ KIỂM TRA: " + String(top.test || "!menu").replace(/^!/, prefix)
+  ].filter(Boolean).join("\n");
   let sent = 0;
   try {
     for (const tid of pending) {
       try {
         const payload = imagePath ? { body, attachment: fs.createReadStream(imagePath) } : body;
-        const info = await api.sendSafe(payload, tid, null);
+        const info = await api.sendSafe(payload, tid, null, true);
         if (info && info.messageID) {
           top.sentTo.push(tid);
           sent++;
@@ -216,45 +228,37 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   } finally { broadcastRunning = false; }
 }
 async function broadcastDeploymentUpdate(api, db, saveDB) {
-  // Render supplies a unique Git commit for each source deploy. Never fall back
-  // to a fixed version: that would pin the notifier to an old release forever.
   const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "").trim();
-  if (!/^[a-f0-9]{7,64}$/i.test(commit)) {
-    console.warn("[UPDATE] Không có mã commit deploy hợp lệ; bỏ qua để tránh phát lại thông báo cũ.");
-    return 0;
-  }
+  if (!/^[a-f0-9]{7,64}$/i.test(commit)) return 0;
   if (!db.config) db.config = {};
   if (db.config.lastNotifiedDeploy === commit) return 0;
 
-  const id = "DEPLOY-" + commit.slice(0, 12);
   let list = loadAutoUpdates(db);
-  let entry = list.find(item => item && item.id === id);
+  let entry = list.find(item => item && item.deployCommit === commit);
   if (!entry) {
-    entry = {
-      id,
-      ver: "BUILD-" + commit.slice(0, 7).toUpperCase(),
-      time: new Date().toLocaleDateString("vi-VN"),
-      title: "CIBO BOT VIP • BẢN TRIỂN KHAI MỚI",
-      feat: "Một phiên bản CIBO BOT VIP mới đã được triển khai. Xem danh mục và lệnh hiện có bằng !menu.",
-      fix: "Đã cập nhật mã nguồn theo bản triển khai mới; thông báo cũ được thay bằng mã phiên bản hiện tại.",
-      test: "!menu",
-      sent: false,
-      sentTo: [],
-      broadcastRequested: true
-    };
-    list = [entry, ...list.filter(item => item && item.id !== id)].slice(0, 15);
-    persistUpdates(list, db, saveDB);
+    const draft = db.config.updateDraft;
+    // Never invent release notes: only publish content explicitly prepared by Owner.
+    if (!draft || !draft.feat) return 0;
+    entry = addNewUpdate(db, saveDB, {
+      feat: draft.feat, newCommands: draft.newCommands, changedCommands: draft.changedCommands,
+      fix: draft.fix, test: draft.test, deployCommit: commit
+    });
+    db.config.updateDraft = null;
+    if (typeof saveDB === "function") saveDB();
   } else {
     entry.sentTo = Array.isArray(entry.sentTo) ? entry.sentTo.map(String) : [];
     entry.broadcastRequested = true;
   }
-  // Keep this deploy at the head so retries cannot accidentally broadcast an older manual update.
-  list = [entry, ...list.filter(item => item && item.id !== id)].slice(0, 15);
-  persistUpdates(list, db, saveDB);
 
+  list = loadAutoUpdates(db);
+  entry = list.find(item => item && item.deployCommit === commit) || entry;
+  if (!entry.sent) {
+    entry.broadcastRequested = true;
+    persistUpdates(list, db, saveDB);
+  }
   const sent = await broadcastRentUpdate(api, db, saveDB, false);
   const active = activeRentalIds(db);
-  const current = loadAutoUpdates(db).find(item => item && item.id === id);
+  const current = loadAutoUpdates(db).find(item => item && item.deployCommit === commit);
   const allSent = !active.length || (current && active.every(tid => (current.sentTo || []).includes(tid)));
   if (allSent) {
     db.config.lastNotifiedDeploy = commit;
