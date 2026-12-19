@@ -169,7 +169,7 @@ function getTarget(event) {
 function participantCount(ev) { return Object.keys(ev?.participants || {}).length; }
 async function startWizard({ api, event, group, isStaff }) {
   const { threadID, messageID, senderID } = event;
-  if (!isStaff) return api.sendSafe("⛔ Chỉ Owner hoặc QTV của box này mới được tạo event.", threadID, messageID);
+  if (!isStaff) return api.sendSafe("⛔ Chỉ Owner hoặc QTV của box này mới được tạo event.", threadID, messageID, true);
   if (activeEvent(group)) return api.sendSafe("⚠️ Box đang có event mở. Hãy kết thúc hoặc hủy trước.", threadID, messageID);
   group.eventDraft = { ownerId: String(senderID), step: 0, answers: [], startedAt: Date.now() };
   saveDB();
@@ -178,7 +178,7 @@ async function startWizard({ api, event, group, isStaff }) {
 async function handleWizardReply({ api, event, group, db, isStaff }) {
   const draft = group?.eventDraft;
   if (!draft || String(draft.ownerId) !== String(event.senderID)) return false;
-  if (!isStaff) { delete group.eventDraft; saveDB(); await api.sendSafe("⛔ Quyền Owner/QTV đã thay đổi, bản nháp event bị hủy.", event.threadID, event.messageID); return true; }
+  if (!isStaff) { delete group.eventDraft; saveDB(); await api.sendSafe("⛔ Quyền Owner/QTV đã thay đổi, bản nháp event bị hủy.", event.threadID, event.messageID, true); return true; }
   if (Date.now() - Number(draft.startedAt || 0) > 30 * 60 * 1000) { delete group.eventDraft; saveDB(); await api.sendSafe("⌛ Bản nháp event đã hết hạn sau 30 phút. Gõ !event batdau để tạo lại.", event.threadID, event.messageID); return true; }
   const botID = String(api.getCurrentUserID?.() || global.BOT_STATUS?.botID || "");
   if (!event.messageReply || String(event.messageReply.senderID || "") !== botID) return false;
