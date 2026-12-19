@@ -31,8 +31,8 @@ async function normalizeMentions(api, event, group, prefix) {
   if (atIdx < 0) return;
   const afterAt = body.slice(atIdx + 1).trim();
   const tailMatch = afterAt.match(/^(.+?)\s+(-?\d+)$/);
-  const rawName = (tailMatch ? tailMatch[1] : afterAt).trim().replace(/[.,;]+$/, "");
-  const tailArg = tailMatch ? " " + tailMatch[2] : "";
+  let rawName = (tailMatch ? tailMatch[1] : afterAt).trim().replace(/[.,;]+$/, "");
+  let tailArg = tailMatch ? " " + tailMatch[2] : "";
   if (/^\d{6,}$/.test(rawName)) {
     event.mentions[rawName] = "@" + rawName;
     event.body = body.slice(0, atIdx) + rawName + tailArg;
@@ -57,7 +57,20 @@ async function normalizeMentions(api, event, group, prefix) {
   for (const [id, user] of Object.entries(db.users || {})) add(id, user?.name, 3);
 
   const all = [...candidates.values()];
-  const exact = all.filter(item => norm(item.name) === q);
+  let exact = all.filter(item => norm(item.name) === q);
+  if (!exact.length) {
+    const prefixHits = all.filter(item => {
+      const name = norm(item.name), full = norm(afterAt);
+      return name && (full === name || full.startsWith(name + " "));
+    }).sort((a, b) => norm(b.name).length - norm(a.name).length);
+    if (prefixHits.length) {
+      rawName = prefixHits[0].name;
+      const consumed = afterAt.slice(0, rawName.length);
+      tailArg = afterAt.slice(consumed.length).trim();
+      if (tailArg) tailArg = " " + tailArg;
+      exact = prefixHits.filter(item => norm(item.name) === norm(rawName));
+    }
+  }
   const pool = exact.length ? exact : all.filter(item => {
     const name = norm(item.name);
     return name && (name.startsWith(q) || q.startsWith(name));
