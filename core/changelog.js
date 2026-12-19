@@ -240,6 +240,108 @@ async function broadcastRentUpdate(api, db, saveDB, force = false, updateId = nu
   return sent;
   } finally { broadcastRunning = false; }
 }
+
+function githubJson(pathname) {
+  return new Promise((resolve, reject) => {
+    const token = String(process.env.GITHUB_READ_TOKEN || "").trim();
+    if (!token) return reject(new Error("Thiếu GITHUB_READ_TOKEN để đọc lịch sử commit của repository private."));
+    const repo = String(process.env.GITHUB_REPOSITORY || "Trangiabaoo/cibo-bot-vip-").trim();
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return reject(new Error("GITHUB_REPOSITORY không hợp lệ."));
+    const url = new URL("https://api.github.com/repos/" + repo + pathname);
+    const req = https.get(url, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "CIBO-BOT-VIP-Update-Center"
+      },
+      timeout: 10000
+    }, res => {
+      const chunks = [];
+      let size = 0;
+      res.on("data", chunk => {
+        size += chunk.length;
+        if (size <= 2 * 1024 * 1024) chunks.push(chunk);
+        else req.destroy(new Error("GitHub response vượt giới hạn."));
+      });
+      res.on("end", () => {
+        if (size > 2 * 1024 * 1024) return reject(new Error("GitHub response quá lớn."));
+        let data;
+        try { data = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+        catch { return reject(new Error("GitHub trả về JSON không hợp lệ.")); }
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return reject(new Error("GitHub API HTTP " + res.statusCode + ": " + String(data.message || "request failed").slice(0, 160)));
+        }
+        resolve(data);
+      });
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("GitHub API timeout.")));
+    req.on("error", reject);
+  });
+}
+function summarizeDeployChanges(compare, headCommit) {
+  const files = Array.isArray(compare?.files) ? compare.files : [];
+  const commits = Array.isArray(compare?.commits) ? compare.commits : (headCommit ? [headCommit] : []);
+  const messages = commits.map(item => String(item?.commit?.message || "").split("\n")[0].trim()).filter(Boolean).slice(0, 20);
+  const changedModules = new Set();
+  const addedModules = new Set();
+  const coreFiles = new Set();
+  const otherFiles = new Set();
+  for (const file of files) {
+    const name = String(file?.filename || "");
+    const previousName = String(file?.previous_filename || "");
+    const moduleMatch = name.match(/^modules\/([^/]+)\.js$/);
+    if (moduleMatch) {
+      changedModules.add(moduleMatch[1]);
+      if (file.status === "added") addedModules.add(moduleMatch[1]);
+    } else if (/^(core|dashboard)\//.test(name)) {
+      coreFiles.add(name);
+    } else if (!/^(package-lock\.json|npm-shrinkwrap\.json|updates\.json)$/.test(name)) {
+      otherFiles.add(name);
+    }
+    if (previousName && /^modules\/([^/]+)\.js$/.test(previousName)) changedModules.add(previousName.match(/^modules\/([^/]+)\.js$/)[1]);
+  }
+  const featureMessages = messages.filter(m => /feat|feature|add|implement|introduc|thêm|tạo|bổ sung/i.test(m));
+  const fixMessages = messages.filter(m => /fix|bug|patch|repair|security|hardening|sửa|vá|khắc phục|bảo mật/i.test(m));
+  const featParts = [];
+  if (featureMessages.length) featParts.push(...featureMessages.slice(0, 6));
+  if (addedModules.size) featParts.push("Module mới: " + [...addedModules].slice(0, 12).join(", "));
+  if (!featParts.length && changedModules.size) featParts.push("Cập nhật module: " + [...changedModules].slice(0, 12).join(", "));
+  if (!featParts.length && coreFiles.size) featParts.push("Cập nhật thành phần hệ thống: " + [...coreFiles].slice(0, 8).join(", "));
+  if (!featParts.length && otherFiles.size) featParts.push("Tệp được cập nhật: " + [...otherFiles].slice(0, 8).join(", "));
+  const newCommands = [...addedModules].map(name => "!" + name).join(", ");
+  const changedCommands = [...changedModules].filter(name => !addedModules.has(name)).map(name => "!" + name).join(", ");
+  const fix = fixMessages.length
+    ? fixMessages.slice(0, 6).join(" • ")
+    : (coreFiles.size ? "Có thay đổi ở phần lõi: " + [...coreFiles].slice(0, 8).join(", ") : "Không phát hiện commit ghi rõ nội dung vá lỗi; xem danh sách thay đổi ở phần tính năng.");
+  return {
+    feat: featParts.length ? [...new Set(featParts)].join(" • ").slice(0, 1200) : "Cập nhật mã nguồn CIBO BOT VIP.",
+    newCommands: newCommands.slice(0, 1000),
+    changedCommands: changedCommands.slice(0, 1000),
+    fix: fix.slice(0, 1200),
+    test: "!menu",
+    sourceCommits: messages
+  };
+}
+async function getAutomaticReleaseNotes(commit, db) {
+  const repo = String(process.env.GITHUB_REPOSITORY || "Trangiabaoo/cibo-bot-vip-").trim();
+  let base = String(db?.config?.lastNotifiedDeploy || "").trim();
+  if (!/^[a-f0-9]{7,64}$/i.test(base) || base === commit) {
+    const head = await githubJson("/commits/" + encodeURIComponent(commit));
+    const parent = Array.isArray(head.parents) && head.parents[0] ? String(head.parents[0].sha || "") : "";
+    if (!/^[a-f0-9]{7,64}$/i.test(parent)) {
+      return summarizeDeployChanges({ files: Array.isArray(head.files) ? head.files : [], commits: [head] }, head);
+    }
+    base = parent;
+  }
+  const compare = await githubJson("/compare/" + encodeURIComponent(base) + "..." + encodeURIComponent(commit));
+  if (compare?.status === "behind" || compare?.status === "identical") {
+    throw new Error("Không có commit mới để tổng hợp.");
+  }
+  return summarizeDeployChanges(compare, null);
+}
+
 async function broadcastDeploymentUpdate(api, db, saveDB) {
   const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "").trim();
   if (!/^[a-f0-9]{7,64}$/i.test(commit)) return 0;
@@ -249,15 +351,29 @@ async function broadcastDeploymentUpdate(api, db, saveDB) {
   let list = loadAutoUpdates(db);
   let entry = list.find(item => item && item.deployCommit === commit);
   if (!entry) {
+    let notes;
+    try {
+      notes = await getAutomaticReleaseNotes(commit, db);
+    } catch (err) {
+      console.warn("[UPDATE] Chưa thể tự tổng hợp release notes:", String(err?.message || err).slice(0, 240));
+      return 0;
+    }
     const draft = db.config.updateDraft;
-    // Never invent release notes: only publish content explicitly prepared by Owner.
-    if (!draft || !draft.feat) return 0;
-    entry = addNewUpdate(db, saveDB, {
-      feat: draft.feat, newCommands: draft.newCommands, changedCommands: draft.changedCommands,
-      fix: draft.fix, test: draft.test, deployCommit: commit
-    });
-    db.config.updateDraft = null;
-    if (typeof saveDB === "function") saveDB();
+    if (draft && draft.feat) {
+      notes = {
+        ...notes,
+        feat: String(draft.feat || notes.feat),
+        newCommands: String(draft.newCommands || notes.newCommands),
+        changedCommands: String(draft.changedCommands || notes.changedCommands),
+        fix: String(draft.fix || notes.fix),
+        test: String(draft.test || notes.test)
+      };
+    }
+    entry = addNewUpdate(db, saveDB, { ...notes, deployCommit: commit });
+    if (draft) {
+      db.config.updateDraft = null;
+      if (typeof saveDB === "function") saveDB();
+    }
   } else {
     entry.sentTo = Array.isArray(entry.sentTo) ? entry.sentTo.map(String) : [];
     entry.broadcastRequested = true;
