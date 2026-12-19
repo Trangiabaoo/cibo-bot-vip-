@@ -140,6 +140,15 @@ async function handleMessage(api, event, modules) {
   const isGroup = event.isGroup === true || (!!threadID && !!senderID && String(threadID) !== String(senderID));
   if (event.isGroup !== isGroup) event.isGroup = isGroup;
   const group = getGroup(threadID);
+  // Recover temporary member-access windows after process restarts.
+  if (group.botTempUntil !== undefined && group.botTempUntil !== null) {
+    const until = Number(group.botTempUntil);
+    if (!Number.isFinite(until) || until <= Date.now()) {
+      group.botEnabled = false;
+      delete group.botTempUntil;
+      saveDB();
+    }
+  }
   if (isGroup) ensureBotNickname(api, threadID);
   const prefix = group.prefix || db.config?.prefix || "!";
   await require("./mentions").normalizeMentions(api, event, group, prefix);
