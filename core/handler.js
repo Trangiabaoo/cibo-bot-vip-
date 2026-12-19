@@ -166,19 +166,22 @@ async function handleMessage(api, event, modules) {
   const incomingText = String(event.body ?? body ?? "").trim();
   // A mention can arrive with an empty body; do not require visible text to run shortcuts.
   if (isGroup && !incomingText.startsWith(prefix) && modules.shortcut?.triggerTag) {
+    const hasVisibleTag = incomingText.includes("@");
+    let threadInfo = null;
     let mentioned = modules.shortcut.collectMentionIds
       ? modules.shortcut.collectMentionIds(event)
       : [...new Set(idsFrom(event.mentions))];
 
-    // Refresh the box's actual Messenger admins before classifying a tagged UID.
-    // Previously _fbAdmins was populated only later while checking the sender's role,
-    // so the first tag of a real Facebook admin could be ignored.
-    if (mentioned.length) {
-      const threadInfo = await getInfoSafe(api, threadID);
+    // Fetch this box's metadata when there is a structured tag OR a visible @name.
+    // The latter is a fallback for ws3-fca payloads that omit event.mentions.
+    if (mentioned.length || hasVisibleTag) {
+      threadInfo = await getInfoSafe(api, threadID);
       if (threadInfo && hasThreadAdminMetadata(threadInfo)) {
-        // Refresh only from this exact box; an empty authoritative list clears old roles.
         group._fbAdmins = extractThreadAdminIds(threadInfo);
         group._fbAdminsTime = Date.now();
+      }
+      if (modules.shortcut.collectMentionIds) {
+        mentioned = modules.shortcut.collectMentionIds(event, threadInfo, group);
       }
     }
 
@@ -190,11 +193,11 @@ async function handleMessage(api, event, modules) {
         threadID: String(threadID),
         hasMentionMetadata: !!event.mentions,
         mentionFieldType: Array.isArray(event.mentions) ? "array" : typeof event.mentions,
+        visibleAtFallback: hasVisibleTag && mentioned.length > 0,
         mentionedUIDs: mentioned,
         recognizedOwnerOrQTV: mentioned.filter(uid => ownerIds.has(uid) || qtvIds.has(uid))
       }));
     }
-    // Only use Messenger's actual mention UID metadata; never guess from visible @name text.
     for (const uid of [...new Set(mentioned)]) {
       const isOwnerTag = ownerIds.has(uid);
       if (isOwnerTag || qtvIds.has(uid)) {
