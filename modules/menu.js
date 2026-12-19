@@ -64,7 +64,7 @@ const COMMAND_GUIDES = {
   topdiemdanh: "Xem bảng xếp hạng điểm danh của box hiện tại.",
   audit: "Owner, Admin Bot hoặc QTV xem nhật ký thao tác quản trị của box.",
   boxstats: "Xem thống kê thành viên, lệnh và điểm danh của box.",
-  timlenh: "Tìm lệnh theo tên, mô tả hoặc danh mục."
+  timlenh: "Tìm lệnh theo tên, mô tả hoặc danh mục.",
   info: "Xem thông tin phiên bản và prefix.",
   prefix: "Xem hoặc đổi prefix theo quyền được cấp.",
   owner: "Xem thông tin liên hệ Owner.",
