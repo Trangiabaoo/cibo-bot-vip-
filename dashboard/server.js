@@ -126,15 +126,10 @@ function startDashboard() {
   });
 
   app.post("/api/admin/restore", auth, (req, res) => {
-    const data = req.body;
-    if (!isRecord(data) || !isRecord(data.users) || !isRecord(data.groups) || !isRecord(data.rentals || {}) || !isRecord(data.config || {})) {
-      return res.status(400).json({ error: "File backup không hợp lệ." });
-    }
-    Object.assign(db, data);
-    db.rentals = isRecord(db.rentals) ? db.rentals : {};
-    db.config = { ...(db.config || {}), rentalEnforcement: db.config?.rentalEnforcement === true };
-    saveDB();
-    return res.json({ ok: true });
+    return res.status(410).json({
+      error: "Khôi phục toàn bộ database đã bị tắt để tránh ghi đè chéo dữ liệu các box.",
+      use: "POST /api/admin/boxes/:id/restore"
+    });
   });
 
   app.listen(PORT, "0.0.0.0", () => console.log(`[DASHBOARD] Dark Luxury chạy tại cổng ${PORT}`));
