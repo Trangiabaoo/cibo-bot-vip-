@@ -2,6 +2,7 @@ const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
 const { getDB, saveDB } = require("../core/database");
+const { getAnalytics } = require("../core/boxInsights");
 
 function startDashboard() {
   const app = express();
@@ -30,7 +31,8 @@ function startDashboard() {
     res.json({
       status: global.BOT_STATUS?.online ? "ONLINE" : "ĐANG CHỜ KẾT NỐI",
       uptime: Math.floor(process.uptime()),
-      users: Object.keys(db.users || {}).length,
+      users: Object.values(db.groups || {}).reduce((total, group) => total + Object.keys(group.users || {}).length, 0),
+      commandsTracked: Object.values(db.groups || {}).reduce((total, group) => total + (Number(group.commandStats?.total) || 0), 0),
       threads: Object.keys(db.groups || {}).length,
       rentals: Object.keys(db.rentals || {}).length,
       prefix: db.config?.prefix || "!"
@@ -44,6 +46,7 @@ function startDashboard() {
       rentals: db.rentals || {},
       admins: db.config?.admins || [],
       logs: (db.logs || []).slice(0, 20),
+      boxAnalytics: Object.entries(db.groups || {}).map(([threadID, group]) => ({ threadID, name: group.name || "Nhóm Messenger", ...getAnalytics(group) })),
       prefix: db.config?.prefix || "!",
       rentalEnforcement: db.config?.rentalEnforcement === true
     });
