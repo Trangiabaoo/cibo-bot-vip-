@@ -19,34 +19,40 @@ const CATS = [
 ];
 const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
-  const base = isOwner ? [...CATS, RENT_CAT] : [...CATS];
-  base.push({ id: base.length + 1, name: "CẬP NHẬT MỚI", isUpdate: true, cmds: [] });
-  return base;
+  return [...CATS, RENT_CAT, { id: 13, name: "TRUNG TÂM CẬP NHẬT", isUpdate: true, cmds: [] }];
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
-  const latest = loadAutoUpdates(db)[0];
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    if (cat.isUpdate) return `│ ✧ ${id}  TRUNG TÂM CẬP NHẬT  •  ${latest?.ver || "MỚI NHẤT"}`;
-    if (cat.id === 12) return `│ ♛ ${id}  QUẢN LÝ THUÊ BOT  •  CHỈ CHỦ BOT`;
-    return `│ ◈ ${id}  ${cat.name}`;
-  }).join("\\n");
+    if (cat.isUpdate) return "  13  ✧  TRUNG TÂM CẬP NHẬT";
+    if (cat.id === 12 && !isOwner) return "  12  ♛  QUẢN LÝ THUÊ BOT  [CHỈ CHỦ BOT]";
+    const icons = {1:"◈",2:"⚔",3:"◆",4:"✧",5:"◉",6:"⛨",7:"♛",8:"⚙",9:"◈",10:"✦",11:"⌘",12:"♛"};
+    return `  ${id}  ${icons[cat.id] || "◈"}  ${cat.name}`;
+  }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
-│       PEAK SUPREME EDITION
-├──────── DANH MỤC CHỨC NĂNG ────────
+  return `       ✦ C I B O   B O T ✦
+          VIP • SUPREME
+
+   ━━━━ COMMAND CENTER ━━━━
+
 ${rows}
-├────────── CÁCH SỬ DỤNG ────────────
-│ Gửi số thứ tự để mở danh mục lệnh
-│ 0  •  Trở về trang chủ
-│ ${prefix}menu tim <từ khóa>  •  Tìm lệnh
-│ ${prefix}update  •  Xem tin cập nhật
-├────────── LIÊN HỆ CHỦ BOT ─────────
-│ ♛ BẢO TRẦN  •  UID: ${ownerUid}
-│ ☎ 0943157274
-│ FB: facebook.com/share/1LFQh4kQmx
-╰────── THUÊ BOT • HỢP TÁC • HỖ TRỢ ─╯`;
+
+   ━━━━━━━ HƯỚNG DẪN ━━━━━━━
+
+  › Gửi số để mở danh mục
+  › 0 để quay lại trang chủ
+  › ${prefix}menu tim <từ khóa>
+  › ${prefix}update để xem cập nhật
+
+   ━━━━━━━ OWNER CONTACT ━━━━━━━
+
+  ♛ BẢO TRẦN
+  UID: ${ownerUid}
+  ☎ 0943157274
+  FB: facebook.com/share/1LFQh4kQmx
+
+       CIBO BOT VIP © 2026`;
 }
 
 const COMMAND_GUIDES = {
@@ -165,8 +171,8 @@ const COMMAND_GUIDES = {
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
     const ups = loadAutoUpdates(db).map((u, i) =>
-      `✧ ${i + 1}. [${u.time}] ${u.title || u.feat || "Cập nhật hệ thống"}\\n   └─ Lệnh kiểm tra: ${String(u.test || "!menu").replace(/^!/, prefix)}`
-    ).join("\\n");
+      `✧ ${i + 1}. [${u.time}] ${u.title || u.feat || "Cập nhật hệ thống"}\n   └─ Lệnh kiểm tra: ${String(u.test || "!menu").replace(/^!/, prefix)}`
+    ).join("\n");
     return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
 │          NHẬT KÝ CẬP NHẬT
 ├──────────────────────────────
@@ -179,9 +185,9 @@ ${ups || "Chưa có bản cập nhật mới."}
   const cmds = cat.cmds.map((c, i) => {
     const root = c.replace(/^!/, "").split(/[ <]/)[0].toLowerCase();
     const hint = COMMAND_GUIDES[root];
-    return `◈ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `\\n   └─ ${hint}` : ""}`;
-  }).join("\\n");
-  const note = cat.note ? `\\n✧ GHI CHÚ: ${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
+    return `◈ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `\n   └─ ${hint}` : ""}`;
+  }).join("\n");
+  const note = cat.note ? `\n✧ GHI CHÚ: ${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
   return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
 │ ${String(cat.id).padStart(2, "0")}  •  ${cat.name}
 ├──────────────────────────────
@@ -242,6 +248,7 @@ async function openMenu(ctx) {
   }
   if (!isNaN(num) && num >= 1 && num <= list.length) {
     const found = list.find(c => c.id === num);
+    if (found?.id === 12 && !isOwner) return sendMenu(api, event, "♛ Danh mục này chỉ dành cho Chủ Bot.");
     return sendMenu(api, event, renderSub(found, prefix, db));
   }
   return sendMenu(api, event, renderMain(isOwner, prefix, db), false, isOwner, prefix, db);
@@ -258,7 +265,8 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
   if (!text) {
     const found = list.find(c => c.id === choice);
     if (!found) return false;
-    text = renderSub(found, prefix, db);
+    if (found.id === 12 && !isOwner) text = "♛ Danh mục này chỉ dành cho Chủ Bot.";
+    else text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
   await sendMenu(api, event, text, false, isOwner, prefix, db);
