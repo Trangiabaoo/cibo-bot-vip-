@@ -1,5 +1,6 @@
 const axios = require("axios"), fs = require("fs"), path = require("path"), { getDB, saveDB } = require("../core/database");
-const DIR = path.join(__dirname, "../data/cache"); if (!fs.existsSync(DIR)) fs.mkdirSync(DIR, { recursive: true });
+const DIR = path.join(__dirname, "../data/cache");
+const { refreshThreadAdmins } = require("../core/threadRoles"); if (!fs.existsSync(DIR)) fs.mkdirSync(DIR, { recursive: true });
 const sessions = new Map();
 const FX = {
   "1": (role, name, msg, extra) => `👑 ══『 SHORTCUT ${role} 』══ 👑\n👤 ${name}\n💬 "${msg}"${extra}\n👑 ════════════════════ 👑`,
@@ -174,41 +175,10 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m);
   if (!group.qtvList) group.qtvList = {};
   if (["list", "ds", "danhsach", "danh-sach"].includes(sub)) {
-    // Refresh actual admins for this exact box before building the inventory.
-    let liveInfo = null;
-    try {
-      liveInfo = await new Promise(resolve => {
-        let settled = false;
-        const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 5000);
-        const finish = value => { if (settled) return; settled = true; clearTimeout(timer); resolve(value || null); };
-        const ret = api.getThreadInfo(t, (err, info) => finish(err ? null : info));
-        if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish(null));
-      });
-    } catch (_) {}
-    const liveAdminIds = [];
-    const addAdmin = value => {
-      const id = String(value?.id || value?.userID || value?.userFbId || value?.uid || value || "").trim();
-      if (/^\d{6,}$/.test(id)) liveAdminIds.push(id);
-    };
-    const addAdminField = value => {
-      if (Array.isArray(value)) value.forEach(addAdmin);
-      else if (value && typeof value === "object") for (const [id, item] of Object.entries(value)) {
-        if (/^\d{6,}$/.test(id) && item !== false && item != null) liveAdminIds.push(id);
-        else addAdmin(item);
-      }
-    };
-    addAdminField(liveInfo?.adminIDs);
-    addAdminField(liveInfo?.admin_ids);
-    addAdminField(liveInfo?.threadAdmins);
-    for (const user of (Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo : [])) {
-      if (user?.isAdmin === true || user?.admin === true || user?.type === "ADMIN") addAdmin(user);
-    }
-    if (liveInfo) {
-      group._fbAdmins = [...new Set(liveAdminIds)];
-      group._fbAdminsTime = Date.now();
-    }
+    // Use the same verified per-thread Messenger admin resolver as command permissions.
+    await refreshThreadAdmins(api, t, group);
     const ownerIds = [...new Set([...idsFrom(db.config?.owners), "100048899777855"])];
-    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
+    const qtvIds = new Set([...idsFrom(group.admins), ...(group._fbAdminsVerified ? idsFrom(group._fbAdmins) : []), ...idsFrom(group.qtvList)]);
     const rows = [];
     for (const uid of ownerIds) {
       const data = getOwnerShortcut(group, db, uid);
@@ -235,7 +205,7 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   }
   const targetUid = String((isBotAdmin && targetTag) ? targetTag : senderID);
   const targetIsOwner = [...idsFrom(db.config?.owners), "100048899777855"].includes(targetUid);
-  const targetIsQTV = [...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)].includes(targetUid);
+  const targetIsQTV = [...idsFrom(group.admins), ...(group._fbAdminsVerified ? idsFrom(group._fbAdmins) : []), ...idsFrom(group.qtvList)].includes(targetUid);
   if (!targetIsOwner && !targetIsQTV) return api.sendSafe("⚠️ Chỉ Owner hoặc QTV của box mới được cài Shortcut!", t, m);
   if (!isBotAdmin && targetUid !== String(senderID)) return api.sendSafe("⛔ QTV chỉ được quản lý Shortcut của chính mình!", t, m);
   const currentData = targetIsOwner ? getOwnerShortcut(group, db, targetUid) : (getQtvShortcut(group, targetUid) || {});
