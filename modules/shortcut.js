@@ -74,7 +74,7 @@ function collectMentionIds(event, threadInfo, group) {
     if (Array.isArray(value)) { for (const item of value) walk(item, depth + 1); return; }
     if (typeof value !== "object") { addId(value); return; }
     for (const [key, item] of Object.entries(value)) {
-      if (/^\d{6,}$/.test(key) && item !== false && item != null) addId(key);
+      if (item !== false && item != null) addId(key);
       if (["id","uid","userID","userId","userFbId","taggedUserID","participantID","targetID"].includes(key)) addId(item);
       if (item && typeof item === "object" && !seen.has(item)) { seen.add(item); walk(item, depth + 1); }
     }
