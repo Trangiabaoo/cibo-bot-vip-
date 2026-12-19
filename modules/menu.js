@@ -5,17 +5,17 @@ const { saveDB } = require("../core/database");
 const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster } = require("../core/changelog");
 const sessions = new Map();
 const CATS = [
-  { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!prefix", "!time", "!date", "!calc", "!translate", "!weather", "!random", "!qr", "!dich", "!wiki", "!userinfo", "!id", "!boxid"] },
-  { id: 2, name: "THẾ GIỚI TU TIÊN", cmds: ["!tuvi", "!exp", "!breakthrough", "!cultivation", "!addtuvi", "!settuvi", "!canhgioitutien", "!canhgioi", "!sanboss", "!tudo", "!deotrangbi", "!stat", "!nangstat"] },
-  { id: 3, name: "KINH TẾ & LINH THẠCH", cmds: ["!bal", "!money", "!sodu", "!balance", "!daily", "!work", "!pay", "!bank", "!topbal", "!topcoin", "!lichsu", "!setbal", "!transfer", "!rich", "!coin", "!shop", "!buy"] },
+  { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!prefix", "!time", "!date", "!calc", "!translate", "!qr", "!dich", "!wiki", "!userinfo", "!id", "!boxid"] },
+  { id: 2, name: "THẾ GIỚI TU TIÊN", cmds: ["!tutien create <Chính|Ma>", "!tutien info", "!tuluyen", "!dotpha", "!pk @tag", "!boss", "!trangbi [mua <ID>]", "!toptutien"] },
+  { id: 3, name: "KINH TẾ & LINH THẠCH", cmds: ["!bal [@tag]", "!money", "!sodu", "!daily", "!work", "!pay @tag <tiền>", "!bank <gui|rut> <tiền>", "!topbal", "!topcoin", "!lichsu", "!setbal @tag <tiền>"] },
   { id: 4, name: "TƯƠNG TÁC & GIẢI TRÍ", cmds: ["!check", "!checkall", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck", "!xacnhan", "!huyreset", "!doanchu", "!hoidap", "!traloi", "!topdiem"] },
-  { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add", "!kick", "!setname", "!setnick", "!members", "!boxinfo", "!boxid", "!id", "!qtvset", "!addqtv", "!delqtv", "!listqtv", "!ban", "!unban", "!mute", "!unmute", "!tagall"] },
-  { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!antispam", "!security", "!rule", "!welcome", "!setwelcome", "!goodbye", "!setgoodbye"] },
-  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!owner", "!admin", "!bot on/off", "!botontv", "!unsend", "!shortcut", "!sc xem", "!sc xoa", "!setaction"] },
-  { id: 8, name: "TIỆN ÍCH & PHÍM TẮT", cmds: ["!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction"] },
+  { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add <UID>", "!kick @tag", "!setname <tên>", "!setnick @tag <tên>", "!members", "!boxinfo", "!boxid", "!id [@tag]", "!qtvset @tag"] },
+  { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag on/off", "!antilink on/off", "!antisticker on/off", "!antiimage on/off", "!antivideo on/off", "!antispam <loại> <on/off>", "!security", "!rule", "!welcome on/off", "!setwelcome <nội dung>", "!goodbye on/off", "!setgoodbye <nội dung>", "!ban @tag", "!unban @tag", "!mute @tag", "!unmute @tag", "!tagall"] },
+  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!admin list", "!admin add @tag", "!admin remove @tag", "!unsend on/off", "!unsend time <giây>"] },
+  { id: 8, name: "SHORTCUT & TƯƠNG TÁC", cmds: ["!shortcut", "!sc msg <nội dung>", "!sc video", "!sc xem", "!sc xoa", "!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction <lệnh> <nội dung>"] },
   { id: 9, name: "THIẾT KẾ & ẢNH BOX", cmds: ["!design", "!ve", "!boximg ngang", "!boxmap ngang", "!taoanhbox ngang", "!taoanhbox doc", "!taoanhbox vuong"], note: "🖼️ Lệnh boximg, boxmap và taoanhbox dùng chung bộ dựng poster: lấy danh sách thành viên, phân tầng Owner/QTV và tải avatar từng UID. Có thể chọn hiệu ứng neon, hoangkim, galaxy, huyetma hoặc ngocbich." },
   { id: 10, name: "TRỢ LÝ AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
-  { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv", "!prefix", "!unsend", "!admin list", "!admin add", "!admin remove"] }
+  { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv <thời gian>", "!prefix <ký tự>"] }
 ];
 const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
@@ -75,6 +75,13 @@ const COMMAND_GUIDES = {
   userinfo: "Xem hồ sơ thành viên.",
   id: "Xem UID người dùng.",
   boxid: "Xem ID nhóm Messenger.",
+  tutien: "Tạo nhân vật hoặc xem hồ sơ tu tiên.",
+  tuluyen: "Tu luyện để tích lũy tu vi.",
+  dotpha: "Đột phá khi đạt điều kiện tu vi.",
+  pk: "Thách đấu nhân vật khác trong hệ thống tu tiên.",
+  boss: "Tham gia hoạt động Boss trong game tu tiên.",
+  trangbi: "Xem hoặc mua trang bị tu tiên.",
+  toptutien: "Xem bảng xếp hạng tu tiên.",
   tuvi: "Xem cảnh giới và tiến độ tu tiên.",
   exp: "Xem kinh nghiệm tu luyện.",
   breakthrough: "Thử đột phá khi đủ điều kiện.",
@@ -134,6 +141,12 @@ const COMMAND_GUIDES = {
   unmute: "Mở lại quyền nhắn tin.",
   tagall: "Gửi thông báo gắn thẻ theo quyền QTV.",
   antitag: "Bật/tắt bảo vệ chống tag hàng loạt.",
+  unban: "Gỡ lệnh cấm thành viên.",
+  mute: "Tạm khóa quyền nhắn tin của thành viên.",
+  unmute: "Mở lại quyền nhắn tin của thành viên.",
+  tagall: "Gắn thẻ thành viên theo quyền QTV.",
+  groupinfo: "Xem thông tin nhóm.",
+  nickname: "Đổi biệt danh thành viên.",
   antilink: "Bật/tắt kiểm soát liên kết.",
   antisticker: "Bật/tắt kiểm soát sticker.",
   antiimage: "Bật/tắt kiểm soát hình ảnh.",
@@ -142,6 +155,7 @@ const COMMAND_GUIDES = {
   security: "Xem trạng thái bảo mật nhóm.",
   rule: "Xem hoặc cấu hình nội quy nhóm.",
   welcome: "Bật/tắt lời chào thành viên mới.",
+  antispam: "Cấu hình chống spam theo loại nội dung.",
   setwelcome: "Thiết lập nội dung lời chào.",
   goodbye: "Bật/tắt hoặc đổi lời tạm biệt.",
   setgoodbye: "Thiết lập nội dung lời tạm biệt.",
