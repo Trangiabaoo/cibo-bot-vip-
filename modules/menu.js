@@ -44,9 +44,9 @@ function renderMain(isOwner, prefix, db) {
   };
   const lines = list.map(c => {
     const label = labels[c.id] || c.name;
-    if (c.id === 13) return `♛ 13  ›  ${label}\\n       OWNER EXCLUSIVE`;
+    if (c.id === 13) return `♛ 13  ›  ${label}\n       OWNER EXCLUSIVE`;
     return `✦ ${String(c.id).padStart(2, "0")}  ›  ${label}`;
-  }).join("\\n");
+  }).join("\n");
   return `╔══════════════════════════╗
 ║       ♛ C I B O ♛        ║
 ║       B O T  V I P       ║
