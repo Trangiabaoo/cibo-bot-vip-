@@ -27,47 +27,38 @@ function getList(isOwner) {
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
   const labels = {
-    1: "HỆ THỐNG CƠ BẢN",
-    2: "THẾ GIỚI TU TIÊN",
-    3: "KINH TẾ & TÀI SẢN",
-    4: "CASINO & GIẢI TRÍ",
-    5: "TƯƠNG TÁC THÀNH VIÊN",
-    6: "QUẢN TRỊ NHÓM",
-    7: "AN NINH & BẢO MẬT",
-    8: "HỘI ĐỒNG QTV & OWNER",
-    9: "HỆ THỐNG TỰ ĐỘNG",
-    10: "CREATIVE STUDIO",
-    11: "ARTIFICIAL INTELLIGENCE",
-    12: "SYSTEM ADMINISTRATION",
-    13: "RENTAL MANAGEMENT",
-    14: "SUPREME UPDATE LOG"
+    1: "HỆ THỐNG CƠ BẢN", 2: "THẾ GIỚI TU TIÊN", 3: "KINH TẾ & TÀI SẢN",
+    4: "CASINO & GIẢI TRÍ", 5: "TƯƠNG TÁC THÀNH VIÊN", 6: "QUẢN TRỊ NHÓM",
+    7: "AN NINH & BẢO MẬT", 8: "HỘI ĐỒNG QTV & OWNER", 9: "HỆ THỐNG TỰ ĐỘNG",
+    10: "CREATIVE STUDIO", 11: "ARTIFICIAL INTELLIGENCE",
+    12: "SYSTEM ADMINISTRATION", 13: "RENTAL MANAGEMENT", 14: "SUPREME UPDATE LOG"
   };
   const lines = list.map(c => {
-    if (c.isUpdate) return `♛ ${String(c.id).padStart(2, "0")}  ›  SUPREME UPDATE LOG`;
+    if (c.isUpdate) return `♛  ${String(c.id).padStart(2, "0")}  ◈  SUPREME UPDATE LOG`;
     const label = labels[c.id] || c.name;
-    if (c.id === 13) return `♛ 13  ›  ${label}\n       OWNER EXCLUSIVE`;
-    return `✦ ${String(c.id).padStart(2, "0")}  ›  ${label}`;
+    if (c.id === 13) return `♛  13  ◈  ${label}  [OWNER]\n    └─ OWNER EXCLUSIVE`;
+    return `✦  ${String(c.id).padStart(2, "0")}  ◈  ${label}`;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  const ownerContact = `╭────── ♛ OWNER CONTACT ♛ ──────╮\n👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n☎️ PHONE: 0943157274\n🔗 FACEBOOK: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr\n╰────── CONTACT FOR RENTAL ──────╯`;
-  return `╔══════════════════════════╗
-║       ♛ C I B O ♛        ║
-║       B O T  V I P       ║
-║    ✦ PEAK SUPREME ✦      ║
-╚══════════════════════════╝
-╭─────── ◈ MENU ◈ ─────────╮
-│      COMMAND DIRECTORY   │
-╰─────────────────────────╯
+  const ownerContact = `╭────── ♛ OWNER CONTACT ♛ ──────╮\n👑 OWNER: Bảo Trần  •  UID: ${ownerUid}\n☎️ PHONE: 0943157274\n🔗 FACEBOOK: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr\n╰────── RENTAL • PARTNERSHIP ──────╯`;
+  return `╔══════════════════════════════╗
+║       ♛  C I B O  ♛          ║
+║       B O T  V I P           ║
+║   ✧ PEAK SUPREME EDITION ✧   ║
+╚══════════════════════════════╝
+╭──────── ◈ COMMAND HUB ◈ ────────╮
+│  STATUS: VIP SYSTEM  •  ONLINE  │
+╰─────────────────────────────────╯
 ${lines}
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-       ◇ HOW TO USE ◇
-➤ Gửi số danh mục để truy cập
-➤ Gửi 0 để quay về trang chủ
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+◈ QUICK ACCESS
+➤ Gửi số danh mục để mở lệnh
+➤ Gửi 0 để trở về trang chủ
 ➤ ${prefix}menu tim <từ khóa> để tìm lệnh
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-       ♛ CIBO BOT VIP ♛
-       BEYOND THE LIMIT
-━━━━━━━━━━━━━━━━━━━━━━━━━━
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+       ✦ CIBO BOT VIP ✦
+      SUPREME • ELITE • LEGACY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ${ownerContact}`;
 }
 const COMMAND_GUIDES = {
@@ -101,12 +92,16 @@ const COMMAND_GUIDES = {
 };
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
-    const ups = loadAutoUpdates(db).map((u, i) => `✨ #${i + 1} [${u.time}] ${u.title}\n   👉 Test: ${u.test.replace(/^!/, prefix)}`).join("\n\n");
-    return `╔═══『 🆕 UPDATE NEW 』═══╗\n────────────────────\n${ups}\n────────────────────\n📌 Owner thêm mới: ${prefix}update add <tên> | <lệnh test>\n↩️ Nhắn/Reply [0] để quay lại Menu\n© CIBO BOT VIP • SUPREME`;
+    const ups = loadAutoUpdates(db).map((u, i) => `✧ #${i + 1} [${u.time}] ${u.title}\n   └─ Test: ${u.test.replace(/^!/, prefix)}`).join("\n");
+    return `╔══════ ✦ CIBO SUPREME ✦ ══════╗\n◈ SUPREME UPDATE LOG\n╠══════════════════════════════╣\n${ups || "Chưa có bản cập nhật mới."}\n╠══════════════════════════════╣\n♛ Owner: ${prefix}update add <tên> | <lệnh test>\n↩ Gửi 0 để quay lại menu\n╚══════════════════════════════╝`;
   }
-  const cmds = cat.cmds.map((c, i) => { const root = c.replace(/^!/, "").split(/[ <]/)[0].toLowerCase(); const hint = COMMAND_GUIDES[root]; return `✦ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `\n   ↳ ${hint}` : ""}`; }).join("\n");
-  const note = cat.note ? `\n\n${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
-  return `╔══════ ✦ CIBO VIP ✦ ══════╗\n  ${cat.name}\n╠══════════════════════════╣\n${cmds}${note}\n╠══════════════════════════╣\n  Gửi 0 để quay lại menu chính\n  Dùng ${prefix}menu tim <từ khóa> để tìm\n╚══════ DARK LUXURY UI ═════╝`;
+  const cmds = cat.cmds.map((c, i) => {
+    const root = c.replace(/^!/, "").split(/[ <]/)[0].toLowerCase();
+    const hint = COMMAND_GUIDES[root];
+    return `✦ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `  › ${hint}` : ""}`;
+  }).join("\n");
+  const note = cat.note ? `\n◈ NOTE: ${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
+  return `╔══════ ✦ CIBO VIP ✦ ══════╗\n◈ ${cat.name}\n╠══════════════════════════╣\n${cmds}${note}\n╠══════════════════════════╣\n➤ Gửi 0 để quay lại menu chính\n➤ ${prefix}menu tim <từ khóa> để tìm lệnh\n╚════ DARK LUXURY COMMANDS ════╝`;
 }
 function makeMenuPoster(isOwner, prefix, db) {
   const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
