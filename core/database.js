@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const axios = require("axios");
+const { ensureUserStore, getScopedUser } = require("./userScope");
 
 const DATA_DIR = path.join(__dirname, "../data");
 const DB_FILE = path.join(DATA_DIR, "cibo_database.json");
@@ -112,7 +113,7 @@ function getGroup(threadID) {
         };
         saveDB();
     }
-    if (!db.groups[threadID].users || typeof db.groups[threadID].users !== "object" || Array.isArray(db.groups[threadID].users)) db.groups[threadID].users = {};
+    ensureUserStore(db.groups[threadID]);
     if (db.groups[threadID].userDataVersion !== 1) db.groups[threadID].userDataVersion = 1;
     if (db.groups[threadID].unsendDelay === 15) {
         db.groups[threadID].unsendDelay = 60;
@@ -122,30 +123,17 @@ function getGroup(threadID) {
 }
 
 function getUser(uid, name = "Thành viên", threadID) {
-    const id = String(uid || "").trim();
     const tid = String(threadID || "").trim();
-    if (!/^\d{6,}$/.test(id)) throw new Error("UID không hợp lệ khi tạo hồ sơ thành viên.");
     if (!tid) throw new Error("Thiếu threadID: hồ sơ thành viên phải được phân vùng theo box.");
     const group = getGroup(tid);
-    if (!group.users || typeof group.users !== "object" || Array.isArray(group.users)) group.users = {};
-    const displayName = name && name !== "Thành viên" ? String(name) : (group.interact?.names?.[id] || "Thành viên");
-    if (!group.users[id]) {
-        group.users[id] = {
-            uid: id, name: displayName, balance: 1000, bank: 0, transactions: [],
-            gamePoints: 0, validMsgs: 0, lastDaily: 0, lastWork: 0, lastValidInteract: 0,
-            tutien: { created: false, dao: "Chính Đạo", realmIndex: 0, level: 1, exp: 0, hp: 150, atk: 30, def: 15, weapon: "Mộc Kiếm", armor: "Bố Y", inventory: [], lastCultivate: 0 }
-        };
-        saveDB();
-    } else if (displayName !== "Thành viên" && group.users[id].name !== displayName) {
-        group.users[id].name = displayName;
-        saveDB();
-    }
-    return group.users[id];
+    const result = getScopedUser(group, uid, name);
+    if (result.changed) saveDB();
+    return result.user;
 }
 
 function getGroupUsers(threadID) {
     const group = getGroup(threadID);
-    if (!group.users || typeof group.users !== "object" || Array.isArray(group.users)) group.users = {};
+    ensureUserStore(group);
     return group.users;
 }
 
