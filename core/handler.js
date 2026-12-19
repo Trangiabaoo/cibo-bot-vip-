@@ -186,7 +186,13 @@ async function handleMessage(api, event, modules) {
     }
 
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
-    const liveAdmins = Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : [];
+    const liveAdmins = threadInfo && hasThreadAdminMetadata(threadInfo)
+      ? extractThreadAdminIds(threadInfo)
+      : (Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : []);
+    if (liveAdmins.length) {
+      group._fbAdmins = [...new Set(liveAdmins)];
+      group._fbAdminsTime = Date.now();
+    }
     const qtvIds = new Set([...idsFrom(group.admins), ...liveAdmins, ...idsFrom(group.qtvList)]);
     if (process.env.DEBUG_SHORTCUT_TAG === "1") {
       console.log("[SHORTCUT TAG]", JSON.stringify({
@@ -200,12 +206,17 @@ async function handleMessage(api, event, modules) {
     }
     for (const uid of [...new Set(mentioned)]) {
       const isOwnerTag = ownerIds.has(uid);
-      if (isOwnerTag || qtvIds.has(uid)) {
-        const sent = await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
-        if (process.env.DEBUG_SHORTCUT_TAG === "1") {
-          console.log("[SHORTCUT TAG RESULT]", uid, sent ? "sent" : "no-shortcut-or-send-failed");
-        }
-      }
+      const isQtvTag = qtvIds.has(uid);
+      if (!isOwnerTag && !isQtvTag) continue;
+      // triggerTag sends the saved video as an attachment and replies directly
+      // to the original Messenger message that contained the real @mention.
+      const sent = await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
+      console.log("[SHORTCUT TAG RESULT]", JSON.stringify({
+        threadID: String(threadID), targetUID: uid,
+        role: isOwnerTag ? "OWNER" : "QTV",
+        replyToMessage: !!event.messageID,
+        sent: !!sent
+      }));
     }
   }
 

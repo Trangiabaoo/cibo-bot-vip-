@@ -58,19 +58,34 @@ function normalizeName(value) {
     .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 function collectMentionIds(event, threadInfo, group) {
-  // Prefer Messenger's actual mention metadata. Some ws3-fca event variants
-  // omit it, so a unique exact @display-name match within THIS box is fallback.
-  const sources = [
+  // Messenger mention records are UID-backed. Read the known ws3-fca shapes,
+  // including arrays, UID-keyed maps and nested message metadata.
+  const out = new Set();
+  const seen = new Set();
+  const addId = value => {
+    const id = String(value || "").trim();
+    if (/^\d{6,}$/.test(id)) out.add(id);
+  };
+  const walk = (value, depth = 0) => {
+    if (value == null || depth > 5) return;
+    if (Array.isArray(value)) { for (const item of value) walk(item, depth + 1); return; }
+    if (typeof value !== "object") { addId(value); return; }
+    for (const [key, item] of Object.entries(value)) {
+      if (/^\d{6,}$/.test(key) && item !== false && item != null) addId(key);
+      if (["id","uid","userID","userId","userFbId","taggedUserID","participantID","targetID"].includes(key)) addId(item);
+      if (item && typeof item === "object" && !seen.has(item)) { seen.add(item); walk(item, depth + 1); }
+    }
+  };
+  for (const source of [
     event?.mentions, event?.messageMetadata?.mentions, event?.metadata?.mentions,
     event?.message?.mentions, event?.message?.messageMetadata?.mentions,
-    event?.data?.messageMetadata?.mentions
-  ];
-  const out = [];
-  for (const source of sources) {
-    if (source && (typeof source === "object" || Array.isArray(source))) out.push(...idsFrom(source));
-  }
-  const body = String(event?.body || "");
-  if (body.includes("@") && threadInfo) {
+    event?.data?.messageMetadata?.mentions, event?.data?.mentions,
+    event?.message?.data?.mentions
+  ]) walk(source);
+
+  // Name matching is only a fallback when structured mention metadata is absent.
+  const body = String(event?.body ?? event?.message?.body ?? "");
+  if (!out.size && body.includes("@") && threadInfo) {
     const candidates = new Map();
     const add = (id, name) => {
       id = String(id || "").trim(); name = String(name || "").trim();
@@ -91,12 +106,12 @@ function collectMentionIds(event, threadInfo, group) {
       for (const name of names) {
         if (tail !== name && !tail.startsWith(name + " ")) continue;
         const ids = candidates.get(name);
-        if (ids?.size === 1) out.push([...ids][0]);
+        if (ids?.size === 1) out.add([...ids][0]);
         break;
       }
     }
   }
-  return [...new Set(out)];
+  return [...out];
 }
 function trackShortcutMessage(threadID, messageID) {
   const id = String(messageID || "");
@@ -136,9 +151,15 @@ function getOwnerShortcut(group, db, uid) {
   return group?.ownerShortcuts?.[key] || db?.ownerShortcuts?.[key] ||
     (key === primaryOwner ? db?.ownerShortcut : null);
 }
+function getQtvShortcut(group, uid) {
+  const key = String(uid);
+  const direct = group?.shortcuts?.[key];
+  const legacy = group?.qtvList?.[key];
+  return direct || (legacy && typeof legacy === "object" ? legacy : null);
+}
 async function triggerTag(api, event, group, db, targetUid, isOwnerTag) {
   const uid = String(targetUid);
-  const data = isOwnerTag ? getOwnerShortcut(group, db, uid) : (group?.shortcuts?.[uid] || (group?.qtvList?.[uid] && typeof group.qtvList[uid] === "object" ? group.qtvList[uid] : null));
+  const data = isOwnerTag ? getOwnerShortcut(group, db, uid) : getQtvShortcut(group, uid);
   if (!data || (!data.videoUrl && !data.message)) return false;
   const name = data.name || await getName(api, group, uid);
   const extra = isOwnerTag ? `\n────────────────────\n🆔 UID: ${uid}\n🔗 FB: https://www.facebook.com/profile.php?id=${uid}` : "";
@@ -153,6 +174,39 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m);
   if (!group.qtvList) group.qtvList = {};
   if (["list", "ds", "danhsach", "danh-sach"].includes(sub)) {
+    // Refresh actual admins for this exact box before building the inventory.
+    let liveInfo = null;
+    try {
+      liveInfo = await new Promise(resolve => {
+        let settled = false;
+        const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 5000);
+        const finish = value => { if (settled) return; settled = true; clearTimeout(timer); resolve(value || null); };
+        const ret = api.getThreadInfo(t, (err, info) => finish(err ? null : info));
+        if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish(null));
+      });
+    } catch (_) {}
+    const liveAdminIds = [];
+    const addAdmin = value => {
+      const id = String(value?.id || value?.userID || value?.userFbId || value?.uid || value || "").trim();
+      if (/^\d{6,}$/.test(id)) liveAdminIds.push(id);
+    };
+    const addAdminField = value => {
+      if (Array.isArray(value)) value.forEach(addAdmin);
+      else if (value && typeof value === "object") for (const [id, item] of Object.entries(value)) {
+        if (/^\d{6,}$/.test(id) && item !== false && item != null) liveAdminIds.push(id);
+        else addAdmin(item);
+      }
+    };
+    addAdminField(liveInfo?.adminIDs);
+    addAdminField(liveInfo?.admin_ids);
+    addAdminField(liveInfo?.threadAdmins);
+    for (const user of (Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo : [])) {
+      if (user?.isAdmin === true || user?.admin === true || user?.type === "ADMIN") addAdmin(user);
+    }
+    if (liveInfo) {
+      group._fbAdmins = [...new Set(liveAdminIds)];
+      group._fbAdminsTime = Date.now();
+    }
     const ownerIds = [...new Set([...idsFrom(db.config?.owners), "100048899777855"])];
     const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
     const rows = [];
@@ -160,9 +214,15 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
       const data = getOwnerShortcut(group, db, uid);
       if (data && (data.message || data.videoUrl)) rows.push({ uid, role: "OWNER", data });
     }
-    for (const [uid, data] of Object.entries(group.shortcuts || {})) {
-      if (!qtvIds.has(String(uid)) || !data || (!data.message && !data.videoUrl)) continue;
-      rows.push({ uid: String(uid), role: "QTV", data });
+    // Include every shortcut stored inside this box, including legacy qtvList records.
+    const qtvShortcutIds = new Set([
+      ...Object.keys(group.shortcuts || {}),
+      ...Object.entries(group.qtvList || {}).filter(([, value]) => value && typeof value === "object").map(([uid]) => uid)
+    ]);
+    for (const uid of qtvShortcutIds) {
+      const data = getQtvShortcut(group, uid);
+      if (!data || (!data.message && !data.videoUrl)) continue;
+      rows.push({ uid: String(uid), role: qtvIds.has(String(uid)) ? "QTV" : "QTV (đã lưu)", data });
     }
     if (!rows.length) return api.sendSafe("📂 Box này chưa có Owner/QTV nào cài Shortcut.", t, m);
     const lines = ["📂『 SHORTCUT ĐÃ CÀI TRONG BOX 』", "━━━━━━━━━━━━━━━━━━"];
@@ -178,7 +238,7 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   const targetIsQTV = [...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)].includes(targetUid);
   if (!targetIsOwner && !targetIsQTV) return api.sendSafe("⚠️ Chỉ Owner hoặc QTV của box mới được cài Shortcut!", t, m);
   if (!isBotAdmin && targetUid !== String(senderID)) return api.sendSafe("⛔ QTV chỉ được quản lý Shortcut của chính mình!", t, m);
-  const currentData = targetIsOwner ? getOwnerShortcut(group, db, targetUid) : (group.shortcuts?.[targetUid] || {});
+  const currentData = targetIsOwner ? getOwnerShortcut(group, db, targetUid) : (getQtvShortcut(group, targetUid) || {});
   if (sub === "msg") {
     const message = args.slice(1).join(" ").trim();
     if (!message) return api.sendSafe("⚠️ Cú pháp: !sc msg Nội dung lời nhắn", t, m);
@@ -225,7 +285,7 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
     return api.sendSafe("🗑️ Đã xóa Shortcut riêng của người được chọn!", t, m);
   }
   if (sub === "xem") {
-    const d = targetIsOwner ? getOwnerShortcut(group, db, targetUid) : group.shortcuts?.[targetUid];
+    const d = targetIsOwner ? getOwnerShortcut(group, db, targetUid) : getQtvShortcut(group, targetUid);
     if (!d?.message && !d?.videoUrl) return api.sendSafe("ℹ️ Chưa cài Shortcut nào!", t, m);
     return triggerTag(api, event, group, db, targetUid, targetIsOwner);
   }
