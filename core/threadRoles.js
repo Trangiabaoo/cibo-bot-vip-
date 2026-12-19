@@ -5,7 +5,7 @@ function extractThreadAdminIds(info) {
     if (value == null) return;
     if (typeof value === "string" || typeof value === "number") {
       const id = String(value).trim();
-      if (/^\\d{6,}$/.test(id)) out.add(id);
+      if (/^\d{6,}$/.test(id)) out.add(id);
       return;
     }
     if (typeof value !== "object") return;
@@ -19,7 +19,7 @@ function extractThreadAdminIds(info) {
     ]) {
       if (candidate != null && (typeof candidate === "string" || typeof candidate === "number")) {
         const id = String(candidate).trim().replace(/^(?:fb)?id[:.]/i, "");
-        if (/^\\d{6,}$/.test(id)) out.add(id);
+        if (/^\d{6,}$/.test(id)) out.add(id);
       }
     }
   };
@@ -30,7 +30,7 @@ function extractThreadAdminIds(info) {
       else if (Array.isArray(value.nodes)) value.nodes.forEach(add);
       else {
         for (const [key, item] of Object.entries(value)) {
-          if (/^\\d{6,}$/.test(key) && item !== false && item != null) out.add(key);
+          if (/^\d{6,}$/.test(key) && item !== false && item != null) out.add(key);
           else if (item !== false && item != null) add(item);
         }
       }
