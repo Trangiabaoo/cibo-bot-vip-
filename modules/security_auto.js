@@ -1,7 +1,20 @@
 const { saveDB } = require("../core/database");
 
 function ensureSec(group) {
-  if (!group.sec) group.sec = { antitag: false, antilink: false, antisticker: false, antiimage: false, antivideo: false, banned: [], muted: [], rule: "Chưa cài đặt nội quy nhóm.", ruleOn: true, goodbyeOn: true };
+  const defaults = {
+    antitag: false, antilink: false, antisticker: false, antiimage: false,
+    antivideo: false, banned: [], muted: [],
+    rule: "Chưa cài đặt nội quy nhóm.", ruleOn: true, goodbyeOn: true
+  };
+  if (!group.sec || typeof group.sec !== "object" || Array.isArray(group.sec)) group.sec = {};
+  for (const [key, value] of Object.entries(defaults)) {
+    if (group.sec[key] === undefined || group.sec[key] === null) {
+      group.sec[key] = Array.isArray(value) ? [] : value;
+    }
+  }
+  if (!Array.isArray(group.sec.banned)) group.sec.banned = [];
+  if (!Array.isArray(group.sec.muted)) group.sec.muted = [];
+  if (typeof group.sec.rule !== "string") group.sec.rule = defaults.rule;
   return group.sec;
 }
 async function banCmd({ api, event, args, isStaff, group }) {
