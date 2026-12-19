@@ -82,6 +82,7 @@ function startDashboard() {
       rentals: db.rentals || {},
       admins: db.config?.admins || [],
       logs: (db.logs || []).slice(0, 20),
+      adminAudit: (db.adminAudit || []).slice(0, 50),
       boxAnalytics: Object.entries(db.groups || {}).map(([threadID, group]) => ({ threadID, name: group.name || "Nhóm Messenger", ...getAnalytics(group) })),
       prefix: db.config?.prefix || "!",
       rentalEnforcement: db.config?.rentalEnforcement === true
