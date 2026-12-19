@@ -179,21 +179,26 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   return sent;
 }
 async function broadcastDeploymentUpdate(api, db, saveDB) {
-  const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "CIBO-VIP-2.1.0").trim();
-  if (!commit) return broadcastRentUpdate(api, db, saveDB, false);
-  if (db.config?.lastNotifiedDeploy === commit) return 0;
+  const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "CIBO-VIP-2.2.0").trim();
+  if (!commit || db.config?.lastNotifiedDeploy === commit) return 0;
   const id = "DEPLOY-" + commit.slice(0, 12);
   let list = readUps();
   if (list[0]?.id !== id) {
-    const entry = { id, ver: "DEPLOY-" + commit.slice(0, 7), time: new Date().toLocaleDateString("vi-VN"),
-      title: "CIBO BOT VIP vừa được triển khai phiên bản mới",
-      feat: "Cập nhật phiên bản mới cho CIBO BOT VIP",
-      fix: "Tối ưu menu, lệnh và trải nghiệm sử dụng", test: "!menu", sent: false, sentTo: [] };
-    list = [entry, ...list].slice(0, 15); saveUps(list);
+    const entry = {
+      id, ver: "DEPLOY-" + commit.slice(0, 7),
+      time: new Date().toLocaleDateString("vi-VN"),
+      title: "CIBO BOT VIP • SUPREME STABILITY UPDATE",
+      feat: "Menu Messenger được thiết kế lại gọn và phân mục rõ ràng; nhận diện tag Owner/QTV được sửa; poster box tổng hợp roster thành viên, QTV và avatar từ nhiều nguồn dữ liệu.",
+      fix: "Sửa bộ lọc UID mention; mở rộng đọc participantIDs, participants, members, userInfo và danh sách tương tác; thẻ ảnh cập nhật mô tả rõ các thay đổi.",
+      test: "!menu", sent: false, sentTo: []
+    };
+    list = [entry, ...list].slice(0, 15);
+    saveUps(list);
   }
-  const count = await broadcastRentUpdate(api, db, saveDB, false);
-  const latest = readUps()[0];
-  if (latest?.id === id && latest.sent) { if (!db.config) db.config = {}; db.config.lastNotifiedDeploy = commit; saveDB(); }
-  return count;
+  if (!db.config) db.config = {};
+  db.config.lastNotifiedDeploy = commit;
+  saveDB();
+  return 0;
 }
+
 module.exports = { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, broadcastDeploymentUpdate, renderUpdatePoster };
