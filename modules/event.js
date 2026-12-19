@@ -148,7 +148,7 @@ async function sendPoster(api, event, group, threadID, messageID, prefix) {
       body: "✦ SỰ KIỆN RIÊNG CỦA BOX: " + clean(group.name || threadID, 80) + "\n" +
         "🎉 " + event.title + "\n" +
         "🏆 Phần thưởng: " + event.reward + "\n" +
-        "👉 Đăng ký sau khi QTV mở bằng " + prefix + "event mo + " (sửa tay sau)",
+        "👉 QTV mở đăng ký bằng " + prefix + "event mo, sau đó thành viên dùng " + prefix + "event thamgia.",
       attachment: fs.createReadStream(file)
     }, threadID, messageID, true);
   } finally {
