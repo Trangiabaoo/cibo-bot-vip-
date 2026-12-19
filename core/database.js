@@ -124,7 +124,7 @@ function getGroup(threadID) {
 function getUser(uid, name = "Thành viên", threadID) {
     const id = String(uid || "").trim();
     const tid = String(threadID || "").trim();
-    if (!/^\\d{6,}$/.test(id)) throw new Error("UID không hợp lệ khi tạo hồ sơ thành viên.");
+    if (!/^\d{6,}$/.test(id)) throw new Error("UID không hợp lệ khi tạo hồ sơ thành viên.");
     if (!tid) throw new Error("Thiếu threadID: hồ sơ thành viên phải được phân vùng theo box.");
     const group = getGroup(tid);
     if (!group.users || typeof group.users !== "object" || Array.isArray(group.users)) group.users = {};
