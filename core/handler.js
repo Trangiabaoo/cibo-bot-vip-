@@ -117,8 +117,11 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
 async function handleMessage(api, event, modules) {
   const db = getDB();
 
-  const { threadID, senderID, body, isGroup } = event;
+  const { threadID, senderID, body } = event;
   if (!senderID || String(senderID) === String(global.BOT_STATUS?.botID)) return;
+  // ws3-fca may omit event.isGroup on some message payloads; infer group threads safely.
+  const isGroup = event.isGroup === true || (!!threadID && !!senderID && String(threadID) !== String(senderID));
+  if (event.isGroup !== isGroup) event.isGroup = isGroup;
   const group = getGroup(threadID);
   if (isGroup) ensureBotNickname(api, threadID);
   const prefix = group.prefix || db.config?.prefix || "!";
@@ -130,7 +133,8 @@ async function handleMessage(api, event, modules) {
 
   // Auto-reply tagged Owner/QTV before member anti-spam gates.
   const incomingText = String(event.body ?? body ?? "").trim();
-  if (isGroup && incomingText && !incomingText.startsWith(prefix) && modules.shortcut?.triggerTag) {
+  // A mention can arrive with an empty body; do not require visible text to run shortcuts.
+  if (isGroup && !incomingText.startsWith(prefix) && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
     let mentioned = modules.shortcut.collectMentionIds
