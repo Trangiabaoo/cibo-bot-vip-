@@ -1,4 +1,4 @@
-const axios = require("axios"), fs = require("fs"), path = require("path"), { saveDB } = require("../core/database");
+const axios = require("axios"), fs = require("fs"), path = require("path"), { getDB, saveDB } = require("../core/database");
 const DIR = path.join(__dirname, "../data/cache"); if (!fs.existsSync(DIR)) fs.mkdirSync(DIR, { recursive: true });
 const sessions = new Map();
 const FX = {
@@ -36,7 +36,7 @@ function getMedia(e) {
   return url ? { url, ext: isVid ? "mp4" : "jpg" } : null;
 }
 async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
-  if (!url) { const info = await api.sendSafe(txt, tid, mid, true); if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(String(info.messageID)); } return info; }
+  if (!url) { const info = await api.sendSafe(txt, tid, mid, true); if (info?.messageID) { trackShortcutMessage(tid, info.messageID); } return info; }
   const f = path.join(DIR, `sc_${Date.now()}_${Math.random().toString(36).slice(2,7)}.${ext}`);
   try {
     const r = await axios.get(url, { responseType: "arraybuffer", timeout: 25000, maxContentLength: 35 * 1024 * 1024, maxBodyLength: 35 * 1024 * 1024 });
@@ -54,6 +54,20 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
 }
 function collectMentionIds(event) {
   return [...new Set([event?.mentions, event?.mentionIDs, event?.mentionedIds, event?.mentioned_ids, event?.taggedUsers].flatMap(idsFrom))];
+}
+function trackShortcutMessage(threadID, messageID) {
+  const id = String(messageID || "");
+  if (!id) return;
+  global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set();
+  global.SHORTCUT_MSGS.add(id);
+  const db = getDB();
+  db.groups = db.groups || {};
+  db.groups[threadID] = db.groups[threadID] || {};
+  const records = db.groups[threadID].shortcutMessages || {};
+  for (const [key, time] of Object.entries(records)) if (Date.now() - Number(time || 0) > 30 * 86400000) delete records[key];
+  records[id] = Date.now();
+  db.groups[threadID].shortcutMessages = records;
+  saveDB();
 }
 async function getName(api, group, uid) {
   const nick = group?.nicknames?.[uid] || group?.interact?.names?.[uid];
