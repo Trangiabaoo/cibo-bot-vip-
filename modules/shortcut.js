@@ -9,12 +9,19 @@ const FX = {
 };
 module.exports = { name: "shortcut", title: "Shortcut Tương Tác VIP", usage: ["!shortcut", "!shortcut @tag", "!sc xem", "!sc xoa"], commands: { shortcut: startWizard, sc: startWizard }, triggerTag, handleShortcutReply };
 function idsFrom(value) {
-  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
-  if (value && typeof value === "object") return Object.entries(value)
-    .filter(([, v]) => v !== false && v != null)
-    .map(([k, v]) => /^\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
-    .filter(x => /^\d+$/.test(x));
-  return [];
+  const out = [];
+  const add = item => {
+    const id = String(item?.id || item?.userID || item?.userFbId || item?.uid || item || "").trim();
+    if (/^\d{6,}$/.test(id)) out.push(id);
+  };
+  if (Array.isArray(value)) value.forEach(add);
+  else if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (/^\d{6,}$/.test(key)) add(key);
+      if (item !== false && item != null) add(item);
+    }
+  } else add(value);
+  return [...new Set(out)];
 }
 function getMedia(e) {
   const all = [...(e.attachments || []), ...(e.messageReply?.attachments || [])];
@@ -58,10 +65,14 @@ async function triggerTag(api, event, group, db, targetUid, isOwnerTag) {
   return !!sent?.messageID;
 }
 async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db }) {
-  const { threadID: t, messageID: m, senderID, mentions } = event, sub = (args[0] || "").toLowerCase(), tag = Object.keys(mentions || {});
+  const { threadID: t, messageID: m, senderID, mentions } = event, sub = (args[0] || "").toLowerCase();
+  const tag = Array.isArray(mentions)
+    ? mentions.flatMap(x => [x?.id, x?.userID, x?.userFbId]).filter(Boolean).map(String)
+    : Object.entries(mentions || {}).flatMap(([id, value]) => [id, value?.id, value?.userID, value?.userFbId]).filter(Boolean).map(String);
+  const targetTag = tag.find(id => /^\d{6,}$/.test(id));
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m);
   if (!group.qtvList) group.qtvList = {};
-  const targetUid = String((isBotAdmin && tag[0]) ? tag[0] : senderID);
+  const targetUid = String((isBotAdmin && targetTag) ? targetTag : senderID);
   const targetIsOwner = [...idsFrom(db.config?.owners), "100048899777855"].includes(targetUid);
   const targetIsQTV = [...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)].includes(targetUid);
   if (!targetIsOwner && !targetIsQTV) return api.sendSafe("⚠️ Chỉ Owner hoặc QTV của box mới được cài Shortcut!", t, m);
