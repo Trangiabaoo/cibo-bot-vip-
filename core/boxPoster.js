@@ -176,7 +176,7 @@ function renderHorizontal(boxTitle, all, avMap, th) {
   const adminCols = Math.min(Math.max(admins.length, 1), 8);
   const adminRows = admins.length ? Math.ceil(admins.length / adminCols) : 0;
   const adminH = admins.length ? (95 + adminRows * 225) : 0;
-  const memCols = Math.max(12, Math.ceil(Math.max(1, members.length) / 8));
+  const memCols = Math.min(24, Math.max(12, Math.ceil(Math.max(1, members.length) / 8)));
   const memRows = members.length ? Math.ceil(members.length / memCols) : 1;
   const memRowH = 172, memH = 110 + memRows * memRowH + 40, footerH = 95;
   const H = Math.max(1350, headerH + ownerH + adminH + memH + footerH);\n  // Keep the requested horizontal format horizontal even for large boxes.\n  const W = Math.max(2400, H + 240);
