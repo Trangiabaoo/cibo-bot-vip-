@@ -23,7 +23,7 @@ function digestPayload(payload) {
 
 function createBoxBackup(threadID, group) {
   const id = String(threadID || "");
-  if (!/^\\d{5,30}$/.test(id) || !group || typeof group !== "object" || Array.isArray(group)) {
+  if (!/^\d{5,30}$/.test(id) || !group || typeof group !== "object" || Array.isArray(group)) {
     throw new Error("Box không hợp lệ.");
   }
   const snapshot = cloneJson(group);
@@ -34,7 +34,7 @@ function createBoxBackup(threadID, group) {
 
 function validateBoxBackup(backup, expectedThreadID) {
   const id = String(expectedThreadID || "");
-  if (!/^\\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
+  if (!/^\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
   if (!backup || typeof backup !== "object" || Array.isArray(backup)) return { valid: false, reason: "invalid_envelope" };
   if (backup.format !== FORMAT || backup.version !== VERSION) return { valid: false, reason: "unsupported_format" };
   if (String(backup.threadID || "") !== id) return { valid: false, reason: "box_id_mismatch" };
