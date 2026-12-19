@@ -103,7 +103,7 @@ async function toggleWelcome({ api, event, args, isStaff, group }) {
     group.welcomeEnabled = opt === "on";
     // Welcome and goodbye are independent per-box settings.
     saveDB();
-    return api.sendSafe(`✅ Đã ${group.welcomeEnabled ? "BẬT" : "TẮT"} chào mừng & tạm biệt!`, event.threadID, event.messageID);
+    return api.sendSafe(`✅ Đã ${group.welcomeEnabled ? "BẬT" : "TẮT"} lời chào thành viên mới!`, event.threadID, event.messageID);
 }
 
 async function setWelcomeMsg({ api, event, args, isStaff, group }) {
