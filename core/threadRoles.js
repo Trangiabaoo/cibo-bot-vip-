@@ -23,20 +23,24 @@ function extractThreadAdminIds(info) {
       }
     }
   };
-  const addField = value => {
-    if (Array.isArray(value)) value.forEach(add);
-    else if (value && typeof value === "object") {
-      if (Array.isArray(value.edges)) value.edges.forEach(add);
-      else if (Array.isArray(value.nodes)) value.nodes.forEach(add);
-      else {
-        for (const [key, item] of Object.entries(value)) {
-          // UID-keyed maps are common; recurse into wrapper objects such as
-          // { admins: [{ id }] } instead of silently dropping nested IDs.
-          if (/^\\d{6,}$/.test(key) && item !== false && item != null) add(key);
-          if (item !== false && item != null && typeof item === "object") add(item);
-          else if (item !== false && item != null && !/^\\d{6,}$/.test(key)) add(item);
-        }
-      }
+  const addField = (value, depth = 0) => {
+    if (value == null || depth > 6) return;
+    if (Array.isArray(value)) {
+      for (const item of value) addField(item, depth + 1);
+      return;
+    }
+    if (typeof value === "string" || typeof value === "number") {
+      add(value);
+      return;
+    }
+    if (typeof value !== "object") return;
+    add(value);
+    if (Array.isArray(value.edges)) addField(value.edges, depth + 1);
+    if (Array.isArray(value.nodes)) addField(value.nodes, depth + 1);
+    for (const [key, item] of Object.entries(value)) {
+      if (/^\\d{6,}$/.test(key) && item !== false && item != null) add(key);
+      if (item !== false && item != null && typeof item === "object") addField(item, depth + 1);
+      else if (item !== false && item != null && /^\\d{6,}$/.test(String(item))) add(item);
     }
   };
   for (const key of ["adminIDs", "admin_ids", "adminIds", "threadAdmins", "threadAdminIDs", "thread_admins", "admins"]) {
