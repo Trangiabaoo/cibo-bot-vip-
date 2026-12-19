@@ -8,7 +8,42 @@ const MAX_PARTICIPANTS = 1500;
 const MAX_TEXT = 500;
 
 function activeEvent(group) {
-  return group?.event?.status === "open" ? group.event : null;
+  return group?.event && ["open", "playing"].includes(group.event.status) ? group.event : null;
+}
+function reactRegistered(api, messageID) {
+  if (!messageID || typeof api?.setMessageReaction !== "function") return;
+  try { const result = api.setMessageReaction("✅", messageID, () => {}); if (result && typeof result.catch === "function") result.catch(() => {}); } catch (_) {}
+}
+function numberRange(ev) {
+  const source = [ev?.type, ev?.description, ev?.rules].join(" ");
+  const match = source.match(/(?:random|ngẫu nhiên|chọn số)[^0-9]{0,24}(\d{1,4})\s*(?:đến|tới|to|-|–)\s*(\d{1,4})/i);
+  if (!match) return null;
+  const min = Number(match[1]), max = Number(match[2]);
+  return Number.isInteger(min) && Number.isInteger(max) && max >= min && max - min <= 5000 ? { min, max } : null;
+}
+function chooseUniqueNumber(ev) {
+  const range = numberRange(ev); if (!range) return null;
+  const used = new Set(Object.values(ev.participants || {}).map(p => p.number).filter(Number.isInteger));
+  const available = []; for (let n = range.min; n <= range.max; n++) if (!used.has(n)) available.push(n);
+  return available.length ? available[Math.floor(Math.random() * available.length)] : null;
+}
+async function startGame({ api, event, group, isStaff }) {
+  const { threadID, messageID } = event;
+  if (!isStaff) return api.sendSafe("⛔ Chỉ Owner/QTV của box này mới được bắt đầu trò chơi.", threadID, messageID);
+  const ev = group?.event;
+  if (!ev || ev.status !== "open") return api.sendSafe("⚠️ Box chưa mở đăng ký hoặc event không hợp lệ.", threadID, messageID);
+  const ids = Object.keys(ev.participants || {});
+  if (!ids.length) return api.sendSafe("⚠️ Chưa có thành viên đăng ký, chưa thể bắt đầu.", threadID, messageID);
+  ev.registrationClosed = true; ev.status = "playing"; ev.startedAt = Date.now(); saveDB();
+  let body = "🎮 EVENT ĐÃ BẮT ĐẦU: " + clean(ev.title, 90) + "\n📌 Thể lệ: " + clean(ev.rules, 420) + "\n👥 Người chơi hợp lệ: " + ids.length + "\n\n📣 DANH SÁCH NGƯỜI CHƠI:";
+  const mentions = [];
+  for (const uid of ids) {
+    const p = ev.participants[uid], label = "@" + clean(p.name || uid, 48);
+    body += "\n" + label + (Number.isInteger(p.number) ? " • Số của bạn: " + p.number : "");
+    mentions.push({ tag: label, id: String(uid), fromIndex: body.lastIndexOf(label) });
+  }
+  body += "\n\nChỉ những thành viên được tag đã đăng ký. Hãy làm theo thể lệ của ban tổ chức.";
+  return api.sendSafe({ body, mentions }, threadID, messageID, true);
 }
 function clean(value, max = 160) {
   return String(value || "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -101,7 +136,7 @@ async function buildPoster({ event, group, threadID }) {
   ctx.fillText(clean(event.description, 120), 90, 635);
   ctx.fillStyle = "#e8c77e";
   ctx.font = "bold 20px Sans";
-  ctx.fillText("THAM GIA: !event thamgia   •   THỂ LỆ: !event xem", 90, 675);
+  ctx.fillText("MỞ ĐĂNG KÝ: !event mo   •   THAM GIA: !event thamgia", 90, 675);
   return canvas.toBuffer("image/png");
 }
 async function sendPoster(api, event, group, threadID, messageID, prefix) {
@@ -113,7 +148,7 @@ async function sendPoster(api, event, group, threadID, messageID, prefix) {
       body: "✦ SỰ KIỆN RIÊNG CỦA BOX: " + clean(group.name || threadID, 80) + "\n" +
         "🎉 " + event.title + "\n" +
         "🏆 Phần thưởng: " + event.reward + "\n" +
-        "👉 Gõ " + prefix + "event thamgia để tham gia.",
+        "👉 QTV mở đăng ký bằng " + prefix + "event mo, sau đó thành viên dùng " + prefix + "event thamgia.",
       attachment: fs.createReadStream(file)
     }, threadID, messageID, true);
   } finally {
@@ -141,9 +176,12 @@ function renderEvent(ev, prefix) {
     "┃ 🥈 TOP 2: " + clean(ev.prizes?.top2 || "Chưa thiết lập", 100),
     "┃ 🥉 TOP 3: " + clean(ev.prizes?.top3 || "Chưa thiết lập", 100),
     "┃ 👥 Đã tham gia: " + participants.length,
-    "┃ 📍 Trạng thái: " + (ev.status === "open" ? "ĐANG MỞ" : ev.status === "closed" ? "ĐÃ KẾT THÚC" : "ĐÃ HỦY"),
+    "┃ 👥 Giới hạn: " + (ev.maxParticipants || (numberRange(ev) ? numberRange(ev).max - numberRange(ev).min + 1 : "Không giới hạn")) + (ev.registrationClosed ? " • ĐÃ KHÓA ĐĂNG KÝ" : ""),
+    "┃ 📍 Trạng thái: " + (ev.status === "draft" ? "CHỜ MỞ ĐĂNG KÝ" : ev.status === "open" ? "ĐANG ĐĂNG KÝ" : ev.status === "playing" ? "ĐANG CHƠI" : ev.status === "closed" ? "ĐÃ KẾT THÚC" : "ĐÃ HỦY"),
     "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫",
-    "┃ Tham gia: " + prefix + "event thamgia",
+    "┃ Đăng ký: " + prefix + "event thamgia",
+    "┃ Mở đăng ký: " + prefix + "event mo",
+    "┃ Bắt đầu chơi: " + prefix + "batdau",
     "┃ Xem sự kiện: " + prefix + "event xem",
     "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯"
   ].join("\n");
@@ -173,7 +211,7 @@ async function startWizard({ api, event, group, isStaff }) {
   if (activeEvent(group)) return api.sendSafe("⚠️ Box đang có event mở. Hãy kết thúc hoặc hủy trước.", threadID, messageID);
   group.eventDraft = { ownerId: String(senderID), step: 0, answers: [], startedAt: Date.now() };
   saveDB();
-  return api.sendSafe("🎉 **BẮT ĐẦU TẠO EVENT**\nBot sẽ hỏi từng mục. Bạn chỉ cần REPLY tin nhắn của bot.\n\n**Bước 1/6:** Nhập tên sự kiện.", threadID, messageID, true);
+  return api.sendSafe("🎉 **BẮT ĐẦU TẠO EVENT**\nBot sẽ hỏi từng mục. Bạn chỉ cần REPLY tin nhắn của bot.\n\n**Bước 1/7:** Nhập tên sự kiện.", threadID, messageID, true);
 }
 async function handleWizardReply({ api, event, group, db, isStaff }) {
   const draft = group?.eventDraft;
@@ -194,14 +232,15 @@ async function handleWizardReply({ api, event, group, db, isStaff }) {
     "Bước 3/6: Mô tả mục tiêu hoặc nội dung event.",
     "Bước 4/6: Thể lệ riêng hoặc tiêu chí thắng. Ghi 'mặc định' để bot tự áp dụng thể lệ theo loại event.",
     "Bước 5/6: Phần thưởng TOP 1.",
-    "Bước 6/6: Phần thưởng TOP 2 và TOP 3, theo mẫu: giải nhì | giải ba."
+    "Bước 6/7: Phần thưởng TOP 2 và TOP 3, theo mẫu: giải nhì | giải ba.",
+    "Bước 7/7: Số người chơi tối đa (nhập số, ví dụ 20; nhập 0 nếu không giới hạn)."
   ];
-  if (draft.step < 6) {
+  if (draft.step < 7) {
     saveDB();
     await api.sendSafe("✦ Đã ghi nhận.\n\n" + prompts[draft.step - 1], event.threadID, event.messageID, true);
     return true;
   }
-  const [title, type, description, customRules, top1, lowerPrizes] = draft.answers;
+  const [title, type, description, customRules, top1, lowerPrizes, maxRaw] = draft.answers;
   const lower = String(lowerPrizes).split("|").map(v => clean(v, 120));
   const rules = /^(mặc định|auto|tự động)$/i.test(customRules) ? inferRules(type, description) : clean(customRules, 350) + " Bot áp dụng các nguyên tắc đăng ký miễn phí và công bố TOP 1–3.";
   const ev = {
@@ -209,7 +248,7 @@ async function handleWizardReply({ api, event, group, db, isStaff }) {
     title: clean(title, 90), type: clean(type, 55), description: clean(description, 180),
     rules, reward: clean(top1, 120),
     prizes: { top1: clean(top1, 120), top2: lower[0] || "Chưa thiết lập", top3: lower[1] || "Chưa thiết lập" },
-    status: "open", creatorId: String(event.senderID), creatorRole: "BOX_STAFF",
+    status: "draft", registrationClosed: true, maxParticipants: Math.max(0, Math.min(1500, parseInt(maxRaw, 10) || 0)) || null, creatorId: String(event.senderID), creatorRole: "BOX_STAFF",
     createdAt: Date.now(), participants: {}, winnerId: null, winnerName: null
   };
   if (!Array.isArray(group.eventHistory)) group.eventHistory = [];
@@ -238,19 +277,33 @@ async function handleEvent({ api, event, args, prefix, group, isStaff }) {
     }
     return startWizard({ api, event, group, isStaff });
   }
+  if (["mo", "open"].includes(sub)) {
+    if (!isStaff || !current || current.status !== "draft") return api.sendSafe("⛔ Chỉ Owner/QTV được mở đăng ký cho event đang chờ.", threadID, messageID);
+    current.status = "open"; current.registrationClosed = false; current.openedAt = Date.now(); saveDB();
+    return api.sendSafe("📣 ĐÃ MỞ ĐĂNG KÝ: " + current.title + "\n👥 Giới hạn: " + (current.maxParticipants || "Không giới hạn") + "\nGõ " + prefix + "event thamgia để đăng ký.", threadID, messageID);
+  }
   if (["huytao", "cancelwizard"].includes(sub)) {
     if (group.eventDraft?.ownerId !== String(senderID) && !isStaff) return api.sendSafe("⛔ Bạn không có quyền hủy bản nháp.", threadID, messageID);
     delete group.eventDraft; saveDB();
     return api.sendSafe("Đã hủy bản nháp tạo event.", threadID, messageID);
   }
   if (["thamgia", "join"].includes(sub)) {
-    if (!open) return api.sendSafe("⏳ Box hiện không có event đang mở.", threadID, messageID);
+    if (!open || open.status !== "open" || open.registrationClosed) return api.sendSafe("⏳ Box hiện không nhận đăng ký mới.", threadID, messageID);
     const uid = String(senderID);
     if (open.participants[uid]) return api.sendSafe("✅ Bạn đã đăng ký event này rồi.", threadID, messageID);
-    if (participantCount(open) >= MAX_PARTICIPANTS) return api.sendSafe("⚠️ Event đã đủ số lượng người tham gia.", threadID, messageID);
-    open.participants[uid] = { uid, name: clean(group.users?.[uid]?.name || uid, 70), joinedAt: Date.now() };
-    saveDB();
-    return api.sendSafe("🎉 Đăng ký thành công: " + open.title + "\nThể lệ: " + open.rules, threadID, messageID);
+    const range = numberRange(open);
+    const inferredCap = range ? range.max - range.min + 1 : MAX_PARTICIPANTS;
+    const cap = Math.min(MAX_PARTICIPANTS, Number(open.maxParticipants) || inferredCap);
+    if (participantCount(open) >= cap) { open.registrationClosed = true; saveDB(); return api.sendSafe("⚠️ Event đã đủ số lượng và tự khóa đăng ký.", threadID, messageID); }
+    const assignedNumber = chooseUniqueNumber(open);
+    if (numberRange(open) && assignedNumber == null) { open.registrationClosed = true; saveDB(); return api.sendSafe("⚠️ Đã hết số trong phạm vi event. Đăng ký tự động đóng.", threadID, messageID); }
+    open.participants[uid] = { uid, name: clean(group.users?.[uid]?.name || uid, 70), joinedAt: Date.now(), ...(assignedNumber == null ? {} : { number: assignedNumber }) };
+    if (participantCount(open) >= cap) open.registrationClosed = true;
+    saveDB(); reactRegistered(api, messageID);
+    return api.sendSafe("🎉 Đăng ký thành công: " + open.title +
+      (assignedNumber == null ? "" : "\n🎲 Số được cấp riêng: " + assignedNumber) +
+      (open.registrationClosed ? "\n🔒 Đã đủ số lượng, đăng ký tự động khóa." : "\nThể lệ: " + open.rules) +
+      "\nBot đã xác nhận bằng dấu ✅ trên tin nhắn đăng ký của bạn.", threadID, messageID);
   }
   if (["xem", "info", "thongtin"].includes(sub)) {
     if (!current) return api.sendSafe("📭 Box chưa có event. QTV dùng " + prefix + "event batdau.", threadID, messageID);
@@ -294,8 +347,8 @@ module.exports = {
   name: "event",
   title: "Sự Kiện Riêng Từng Box",
   description: "Tạo event theo hội thoại reply bot, tự đề xuất thể lệ theo loại sự kiện, đăng ký và công bố TOP 1–3.",
-  usage: ["!event batdau", "!event thamgia", "!event xem", "!event top", "!event ketthuc", "!event huy", "!event setthuong top1 | giải nhất | top2 | giải nhì | top3 | giải ba"],
-  commands: { event: handleEvent },
+  usage: ["!event batdau", "!event mo", "!event thamgia", "!batdau", "!event xem", "!event top", "!event ketthuc", "!event huy", "!event setthuong top1 | giải nhất | top2 | giải nhì | top3 | giải ba"],
+  commands: { event: handleEvent, batdau: startGame },
   activeEvent,
   handleWizardReply
 };
