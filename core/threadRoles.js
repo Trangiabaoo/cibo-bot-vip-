@@ -3,13 +3,13 @@ function extractThreadAdminIds(info) {
   const out = new Set();
   const add = value => {
     const id = String(value?.id || value?.userID || value?.userFbId || value?.uid || value?.user_id || value || "").trim();
-    if (/^\\d{6,}$/.test(id)) out.add(id);
+    if (/^\d{6,}$/.test(id)) out.add(id);
   };
   const addField = value => {
     if (Array.isArray(value)) value.forEach(add);
     else if (value && typeof value === "object") {
       for (const [key, item] of Object.entries(value)) {
-        if (/^\\d{6,}$/.test(key) && item !== false && item != null) out.add(key);
+        if (/^\d{6,}$/.test(key) && item !== false && item != null) out.add(key);
         else if (item !== false && item != null) add(item);
       }
     } else if (value != null) add(value);
