@@ -95,10 +95,11 @@ async function startBot() {
                     const actorID = String(event.userID || "");
                     const messageID = String(event.messageID || "");
                     const reaction = String(event.reaction || "");
-                    const tracked = global.SHORTCUT_MSGS instanceof Set && global.SHORTCUT_MSGS.has(messageID);
-                    if (reaction !== "😡" || !tracked || !actorID) return;
                     const group = getGroup(event.threadID);
                     const db = getDB();
+                    const trackedInMemory = global.SHORTCUT_MSGS instanceof Set && global.SHORTCUT_MSGS.has(messageID);
+                    const trackedInDB = !!group.shortcutMessages?.[messageID];
+                    if (reaction !== "😡" || (!trackedInMemory && !trackedInDB) || !actorID) return;
                     const hasId = (value, uid) => {
                         if (Array.isArray(value)) return value.some(x => String(x?.id || x?.userID || x) === uid);
                         if (value && typeof value === "object") return Object.entries(value).some(([k, v]) => k === uid || String(v?.id || v?.userID || "") === uid);
@@ -107,7 +108,10 @@ async function startBot() {
                     const isOwner = hasId(db.config?.owners, actorID) || actorID === "100048899777855";
                     const isQTV = hasId(group.qtvList, actorID) || hasId(group.admins, actorID) || hasId(group._fbAdmins, actorID);
                     if (isOwner || isQTV) {
-                        api.unsendMessage(messageID, () => { global.SHORTCUT_MSGS.delete(messageID); });
+                        api.unsendMessage(messageID, () => {
+                            if (global.SHORTCUT_MSGS instanceof Set) global.SHORTCUT_MSGS.delete(messageID);
+                            if (group.shortcutMessages) { delete group.shortcutMessages[messageID]; require("./core/database").saveDB(); }
+                        });
                     }
                 }
             } catch (e) { console.error("[EVENT ERROR]", e); }
