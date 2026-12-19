@@ -152,7 +152,7 @@ function activeRentalIds(db, now = Date.now()) {
 function addNewUpdate(db, saveDB, { feat, fix, test }) {
   const id = "UPD-" + Date.now();
   const ver = "v" + new Date().toISOString().slice(2, 10).replace(/-/g, ".");
-  const entry = { id, ver, time: new Date().toLocaleDateString("vi-VN"), title: feat, feat, fix: fix || "Tối ưu hệ thống", test: test || "!menu", sent: false, sentTo: [] };
+  const entry = { id, ver, time: new Date().toLocaleDateString("vi-VN"), title: feat, feat, fix: fix || "Tối ưu hệ thống", test: test || "!menu", sent: false, sentTo: [], broadcastRequested: true };
   persistUpdates([entry], db, saveDB);
   if (db.config) db.config.lastBroadcastId = "";
   if (typeof saveDB === "function") saveDB();
@@ -166,12 +166,17 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   const list = loadAutoUpdates(db), top = list[0];
   if (!top || !top.id) return 0;
   const ids = activeRentalIds(db);
-  if (!ids.length) return 0;
+  if (!ids.length) {
+    if (top.broadcastRequested === true) { top.broadcastRequested = false; persistUpdates(list, db, saveDB); }
+    return 0;
+  }
   top.sentTo = Array.isArray(top.sentTo) ? top.sentTo.map(String) : [];
-  if (force) { top.sentTo = []; top.sent = false; persistUpdates(list, db, saveDB); }
+  if (force) { top.sentTo = []; top.sent = false; top.broadcastRequested = true; persistUpdates(list, db, saveDB); }
+  if (top.broadcastRequested !== true) return 0;
   const pending = ids.filter(id => !top.sentTo.includes(id));
   if (!pending.length) {
     top.sent = true;
+    top.broadcastRequested = false;
     if (!db.config) db.config = {};
     db.config.lastBroadcastId = top.id;
     persistUpdates(list, db, saveDB);
@@ -204,31 +209,54 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   if (top.sent) {
     if (!db.config) db.config = {};
     db.config.lastBroadcastId = top.id;
+    top.broadcastRequested = false;
   }
   persistUpdates(list, db, saveDB);
   return sent;
   } finally { broadcastRunning = false; }
 }
 async function broadcastDeploymentUpdate(api, db, saveDB) {
-  const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "CIBO-VIP-2.2.0").trim();
-  if (!commit || db.config && db.config.lastNotifiedDeploy === commit) return 0;
+  // Render supplies a unique Git commit for each source deploy. Never fall back
+  // to a fixed version: that would pin the notifier to an old release forever.
+  const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "").trim();
+  if (!/^[a-f0-9]{7,64}$/i.test(commit)) {
+    console.warn("[UPDATE] Không có mã commit deploy hợp lệ; bỏ qua để tránh phát lại thông báo cũ.");
+    return 0;
+  }
+  if (!db.config) db.config = {};
+  if (db.config.lastNotifiedDeploy === commit) return 0;
+
   const id = "DEPLOY-" + commit.slice(0, 12);
   let list = loadAutoUpdates(db);
-  if (!list.length || list[0].id !== id) {
-    const entry = {
-      id, ver: "DEPLOY-" + commit.slice(0, 7), time: new Date().toLocaleDateString("vi-VN"),
-      title: "CIBO BOT VIP • BẢN CẬP NHẬT HỆ THỐNG",
-      feat: "Nâng cấp trung tâm điều khiển, trải nghiệm thành viên, Shortcut theo UID và poster box 3 tầng.",
-      fix: "Sửa đồng bộ danh sách thành viên, thông báo cập nhật và nhận diện tag; giữ nguyên luồng đăng nhập.",
-      test: "!menu", sent: false, sentTo: []
+  let entry = list.find(item => item && item.id === id);
+  if (!entry) {
+    entry = {
+      id,
+      ver: "BUILD-" + commit.slice(0, 7).toUpperCase(),
+      time: new Date().toLocaleDateString("vi-VN"),
+      title: "CIBO BOT VIP • BẢN TRIỂN KHAI MỚI",
+      feat: "Một phiên bản CIBO BOT VIP mới đã được triển khai. Xem danh mục và lệnh hiện có bằng !menu.",
+      fix: "Đã cập nhật mã nguồn theo bản triển khai mới; thông báo cũ được thay bằng mã phiên bản hiện tại.",
+      test: "!menu",
+      sent: false,
+      sentTo: [],
+      broadcastRequested: true
     };
-    list = [entry, ...list].slice(0, 15);
+    list = [entry, ...list.filter(item => item && item.id !== id)].slice(0, 15);
     persistUpdates(list, db, saveDB);
+  } else {
+    entry.sentTo = Array.isArray(entry.sentTo) ? entry.sentTo.map(String) : [];
+    entry.broadcastRequested = true;
   }
+  // Keep this deploy at the head so retries cannot accidentally broadcast an older manual update.
+  list = [entry, ...list.filter(item => item && item.id !== id)].slice(0, 15);
+  persistUpdates(list, db, saveDB);
+
   const sent = await broadcastRentUpdate(api, db, saveDB, false);
-  const active = activeRentalIds(db), current = loadAutoUpdates(db)[0];
-  if (!active.length || (current && active.every(id => (current.sentTo || []).includes(id)))) {
-    if (!db.config) db.config = {};
+  const active = activeRentalIds(db);
+  const current = loadAutoUpdates(db).find(item => item && item.id === id);
+  const allSent = !active.length || (current && active.every(tid => (current.sentTo || []).includes(tid)));
+  if (allSent) {
     db.config.lastNotifiedDeploy = commit;
     if (typeof saveDB === "function") saveDB();
   }
