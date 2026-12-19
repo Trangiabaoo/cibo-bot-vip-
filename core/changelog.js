@@ -131,11 +131,24 @@ async function renderUpdatePoster(item, db, api) {
 }
 function loadAutoUpdates(db) {
   if (!db.config) db.config = {};
-  const fromFile = readUps();
   const fromDB = Array.isArray(db.config.updates) ? db.config.updates : [];
-  const updates = fromFile.length ? fromFile : fromDB;
-  db.config.updates = updates.slice(0, 15);
-  return db.config.updates;
+  const fromFile = readUps();
+  const merged = new Map();
+  // Database delivery receipts are authoritative; merge file history without
+  // discarding sentTo markers after a restart or a stale checked-in updates.json.
+  for (const item of [...fromDB, ...fromFile]) {
+    if (!item || !item.id) continue;
+    const key = String(item.id);
+    const previous = merged.get(key);
+    if (!previous) merged.set(key, { ...item, sentTo: Array.isArray(item.sentTo) ? item.sentTo.map(String) : [] });
+    else merged.set(key, {
+      ...item, ...previous,
+      sentTo: [...new Set([...(Array.isArray(item.sentTo) ? item.sentTo : []), ...(Array.isArray(previous.sentTo) ? previous.sentTo : [])].map(String))]
+    });
+  }
+  const updates = [...merged.values()].slice(0, 15);
+  db.config.updates = updates;
+  return updates;
 }
 function persistUpdates(list, db, saveDB) {
   saveUps(list);
@@ -167,11 +180,11 @@ function addNewUpdate(db, saveDB, { feat, newCommands = "", changedCommands = ""
   return entry;
 }
 let broadcastRunning = false;
-async function broadcastRentUpdate(api, db, saveDB, force = false) {
+async function broadcastRentUpdate(api, db, saveDB, force = false, updateId = null) {
   if (broadcastRunning) return 0;
   broadcastRunning = true;
   try {
-  const list = loadAutoUpdates(db), top = list[0];
+  const list = loadAutoUpdates(db), top = updateId ? list.find(item => String(item.id) === String(updateId)) : list[0];
   if (!top || !top.id) return 0;
   const ids = activeRentalIds(db);
   if (!ids.length) {
@@ -256,7 +269,7 @@ async function broadcastDeploymentUpdate(api, db, saveDB) {
     entry.broadcastRequested = true;
     persistUpdates(list, db, saveDB);
   }
-  const sent = await broadcastRentUpdate(api, db, saveDB, false);
+  const sent = await broadcastRentUpdate(api, db, saveDB, false, entry.id);
   const active = activeRentalIds(db);
   const current = loadAutoUpdates(db).find(item => item && item.deployCommit === commit);
   const allSent = !active.length || (current && active.every(tid => (current.sentTo || []).includes(tid)));
@@ -267,4 +280,4 @@ async function broadcastDeploymentUpdate(api, db, saveDB) {
   return sent;
 }
 
-module.exports = { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, broadcastDeploymentUpdate, renderUpdatePoster };
+module.exports = { loadAutoUpdates, addNewUpdate, activeRentalIds, broadcastRentUpdate, broadcastDeploymentUpdate, renderUpdatePoster };
