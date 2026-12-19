@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
+const { isIP } = require("net");
 const { getDB, saveDB } = require("../core/database");
 const { getAnalytics } = require("../core/boxInsights");
 
@@ -10,7 +11,7 @@ function startDashboard() {
   const PORT = process.env.PORT || 3000;
   const PIN = String(process.env.DASHBOARD_PIN || process.env.DASHBOARD_TOKEN || "");
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "2mb", strict: true }));
+  app.use(express.json({ limit: "5mb", strict: true }));
   app.use(express.static(path.join(__dirname, "public")));
 
   const sameSecret = (a, b) => {
@@ -23,9 +24,19 @@ function startDashboard() {
   const AUTH_MAX_FAILURES = 10;
   const auth = (req, res, next) => {
     if (!PIN) return res.status(503).json({ error: "Dashboard chưa được cấu hình DASHBOARD_PIN." });
-    const key = String(req.ip || req.socket?.remoteAddress || "unknown");
+    // Render sits behind Cloudflare/load balancers. Trust CF-Connecting-IP only
+    // when the Cloudflare trace header is also present; never trust arbitrary XFF.
+    const cfIP = String(req.get("cf-connecting-ip") || "").trim();
+    const hasCloudflareTrace = Boolean(req.get("cf-ray"));
+    const clientIP = hasCloudflareTrace && isIP(cfIP) ? cfIP : String(req.socket?.remoteAddress || "unknown");
+    const key = clientIP;
     const now = Date.now();
     const recent = (authFailures.get(key) || []).filter(at => now - at < AUTH_WINDOW_MS);
+    if (authFailures.size > 5000) {
+      for (const [ip, attempts] of authFailures) {
+        if (!attempts.length || now - attempts[attempts.length - 1] >= AUTH_WINDOW_MS) authFailures.delete(ip);
+      }
+    }
     if (recent.length >= AUTH_MAX_FAILURES) {
       res.set("Retry-After", String(Math.ceil((AUTH_WINDOW_MS - (now - recent[0])) / 1000)));
       return res.status(429).json({ error: "Quá nhiều lần xác thực thất bại. Hãy thử lại sau." });
