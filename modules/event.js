@@ -168,6 +168,25 @@ async function handleEvent({ api, event, args, prefix, group, isStaff, db }) {
     const title = clean(parts[0], 90), type = clean(parts[1], 55);
     const reward = clean(parts[2], 120), description = clean(parts.slice(3).join(" | ") || "Tham gia sự kiện và làm theo hướng dẫn của ban tổ chức.", 180);
     if (title.length < 3 || reward.length < 2) return api.sendSafe("⚠️ Tên sự kiện hoặc phần thưởng chưa hợp lệ.", threadID, messageID);
+    if (current && current.status !== "open") {
+      if (!Array.isArray(group.eventHistory)) group.eventHistory = [];
+      group.eventHistory.push({
+        title: current.title, status: current.status, createdAt: current.createdAt,
+        closedAt: current.closedAt || Date.now(), winnerName: current.winnerName || null,
+        participants: participantCount(current)
+      });
+      group.eventHistory = group.eventHistory.slice(-20);
+    }
+    try {
+      const info = await new Promise(resolve => {
+        let settled = false;
+        const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 5000);
+        const done = (err, data) => { if (!settled) { settled = true; clearTimeout(timer); resolve(err ? null : data); } };
+        const ret = api.getThreadInfo(threadID, done);
+        if (ret && typeof ret.then === "function") ret.then(data => done(null, data)).catch(() => done(true));
+      });
+      if (info?.threadName) group.name = clean(info.threadName, 100);
+    } catch (_) {}
     const ev = {
       id: String(Date.now()) + "-" + String(threadID),
       title, type, reward, description,
