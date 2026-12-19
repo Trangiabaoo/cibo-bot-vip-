@@ -129,93 +129,103 @@ async function renderUpdatePoster(item, db, api) {
 
   const out = path.join(__dirname, "../update_vip_card.png"); fs.writeFileSync(out, cv.toBuffer("image/png")); return out;
 }
-function loadAutoUpdates(db) { if (!db.config) db.config = {}; const u = readUps(); return (db.config.updates = u.length ? [u[0]] : []); }
+function loadAutoUpdates(db) {
+  if (!db.config) db.config = {};
+  const fromFile = readUps();
+  const fromDB = Array.isArray(db.config.updates) ? db.config.updates : [];
+  const updates = fromFile.length ? fromFile : fromDB;
+  db.config.updates = updates.slice(0, 15);
+  return db.config.updates;
+}
+function persistUpdates(list, db, saveDB) {
+  saveUps(list);
+  if (!db.config) db.config = {};
+  db.config.updates = list.slice(0, 15);
+  if (typeof saveDB === "function") saveDB();
+}
+function activeRentalIds(db, now = Date.now()) {
+  return [...new Set(Object.entries(db.rentals || {}).filter(([, rental]) => {
+    const exp = Number(rental && rental.expireAt || 0);
+    return exp > now || exp > 8640000000000000;
+  }).map(([threadID]) => String(threadID)).filter(id => /^\d+$/.test(id)))];
+}
 function addNewUpdate(db, saveDB, { feat, fix, test }) {
-  const id = "UPD-" + Date.now(), ver = "v" + new Date().toISOString().slice(2, 10).replace(/-/g, ".");
-  const entry = { id, ver, time: new Date().toLocaleDateString("vi-VN"), title: feat, feat, fix: fix || "Toi uu he thong", test: test || "!menu", sent: false };
-  saveUps([entry]); if (!db.config) db.config = {}; db.config.updates = [entry]; db.config.lastBroadcastId = ""; saveDB(); return entry;
+  const id = "UPD-" + Date.now();
+  const ver = "v" + new Date().toISOString().slice(2, 10).replace(/-/g, ".");
+  const entry = { id, ver, time: new Date().toLocaleDateString("vi-VN"), title: feat, feat, fix: fix || "Tối ưu hệ thống", test: test || "!menu", sent: false, sentTo: [] };
+  persistUpdates([entry], db, saveDB);
+  if (db.config) db.config.lastBroadcastId = "";
+  if (typeof saveDB === "function") saveDB();
+  return entry;
 }
 async function broadcastRentUpdate(api, db, saveDB, force = false) {
-  const list = readUps(), top = list[0];
-  if (!top || (!force && (top.sent === true || !top.id || db.config?.lastBroadcastId === top.id))) return 0;
-
-  // Chỉ gửi tới các box có hợp đồng thuê còn hiệu lực; tuyệt đối không quét toàn bộ nhóm trong tài khoản.
-  const now = Date.now();
-  const ids = [...new Set(Object.entries(db.rentals || {})
-    .filter(([, rental]) => {
-      const exp = Number(rental?.expireAt || 0);
-      return exp > now || exp > 8640000000000000;
-    })
-    .map(([threadID]) => String(threadID))
-    .filter(id => /^\\d+$/.test(id)))];
-
-  if (!ids.length) {
+  const list = loadAutoUpdates(db), top = list[0];
+  if (!top || !top.id) return 0;
+  const ids = activeRentalIds(db);
+  if (!ids.length) return 0;
+  top.sentTo = Array.isArray(top.sentTo) ? top.sentTo.map(String) : [];
+  if (force) { top.sentTo = []; top.sent = false; }
+  const pending = ids.filter(id => !top.sentTo.includes(id));
+  if (!pending.length) {
     top.sent = true;
-    top.sentTo = [];
-    saveUps(list);
     if (!db.config) db.config = {};
     db.config.lastBroadcastId = top.id;
-    saveDB();
+    persistUpdates(list, db, saveDB);
     return 0;
   }
-
-  const p = db.config?.prefix || "!", img = await renderUpdatePoster(top, db, api).catch(() => null);
-  const body = `👑 CIBO BOT VIP • THÔNG BÁO CẬP NHẬT (${top.ver})
-✨ Tính năng mới: ${top.feat || top.title}
-🛠️ Sửa lỗi: ${top.fix || "Tối ưu hệ thống"}
-👉 Lệnh kiểm tra: ${(top.test || "!menu").replace(/^!/, p)}`;
-  top.sentTo = Array.isArray(top.sentTo) ? top.sentTo : [];
+  const prefix = db.config && db.config.prefix || "!",
+    imagePath = await renderUpdatePoster(top, db, api).catch(() => null);
+  const body = "✦ CIBO BOT VIP • THÔNG BÁO CẬP NHẬT " + (top.ver || "") + "\n" +
+    "◆ TÍNH NĂNG MỚI: " + (top.feat || top.title || "Cải tiến hệ thống") + "\n" +
+    "⚙ SỬA LỖI: " + (top.fix || "Tối ưu hệ thống") + "\n" +
+    "➜ KIỂM TRA: " + String(top.test || "!menu").replace(/^!/, prefix);
   let sent = 0;
-  for (const tid of ids) {
-    if (top.sentTo.includes(tid)) continue;
-    try {
-      const info = await api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, tid, null);
-      if (info?.messageID) {
-        top.sentTo.push(tid);
-        sent++;
-        saveUps(list);
-      }
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 1200));
+  try {
+    for (const tid of pending) {
+      try {
+        const payload = imagePath ? { body, attachment: fs.createReadStream(imagePath) } : body;
+        const info = await api.sendSafe(payload, tid, null);
+        if (info && info.messageID) {
+          top.sentTo.push(tid);
+          sent++;
+          persistUpdates(list, db, saveDB);
+        }
+      } catch (err) { console.warn("[UPDATE] Không gửi được thông báo tới box:", tid, err && err.message || err); }
+      await new Promise(resolve => setTimeout(resolve, 1200));
+    }
+  } finally {
+    if (imagePath) { try { fs.unlinkSync(imagePath); } catch (_) {} }
   }
-  if (ids.every(id => top.sentTo.includes(id))) {
-    top.sent = true;
-    saveUps(list);
+  top.sent = ids.every(id => top.sentTo.includes(id));
+  if (top.sent) {
     if (!db.config) db.config = {};
     db.config.lastBroadcastId = top.id;
-    saveDB();
   }
+  persistUpdates(list, db, saveDB);
   return sent;
 }
 async function broadcastDeploymentUpdate(api, db, saveDB) {
   const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "CIBO-VIP-2.2.0").trim();
-  if (!commit || db.config?.lastNotifiedDeploy === commit) return 0;
+  if (!commit || db.config && db.config.lastNotifiedDeploy === commit) return 0;
   const id = "DEPLOY-" + commit.slice(0, 12);
-  let list = readUps();
-  if (list[0]?.id !== id) {
+  let list = loadAutoUpdates(db);
+  if (!list.length || list[0].id !== id) {
     const entry = {
-      id, ver: "DEPLOY-" + commit.slice(0, 7),
-      time: new Date().toLocaleDateString("vi-VN"),
+      id, ver: "DEPLOY-" + commit.slice(0, 7), time: new Date().toLocaleDateString("vi-VN"),
       title: "CIBO BOT VIP • BẢN CẬP NHẬT HỆ THỐNG",
-      feat: "Cải tiến giao diện menu tiếng Việt, sắp xếp danh mục và hướng dẫn sử dụng rõ ràng hơn.",
-      fix: "Khôi phục thông báo cập nhật tự động, chỉ gửi đến các nhóm có hợp đồng thuê còn hiệu lực và tránh gửi trùng.",
+      feat: "Nâng cấp trung tâm điều khiển, trải nghiệm thành viên, Shortcut theo UID và poster box 3 tầng.",
+      fix: "Sửa đồng bộ danh sách thành viên, thông báo cập nhật và nhận diện tag; giữ nguyên luồng đăng nhập.",
       test: "!menu", sent: false, sentTo: []
     };
     list = [entry, ...list].slice(0, 15);
-    saveUps(list);
+    persistUpdates(list, db, saveDB);
   }
-  if (!db.config) db.config = {};
-  db.config.updates = [list[0]];
-  saveDB();
   const sent = await broadcastRentUpdate(api, db, saveDB, false);
-  const activeIds = Object.entries(db.rentals || {}).filter(([, rental]) => {
-    const exp = Number(rental?.expireAt || 0);
-    return exp > Date.now() || exp > 8640000000000000;
-  }).map(([threadID]) => String(threadID)).filter(id => /^\\d+$/.test(id));
-  const current = readUps()[0];
-  if (!activeIds.length || (current?.sentTo || []).length >= new Set(activeIds).size) {
+  const active = activeRentalIds(db), current = loadAutoUpdates(db)[0];
+  if (!active.length || (current && active.every(id => (current.sentTo || []).includes(id)))) {
+    if (!db.config) db.config = {};
     db.config.lastNotifiedDeploy = commit;
-    saveDB();
+    if (typeof saveDB === "function") saveDB();
   }
   return sent;
 }
