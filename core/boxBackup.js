@@ -32,7 +32,7 @@ function createBoxBackup(threadID, group) {
   return { ...payload, createdAt: new Date().toISOString(), sha256: digestPayload(payload) };
 }
 
-function validateBoxBackup(backup, expectedThreadID) {
+// SHA-256 here detects accidental corruption; it is not a signature or proof of origin.\nfunction validateBoxBackup(backup, expectedThreadID) {
   const id = String(expectedThreadID || "");
   if (!/^\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
   if (!backup || typeof backup !== "object" || Array.isArray(backup)) return { valid: false, reason: "invalid_envelope" };
@@ -55,4 +55,17 @@ function validateBoxBackup(backup, expectedThreadID) {
   return { valid: true, group };
 }
 
-module.exports = { createBoxBackup, validateBoxBackup, digestPayload };
+function mergeRestoredGroup(currentGroup, restoredGroup, threadID) {
+  const current = currentGroup && typeof currentGroup === "object" ? currentGroup : {};
+  const restored = cloneJson(restoredGroup);
+  // Never roll back current access controls or moderation state from an older snapshot.
+  for (const key of ["admins", "qtvList", "sec", "botEnabled", "botTempUntil", "_fbAdmins"]) {
+    if (Object.prototype.hasOwnProperty.call(current, key)) restored[key] = cloneJson(current[key]);
+    else delete restored[key];
+  }
+  restored.threadID = String(threadID);
+  if (!restored.users || typeof restored.users !== "object" || Array.isArray(restored.users)) restored.users = {};
+  return restored;
+}
+
+module.exports = { createBoxBackup, validateBoxBackup, mergeRestoredGroup, digestPayload };
