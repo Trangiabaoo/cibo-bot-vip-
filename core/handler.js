@@ -3,6 +3,7 @@ const path = require("path");
 const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
 const { recordCommand } = require("./boxInsights");
+const { extractThreadAdminIds, hasThreadAdminMetadata, refreshThreadAdmins } = require("./threadRoles");
 
 function idsFrom(value) {
   if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x?.userFbId || x?.uid || x?.taggedUserID || x || "").trim()).filter(x => /^\d+$/.test(x));
@@ -33,38 +34,6 @@ function ensureBotNickname(api, threadID) {
     if (ret && typeof ret.then === "function") ret.then(() => done()).catch(done);
   } catch (err) { done(err); }
 }
-function extractThreadAdminIds(info) {
-  if (!info || typeof info !== "object") return [];
-  const out = [];
-  const add = value => {
-    const id = String(value?.id || value?.userID || value?.userFbId || value?.uid || value || "").trim();
-    if (/^\d{6,}$/.test(id)) out.push(id);
-  };
-  const addField = value => {
-    if (Array.isArray(value)) value.forEach(add);
-    else if (value && typeof value === "object") {
-      for (const [key, item] of Object.entries(value)) {
-        if (/^\d{6,}$/.test(key) && item !== false && item != null) out.push(key);
-        else add(item);
-      }
-    }
-  };
-  addField(info.adminIDs);
-  addField(info.admin_ids);
-  addField(info.threadAdmins);
-  for (const user of (Array.isArray(info.userInfo) ? info.userInfo : [])) {
-    if (user?.isAdmin === true || user?.admin === true || user?.type === "ADMIN") add(user);
-  }
-  return [...new Set(out)];
-}
-function hasThreadAdminMetadata(info) {
-  if (!info || typeof info !== "object") return false;
-  if (["adminIDs", "admin_ids", "threadAdmins"].some(key => Object.prototype.hasOwnProperty.call(info, key))) return true;
-  return Array.isArray(info.userInfo) && info.userInfo.some(user =>
-    user && (Object.prototype.hasOwnProperty.call(user, "isAdmin") ||
-      Object.prototype.hasOwnProperty.call(user, "admin") || user.type === "ADMIN"));
-}
-
 function loadModules() {
   const modules = {};
   const modDir = path.join(__dirname, "../modules");
@@ -110,29 +79,15 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
   // Bot-level QTV grants remain separate from Messenger's live admin role.
   if (idsFrom(group?.qtvList).includes(sid) || idsFrom(group?.admins).includes(sid)) return "QTV_BOX";
 
-  const cacheFresh = Array.isArray(group?._fbAdmins) &&
+  const cacheFresh = group?._fbAdminsVerified === true &&
+    Array.isArray(group?._fbAdmins) &&
     Date.now() - Number(group?._fbAdminsTime || 0) < 30000;
   if (cacheFresh) return group._fbAdmins.includes(sid) ? "QTV_BOX" : "MEMBER";
 
-  // Only trust admin metadata returned for this exact thread. Never inherit
-  // parent/community admins, and never turn a stale cached role into a grant.
-  let info = await getInfoSafe(api, threadID);
-  if (info && !hasThreadAdminMetadata(info) && typeof api.getThreadList === "function") {
-    try {
-      const list = await new Promise(resolve => api.getThreadList(50, null, [], (err, rows) => resolve(err ? [] : rows)));
-      const found = (list || []).find(item => String(item?.threadID || item?.threadId || "") === String(threadID));
-      if (found && hasThreadAdminMetadata(found)) info = found;
-    } catch (_) {}
-  }
-  if (info && hasThreadAdminMetadata(info)) {
-    group._fbAdmins = extractThreadAdminIds(info);
-    group._fbAdminsTime = Date.now();
-    return group._fbAdmins.includes(sid) ? "QTV_BOX" : "MEMBER";
-  }
-  // Metadata unavailable: fail closed for automatic Messenger-admin detection.
-  // Manual QTV Bot grants above remain usable.
-  group._fbAdmins = [];
-  group._fbAdminsTime = Date.now();
+  // Refresh role from metadata for this exact Messenger thread. An unavailable
+  // metadata response is NOT cached as an empty admin list.
+  const refreshed = await refreshThreadAdmins(api, threadID, group);
+  if (refreshed.verified) return refreshed.ids.includes(sid) ? "QTV_BOX" : "MEMBER";
   return "MEMBER";
 }
 
@@ -175,11 +130,8 @@ async function handleMessage(api, event, modules) {
     // Fetch this box's metadata when there is a structured tag OR a visible @name.
     // The latter is a fallback for ws3-fca payloads that omit event.mentions.
     if (mentioned.length || hasVisibleTag) {
-      threadInfo = await getInfoSafe(api, threadID);
-      if (threadInfo && hasThreadAdminMetadata(threadInfo)) {
-        group._fbAdmins = extractThreadAdminIds(threadInfo);
-        group._fbAdminsTime = Date.now();
-      }
+      const refreshed = await refreshThreadAdmins(api, threadID, group);
+      threadInfo = refreshed.info;
       if (modules.shortcut.collectMentionIds) {
         mentioned = modules.shortcut.collectMentionIds(event, threadInfo, group);
       }
@@ -188,7 +140,7 @@ async function handleMessage(api, event, modules) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const liveAdmins = threadInfo && hasThreadAdminMetadata(threadInfo)
       ? extractThreadAdminIds(threadInfo)
-      : (Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : []);
+      : (group._fbAdminsVerified && Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : []);
     if (liveAdmins.length) {
       group._fbAdmins = [...new Set(liveAdmins)];
       group._fbAdminsTime = Date.now();
