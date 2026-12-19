@@ -257,6 +257,7 @@ async function handleMessage(api, event, modules) {
     }
   }
 
+  if (modules.event?.handleWizardReply && await modules.event.handleWizardReply({ api, event, group, db })) return;
   if (!text.startsWith(prefix)) return;
   if (global.LAST_MENU_MSG?.[threadID]) { api.unsendMessage(global.LAST_MENU_MSG[threadID], () => {}); delete global.LAST_MENU_MSG[threadID]; }
   const args = text.slice(prefix.length).trim().split(/\s+/);
@@ -381,17 +382,17 @@ async function handleEvent(api, event) {
           const fbUrl = "https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr" + uid;
           await api.sendSafe(`👑 ══『 NGHÊNH ĐÓN TỐI CAO 』══ 👑\n\n✨ Nhiệt liệt chào mừng Chủ Sở Hữu ${mName} đã giá lâm tại ${boxTitle}!\n🆔 UID: ${uid}\n🔗 Link FB: ${fbUrl}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • PEAK SUPREME`, threadID);
         } else {
-          const ruleTxt = (group?.sec?.ruleOn && group?.sec?.rule && group.sec.rule !== "Chưa cài đặt nội quy nhóm.") ? `\n━━━━━━━━━━━━━━\n📜 NỘI QUY NHÓM:\n${group.sec.rule}` : "";
-          const welcomeText = String(group.welcomeMsg || "Chào mừng {name} đã gia nhập {boxName}!").replace(/\{name\}/gi, mName).replace(/\{boxName\}/gi, boxTitle);
-          // Keep the welcome greeting separate from the newcomer introduction request.
+          const welcomeText = String(group.welcomeMsg || "Chào mừng {name} đã gia nhập {boxName}!").replace(/\\{name\\}/gi, mName).replace(/\\{boxName\\}/gi, boxTitle);
           await api.sendSafe(
-            `🎉 ══『 CHÀO MỪNG THÀNH VIÊN MỚI 』══ 🎉\n\n${welcomeText}\n\n👤 ${mName}\n🏠 BOX: ${boxTitle}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • WELCOME`,
+            `🎉 ══『 THÀNH VIÊN MỚI 』══ 🎉\\n\\n${welcomeText}\\n\\n👤 ${mName}\\n🏠 BOX: ${boxTitle}\\n\\n✦ GIỚI THIỆU: tên gọi + đôi lời về bản thân.\\n✦ BIỆT DANH: Tên gọi • Năm sinh (chỉ chia sẻ năm sinh nếu bạn thấy thoải mái).\\n✦ LIÊN QUÂN: tên ingame + UID/server hoặc ảnh hồ sơ game nếu muốn giao lưu.\\n\\n⚠️ Chỉ giới thiệu tài khoản LIÊN QUÂN; bot không yêu cầu tài khoản Facebook, mật khẩu hay mã đăng nhập.\\n━━━━━━━━━━━━━━\\n⚜️ CIBO BOT VIP • MEMBER INTRO`,
             threadID
           );
-          await api.sendSafe(
-            `📋 ══『 HƯỚNG DẪN THÀNH VIÊN MỚI 』══ 📋\n\n1️⃣ ĐỔI BIỆT DANH theo quy định của box.\n2️⃣ GIỚI THIỆU: tên gọi, năm sinh và đôi lời về bản thân.\n3️⃣ SHOW ACC LIÊN QUÂN: chia sẻ thông tin/tài khoản game Liên Quân để mọi người tiện kết bạn, giao lưu.\n\n⛔ Không yêu cầu show tài khoản Facebook.\n✨ Cảm ơn bạn đã phối hợp! ${ruleTxt}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • NEW MEMBER GUIDE`,
-            threadID
-          );
+          if (group?.sec?.ruleOn && group?.sec?.rule && group.sec.rule !== "Chưa cài đặt nội quy nhóm.") {
+            await api.sendSafe(
+              `📜 ══『 NỘI QUY BOX: ${boxTitle} 』══ 📜\\n\\n${group.sec.rule}\\n━━━━━━━━━━━━━━\\n⚜️ CIBO BOT VIP • GROUP RULES`,
+              threadID
+            );
+          }
         }
       }
     } else if (logMessageType === "log:unsubscribe") {
