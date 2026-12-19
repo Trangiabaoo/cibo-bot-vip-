@@ -352,14 +352,18 @@ async function broadcastDeploymentUpdate(api, db, saveDB) {
   let list = loadAutoUpdates(db);
   let entry = list.find(item => item && item.deployCommit === commit);
   if (!entry) {
+    const draft = db.config.updateDraft;
     let notes;
     try {
       notes = await getAutomaticReleaseNotes(commit, db);
     } catch (err) {
-      console.warn("[UPDATE] Chưa thể tự tổng hợp release notes:", String(err?.message || err).slice(0, 240));
-      return 0;
+      if (!draft || !draft.feat) {
+        console.warn("[UPDATE] Chưa thể tự tổng hợp release notes:", String(err?.message || err).slice(0, 240));
+        return 0;
+      }
+      console.warn("[UPDATE] Dùng bản nháp Owner vì chưa đọc được GitHub commit:", String(err?.message || err).slice(0, 180));
+      notes = { feat: draft.feat, newCommands: draft.newCommands || "", changedCommands: draft.changedCommands || "", fix: draft.fix || "Tối ưu hệ thống", test: draft.test || "!menu" };
     }
-    const draft = db.config.updateDraft;
     if (draft && draft.feat) {
       notes = {
         ...notes,
