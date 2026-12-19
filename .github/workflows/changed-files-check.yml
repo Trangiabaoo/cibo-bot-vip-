@@ -29,6 +29,8 @@ jobs:
           node --check core/boxInsights.js
           node --check modules/insights.js
           node --check scripts/test-box-insights.js
+          node --check scripts/test-audit-integrity.js
           node --check scripts/test-data-isolation.js
           node scripts/test-data-isolation.js
           node scripts/test-box-insights.js
+          node scripts/test-audit-integrity.js
