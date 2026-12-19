@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
+const { recordCommand } = require("./boxInsights");
 
 function idsFrom(value) {
   if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x?.userFbId || x?.uid || x?.taggedUserID || x || "").trim()).filter(x => /^\d+$/.test(x));
@@ -318,6 +319,8 @@ async function handleMessage(api, event, modules) {
     }
     try {
       global.BOT_STATUS.commandsUsed = (global.BOT_STATUS.commandsUsed || 0) + 1;
+      recordCommand(group, { command: commandName, actorId: senderID, role, isStaff });
+      saveDB();
       await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", isQtv: role === "QTV_BOX", group, user, db, modules });
     } catch (cmdErr) {
       addLog("CMD_ERROR", `Lỗi ${prefix}${commandName}: ${cmdErr.message}`);
