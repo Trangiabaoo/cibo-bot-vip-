@@ -115,8 +115,8 @@ async function shopEquip({ api, event, args, user }) {
     return api.sendSafe(`🏪 TÀNG BẢO CÁC\n` + ITEMS.map(i => `[ID ${i.id}] ${i.name} (+${i.atk} Công, +${i.def} Thủ) — ${i.price} 💎`).join("\n") + `\n👉 Dùng: !trangbi mua <ID>`, event.threadID, event.messageID);
 }
 
-async function topTutien({ api, event, db }) {
-    const list = Object.values(db.users).filter(u => u.tutien?.created).sort((a, b) => (b.tutien.realmIndex * 1e6 + b.tutien.exp) - (a.tutien.realmIndex * 1e6 + a.tutien.exp)).slice(0, 10);
+async function topTutien({ api, event, group }) {
+    const list = Object.values(group.users || {}).filter(u => u.tutien?.created).sort((a, b) => (b.tutien.realmIndex * 1e6 + b.tutien.exp) - (a.tutien.realmIndex * 1e6 + a.tutien.exp)).slice(0, 10);
     if (!list.length) return api.sendSafe("📋 Chưa có đạo hữu nào tu tiên.", event.threadID, event.messageID);
     return api.sendSafe(`🏔️ BXH TU TIÊN\n━━━━━━━━━━\n` + list.map((u, i) => `#${i + 1} ${u.name} [${u.tutien.dao}] — ${REALMS[u.tutien.realmIndex]?.name} (Tầng ${u.tutien.level})`).join("\n"), event.threadID, event.messageID);
 }
