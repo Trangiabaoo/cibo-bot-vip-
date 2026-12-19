@@ -44,6 +44,8 @@ function loadModules() {
       console.error(`[MODULE] Lỗi ${file}:`, err.message);
     }
   }
+  const commandNames = new Set(Object.values(modules).flatMap(mod => Object.keys(mod.commands || {})));
+  global.BOT_COMMAND_COUNT = commandNames.size;
   return modules;
 }
 
