@@ -140,7 +140,7 @@ async function handleMessage(api, event, modules) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const liveAdmins = threadInfo && hasThreadAdminMetadata(threadInfo)
       ? extractThreadAdminIds(threadInfo)
-      : (Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : []);
+      : (group._fbAdminsVerified && Date.now() - Number(group._fbAdminsTime || 0) < 30000 ? idsFrom(group._fbAdmins) : []);
     if (liveAdmins.length) {
       group._fbAdmins = [...new Set(liveAdmins)];
       group._fbAdminsTime = Date.now();
