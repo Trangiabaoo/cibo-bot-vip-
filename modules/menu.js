@@ -47,7 +47,7 @@ function renderMain(isOwner, prefix, db) {
 ║   ✧ PEAK SUPREME EDITION ✧   ║
 ╚══════════════════════════════╝
 ╭──────── ◈ COMMAND HUB ◈ ────────╮
-│  STATUS: VIP SYSTEM  •  ONLINE  │
+│  PEAK SUPREME  •  COMMAND DIRECTORY  │
 ╰─────────────────────────────────╯
 ${lines}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
