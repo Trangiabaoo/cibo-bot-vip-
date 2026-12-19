@@ -382,7 +382,7 @@ async function handleEvent(api, event) {
         }
       }
     } else if (logMessageType === "log:unsubscribe") {
-      if (group.welcomeEnabled === false || group.sec?.goodbyeOn === false) return;
+      if (group.sec?.goodbyeOn === false) return;
       const leftID = String(logMessageData?.leftParticipantFbId || "");
       if (!leftID || leftID === botID) return;
       let lName = group?.interact?.names?.[leftID];
