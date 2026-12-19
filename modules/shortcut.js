@@ -53,10 +53,10 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
 function collectMentionIds(event) {
-  // Chỉ nhận UID từ metadata mention thật của Messenger.
-  // Hỗ trợ cả object { UID: name } lẫn array; không suy đoán từ chữ @name.
+  // ws3-fca represents Messenger tags as { UID: visibleName }.
+  // Accept object and array variants, but never infer a UID from plain "@name" text.
   const mentions = event?.mentions;
-  if (!mentions || typeof mentions !== "object") return [];
+  if (!mentions || (typeof mentions !== "object" && !Array.isArray(mentions))) return [];
   return idsFrom(mentions);
 }
 function trackShortcutMessage(threadID, messageID) {
