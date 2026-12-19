@@ -19,7 +19,8 @@ const CATS = [
 ];
 const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
-  return [...CATS, RENT_CAT, { id: 13, name: "TRUNG TÂM CẬP NHẬT", isUpdate: true, cmds: [] }];
+  const updateId = isOwner ? 13 : 12;
+  return [...CATS, ...(isOwner ? [RENT_CAT] : []), { id: updateId, name: "TRUNG TÂM CẬP NHẬT", isUpdate: true, cmds: [] }];
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
@@ -28,9 +29,9 @@ function renderMain(isOwner, prefix, db) {
   const icons = {1:"◈",2:"⚔",3:"◇",4:"✧",5:"♙",6:"⬡",7:"♛",8:"⌘",9:"▧",10:"✺",11:"⚙",12:"♜",13:"✦"};
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    const label = cat.id === 12 && !isOwner ? "THUÊ BOT (CHỦ BOT)" : cat.name;
+    const label = cat.name;
     const suffix = cat.isUpdate && latest?.ver ? "  ·  " + latest.ver : "";
-    return "┃ " + icons[cat.id] + "  " + id + "  " + label + suffix;
+    return "┃ " + (cat.isUpdate ? "✦" : icons[cat.id]) + "  " + id + "  " + label + suffix;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
   return "╭━━━━━━━━━━ ✦ ━━━━━━━━━━╮\n" +
@@ -42,7 +43,7 @@ function renderMain(isOwner, prefix, db) {
     "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
     rows + "\n" +
     "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
-    "┃ ⌕  MENU  ·  Gửi 01–13 để mở\n" +
+    "┃ ⌕  MENU  ·  Gửi 01–" + String(list.length).padStart(2, "0") + " để mở\n" +
     "┃ ⌕  TÌM  ·  " + prefix + "menu tim <từ khóa>\n" +
     "┃ ↻  UPDATE  ·  " + prefix + "update xem\n" +
     "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
@@ -251,7 +252,6 @@ async function openMenu(ctx) {
   }
   if (!isNaN(num) && num >= 1 && num <= list.length) {
     const found = list.find(c => c.id === num);
-    if (found?.id === 12 && !isOwner) return sendMenu(api, event, "♛ Danh mục này chỉ dành cho Chủ Bot.");
     return sendMenu(api, event, renderSub(found, prefix, db));
   }
   return sendMenu(api, event, renderMain(isOwner, prefix, db), false, isOwner, prefix, db);
@@ -268,8 +268,7 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
   if (!text) {
     const found = list.find(c => c.id === choice);
     if (!found) return false;
-    if (found.id === 12 && !isOwner) text = "♛ Danh mục này chỉ dành cho Chủ Bot.";
-    else text = renderSub(found, prefix, db);
+    text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
   await sendMenu(api, event, text, false, isOwner, prefix, db);
