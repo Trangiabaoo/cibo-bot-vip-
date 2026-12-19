@@ -58,12 +58,12 @@ async function auditCheck({ api, event, group, isStaff }) {
   const status = result.valid ? "✅ HỢP LỆ" : "⚠️ PHÁT HIỆN BẤT THƯỜNG";
   const detail = result.valid
     ? "Các bản ghi được kiểm tra đều khớp chuỗi SHA-256."
-    : "Vị trí kiểm tra: " + result.checked + "\\nMã lý do: " + result.reason;
+    : "Vị trí kiểm tra: " + result.checked + "\nMã lý do: " + result.reason;
   return api.sendSafe(
-    "🔐 KIỂM TRA TOÀN VẸN NHẬT KÝ\\n━━━━━━━━━━━━━━━━━━\\n" +
-    status + "\\nSố bản ghi kiểm tra: " + result.checked + "/" + result.entries +
-    "\\n" + detail +
-    "\\n━━━━━━━━━━━━━━━━━━\\nLưu ý: hash-chain giúp phát hiện sửa đổi thông thường; không thay thế kho log ngoài máy chủ hoặc cơ chế lưu trữ chỉ-ghi.",
+    "🔐 KIỂM TRA TOÀN VẸN NHẬT KÝ\n━━━━━━━━━━━━━━━━━━\n" +
+    status + "\nSố bản ghi kiểm tra: " + result.checked + "/" + result.entries +
+    "\n" + detail +
+    "\n━━━━━━━━━━━━━━━━━━\nLưu ý: hash-chain giúp phát hiện sửa đổi thông thường; không thay thế kho log ngoài máy chủ hoặc cơ chế lưu trữ chỉ-ghi.",
     event.threadID, event.messageID
   );
 }
