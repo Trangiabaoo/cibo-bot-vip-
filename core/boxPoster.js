@@ -93,11 +93,15 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
   const idOf = a => String(a?.id || a?.userID || a || "").trim();
   const admins = new Set([
     ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
-    ...idsOf(base.adminIDs), ...OWNER_IDS
+    ...idsOf(base.adminIDs), ...idsOf(base.admin_ids), ...idsOf(base.threadAdmins), ...OWNER_IDS
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
   const infoRows = Array.isArray(base.userInfo) ? base.userInfo : (base.userInfo && typeof base.userInfo === "object" ? Object.entries(base.userInfo).map(([id, u]) => ({ id, ...(u || {}) })) : []);
   for (const u of infoRows) {
+    if (u?.isAdmin || u?.admin || u?.type === "ADMIN") {
+      const adminId = String(u.id || u.userID || u.userFbId || "");
+      if (/^\d{6,}$/.test(adminId)) admins.add(adminId);
+    }
     const id = String(u.id || u.userID || ""); if (!/^\d+$/.test(id)) continue;
     const t = [u.thumbSrc, u.profilePicture, u.imageSrc, u.avatar, u.thumb, u.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)) || "";
     uMap[id] = { name: u.name || u.fullName || u.firstName, thumb: t };

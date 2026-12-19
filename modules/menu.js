@@ -23,36 +23,28 @@ function getList(isOwner) {
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
+  const latest = loadAutoUpdates(db)[0];
+  const icons = {1:"⚙️",2:"⚔️",3:"💎",4:"🎮",5:"👥",6:"🛡️",7:"👑",8:"🧩",9:"🎨",10:"🤖",11:"🎛️",12:"♛"};
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    if (cat.isUpdate) return "  13  ✧  TRUNG TÂM CẬP NHẬT";
-    if (cat.id === 12 && !isOwner) return "  12  ♛  QUẢN LÝ THUÊ BOT  [CHỈ CHỦ BOT]";
-    const icons = {1:"◈",2:"⚔",3:"◆",4:"✧",5:"◉",6:"⛨",7:"♛",8:"⚙",9:"◈",10:"✦",11:"⌘",12:"♛"};
-    return `  ${id}  ${icons[cat.id] || "◈"}  ${cat.name}`;
+    if (cat.isUpdate) return "┃ ✧ 13  TRUNG TÂM CẬP NHẬT" + (latest?.ver ? "  •  " + latest.ver : "");
+    if (cat.id === 12 && !isOwner) return "┃ ♛ 12  QUẢN LÝ THUÊ BOT  [OWNER]";
+    return "┃ " + (icons[cat.id] || "◈") + " " + id + "  " + cat.name;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return `       ✦ C I B O   B O T ✦
-          VIP • SUPREME
-
-   ━━━━ COMMAND CENTER ━━━━
-
-${rows}
-
-   ━━━━━━━ HƯỚNG DẪN ━━━━━━━
-
-  › Gửi số để mở danh mục
-  › 0 để quay lại trang chủ
-  › ${prefix}menu tim <từ khóa>
-  › ${prefix}update để xem cập nhật
-
-   ━━━━━━━ OWNER CONTACT ━━━━━━━
-
-  ♛ BẢO TRẦN
-  UID: ${ownerUid}
-  ☎ 0943157274
-  FB: facebook.com/share/1LFQh4kQmx
-
-       CIBO BOT VIP © 2026`;
+  return "╭━━━ ✦ CIBO BOT VIP ✦ ━━━╮\n" +
+    "┃  PEAK SUPREME • CONTROL\n" +
+    "┣━━━━ DANH MỤC CHỨC NĂNG ━━━\n" + rows + "\n" +
+    "┣━━━━━━ CÁCH SỬ DỤNG ━━━━━━\n" +
+    "┃ › Gửi số để mở danh mục\n" +
+    "┃ › 0 để quay lại trang chủ\n" +
+    "┃ › " + prefix + "menu tim <từ khóa>\n" +
+    "┃ › " + prefix + "update xem bản cập nhật\n" +
+    "┣━━━━━━ OWNER CONTACT ━━━━━━\n" +
+    "┃ ♛ BẢO TRẦN  •  UID: " + ownerUid + "\n" +
+    "┃ ☎ 0943157274\n" +
+    "┃ FB: facebook.com/share/1LFQh4kQmx\n" +
+    "╰━━ THUÊ BOT • HỢP TÁC • HỖ TRỢ ━╯";
 }
 
 const COMMAND_GUIDES = {
@@ -171,31 +163,32 @@ const COMMAND_GUIDES = {
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
     const ups = loadAutoUpdates(db).map((u, i) =>
-      `✧ ${i + 1}. [${u.time}] ${u.title || u.feat || "Cập nhật hệ thống"}\n   └─ Lệnh kiểm tra: ${String(u.test || "!menu").replace(/^!/, prefix)}`
+      "┃ ✧ " + String(i + 1).padStart(2, "0") + "  [" + (u.time || "Mới") + "] " + (u.title || u.feat || "Cập nhật hệ thống") + "\n" +
+      "┃    └─ Kiểm tra: " + String(u.test || "!menu").replace(/^!/, prefix)
     ).join("\n");
-    return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
-│          NHẬT KÝ CẬP NHẬT
-├──────────────────────────────
-${ups || "Chưa có bản cập nhật mới."}
-├──────────────────────────────
-│ Owner: ${prefix}update add <tính năng> | <sửa lỗi> | <lệnh thử>
-│ Gửi 0 để quay lại danh mục chính
-╰──────── PEAK SUPREME ─────────╯`;
+    return "╭━━ ✦ CIBO BOT VIP • UPDATE CENTER ━━╮\n" +
+      "┃  NHẬT KÝ PHIÊN BẢN\n" +
+      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+      (ups || "┃ Chưa có bản cập nhật mới.") + "\n" +
+      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+      "┃ Owner: " + prefix + "update add <tính năng> | <sửa lỗi> | <lệnh thử>\n" +
+      "┃ Gửi 0 để quay lại trang chủ\n" +
+      "╰━━━━━━ PEAK SUPREME ━━━━━━╯";
   }
-  const cmds = cat.cmds.map((c, i) => {
-    const root = c.replace(/^!/, "").split(/[ <]/)[0].toLowerCase();
+  const cmds = cat.cmds.map((command, i) => {
+    const root = command.replace(/^!/, "").split(/[ <]/)[0].toLowerCase();
     const hint = COMMAND_GUIDES[root];
-    return `◈ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `\n   └─ ${hint}` : ""}`;
+    return "┃ ✦ " + String(i + 1).padStart(2, "0") + "  " + command.replace(/^!/, prefix) + (hint ? "  •  " + hint : "");
   }).join("\n");
-  const note = cat.note ? `\n✧ GHI CHÚ: ${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
-  return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
-│ ${String(cat.id).padStart(2, "0")}  •  ${cat.name}
-├──────────────────────────────
-${cmds}${note}
-├──────────────────────────────
-│ Gửi 0 để quay lại danh mục chính
-│ ${prefix}menu tim <từ khóa>  •  Tìm lệnh
-╰──────── PEAK SUPREME ─────────╯`;
+  const note = cat.note ? "\n┃ ✧ GHI CHÚ: " + cat.note.replace(/!([a-z])/gi, prefix + "$1") : "";
+  return "╭━━ ✦ CIBO BOT VIP • COMMANDS ━━╮\n" +
+    "┃ " + String(cat.id).padStart(2, "0") + "  •  " + cat.name + "\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    cmds + note + "\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    "┃ Gửi 0 để quay lại trang chủ\n" +
+    "┃ " + prefix + "menu tim <từ khóa>  •  Tìm lệnh\n" +
+    "╰━━━━━━ PEAK SUPREME ━━━━━━╯";
 }
 function makeMenuPoster(isOwner, prefix, db) {
   const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
@@ -273,14 +266,16 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
   return true;
 }
 async function updateCmd(ctx) {
-  const { api, event, args, isOwner, prefix, db, saveDB } = ctx, ups = loadAutoUpdates(db), sub = (args[0] || "").toLowerCase();
-  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, saveDB, true); return api.sendSafe(`📢 Đã gửi Thiệp Update VIP tới ${n} box!`, event.threadID, event.messageID); }
+  const { api, event, args, isOwner, prefix, db } = ctx;
+  const persist = ctx.saveDB || saveDB;
+  const ups = loadAutoUpdates(db), sub = (args[0] || "").toLowerCase();
+  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, persist, true); return api.sendSafe(`📢 Đã gửi Thiệp Update VIP tới ${n} box!`, event.threadID, event.messageID); }
   if ((sub === "add" || sub === "fix") && isOwner) {
     const r = args.slice(1).join(" ").split("|").map(x => (x || "").trim());
     const feat = sub === "fix" ? "Nâng cấp & Vá lỗi hệ thống VIP" : r[0], fix = sub === "fix" ? r[0] : (r[1] || "Tối ưu hệ thống"), test = sub === "fix" ? (r[1] || "!menu") : (r[2] || "!menu");
     if (!feat && !fix) return api.sendSafe(`⚠️ Dùng: ${prefix}update add <tính năng> | <fix lỗi> | <lệnh test>`, event.threadID, event.messageID);
-    const en = addNewUpdate(db, saveDB, { feat, fix, test });
-    const sent = await broadcastRentUpdate(api, db, saveDB, false);
+    const en = addNewUpdate(db, persist, { feat, fix, test });
+    const sent = await broadcastRentUpdate(api, db, persist, false);
     const img = await renderUpdatePoster(en, db, api).catch(() => null);
     const body = `✅ ĐÃ TẠO BẢN CẬP NHẬT ${en.ver}
 ✨ Nội dung mới: ${en.feat}

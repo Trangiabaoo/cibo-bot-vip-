@@ -121,6 +121,10 @@ async function handleMessage(api, event, modules) {
   if (isGroup) ensureBotNickname(api, threadID);
   const prefix = group.prefix || db.config?.prefix || "!";
   await require("./mentions").normalizeMentions(api, event, group, prefix);
+  if (event.mentionAmbiguous) {
+    const choices = event.mentionAmbiguous.candidates.map(item => "• " + item.name + " — UID: " + item.id).join("\n");
+    return api.sendSafe("⚠️ Tên “" + event.mentionAmbiguous.query + "” trùng nhiều thành viên. Hãy tag trực tiếp hoặc dùng UID để tránh nhầm người.\n" + choices, threadID, event.messageID);
+  }
 
   const user = getUser(senderID);
   if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
@@ -161,35 +165,17 @@ async function handleMessage(api, event, modules) {
   if (isGroup && !text.startsWith(prefix) && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
-    const collectMentionIds = value => {
-      const out = [];
-      const add = item => {
-        const id = String(item?.id || item?.userID || item?.userFbId || item?.uid || item || "").trim();
-        if (/^\d{6,}$/.test(id)) out.push(id);
-      };
-      if (Array.isArray(value)) value.forEach(add);
-      else if (value && typeof value === "object") {
-        for (const [key, item] of Object.entries(value)) {
-          if (/^\d{6,}$/.test(key)) out.push(key);
-          if (item !== false && item != null) add(item);
-        }
-      } else add(value);
-      return out;
-    };
-    const mentioned = [...new Set([
-      ...collectMentionIds(event.mentions),
-      ...collectMentionIds(event.mentionIDs),
-      ...collectMentionIds(event.mentionedIds),
-      ...collectMentionIds(event.mentioned_ids)
-    ])];
+    const mentioned = modules.shortcut?.collectMentionIds
+      ? modules.shortcut.collectMentionIds(event)
+      : [...new Set(idsFrom(event.mentions))];
     if (mentioned.length && mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
       const liveInfo = await getInfoSafe(api, threadID);
-      const liveAdmins = [...collectMentionIds(liveInfo?.adminIDs), ...collectMentionIds(liveInfo?.admin_ids), ...collectMentionIds(liveInfo?.threadAdmins)];
+      const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids), ...idsFrom(liveInfo?.threadAdmins)];
       const liveUsers = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
         : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
       for (const u of liveUsers) {
         if (u?.isAdmin || u?.admin || u?.type === "ADMIN") {
-          liveAdmins.push(...collectMentionIds([u.id || u.userID || u.userFbId]));
+          liveAdmins.push(...idsFrom([u.id || u.userID || u.userFbId]));
         }
       }
       for (const uid of liveAdmins) qtvIds.add(uid);

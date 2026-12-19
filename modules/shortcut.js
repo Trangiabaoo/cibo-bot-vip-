@@ -1,4 +1,4 @@
-const axios = require("axios"), fs = require("fs"), path = require("path"), { saveDB } = require("../core/database");
+const axios = require("axios"), fs = require("fs"), path = require("path"), { getDB, saveDB } = require("../core/database");
 const DIR = path.join(__dirname, "../data/cache"); if (!fs.existsSync(DIR)) fs.mkdirSync(DIR, { recursive: true });
 const sessions = new Map();
 const FX = {
@@ -7,11 +7,11 @@ const FX = {
   "3": (role, name, msg, extra) => `🔥 ◈『 CHIẾN THẦN ${role} 』◈ 🔥\n⚡ ${name}\n💥 "${msg}"${extra}\n🔥 ◈━━━━━━━━━━━━━━━━━━◈ 🔥`,
   "4": (role, name, msg, extra) => `✨「 ${role} • ${name} 」✨\n💬 ${msg}${extra}`
 };
-module.exports = { name: "shortcut", title: "Shortcut Tương Tác VIP", usage: ["!shortcut", "!shortcut @tag", "!sc xem", "!sc xoa"], commands: { shortcut: startWizard, sc: startWizard }, triggerTag, handleShortcutReply };
+module.exports = { name: "shortcut", title: "Shortcut Tương Tác VIP", usage: ["!shortcut", "!shortcut @tag", "!sc xem", "!sc xoa"], commands: { shortcut: startWizard, sc: startWizard }, triggerTag, handleShortcutReply, collectMentionIds };
 function idsFrom(value) {
   const out = [];
   const add = item => {
-    const id = String(item?.id || item?.userID || item?.userFbId || item?.uid || item || "").trim();
+    const id = String(item?.id || item?.userID || item?.userFbId || item?.uid || item?.taggedUserID || item?.participantID || item || "").trim();
     if (/^\d{6,}$/.test(id)) out.push(id);
   };
   if (Array.isArray(value)) value.forEach(add);
@@ -36,23 +36,56 @@ function getMedia(e) {
   return url ? { url, ext: isVid ? "mp4" : "jpg" } : null;
 }
 async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
-  if (!url) { const info = await api.sendSafe(txt, tid, mid); if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(info.messageID); } return info; }
+  if (!url) { const info = await api.sendSafe(txt, tid, mid, true); if (info?.messageID) { trackShortcutMessage(tid, info.messageID); } return info; }
   const f = path.join(DIR, `sc_${Date.now()}_${Math.random().toString(36).slice(2,7)}.${ext}`);
   try {
     const r = await axios.get(url, { responseType: "arraybuffer", timeout: 25000, maxContentLength: 35 * 1024 * 1024, maxBodyLength: 35 * 1024 * 1024 });
     if (!r.data || !r.data.length) throw new Error("Media rỗng");
     fs.writeFileSync(f, Buffer.from(r.data));
-    const info = await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid);
-    if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(info.messageID); }
+    const info = await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid, true);
+    if (info?.messageID) { trackShortcutMessage(tid, info.messageID); }
     return info;
   } catch (err) {
     console.error("[SHORTCUT] Gửi media lỗi:", err.message);
-    const info = await api.sendSafe(`${txt}\n⚠️ Không tải được video gốc; đây là liên kết dự phòng: ${url}`, tid, mid);
-    if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(info.messageID); }
+    const info = await api.sendSafe(`${txt}\n⚠️ Không tải được video gốc; đây là liên kết dự phòng: ${url}`, tid, mid, true);
+    if (info?.messageID) { trackShortcutMessage(tid, info.messageID); }
     return info;
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
-async function getName(api, group, uid) { if (group?.interact?.names?.[uid]) return group.interact.names[uid]; try { const u = await api.getUserInfo(uid); if (u?.[uid]?.name) return u[uid].name; } catch (_) {} return "Quản Trị Viên"; }
+function collectMentionIds(event) {
+  return [...new Set([event?.mentions, event?.mentionIDs, event?.mentionedIds, event?.mentioned_ids, event?.taggedUsers].flatMap(idsFrom))];
+}
+function trackShortcutMessage(threadID, messageID) {
+  const id = String(messageID || "");
+  if (!id) return;
+  global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set();
+  global.SHORTCUT_MSGS.add(id);
+  const db = getDB();
+  db.groups = db.groups || {};
+  db.groups[threadID] = db.groups[threadID] || {};
+  const records = db.groups[threadID].shortcutMessages || {};
+  for (const [key, time] of Object.entries(records)) if (Date.now() - Number(time || 0) > 30 * 86400000) delete records[key];
+  records[id] = Date.now();
+  db.groups[threadID].shortcutMessages = records;
+  saveDB();
+}
+async function getName(api, group, uid) {
+  const nick = group?.nicknames?.[uid] || group?.interact?.names?.[uid];
+  if (nick) return nick;
+  try {
+    const u = await new Promise(resolve => {
+      let done = false;
+      const finish = value => { if (done) return; done = true; clearTimeout(timer); resolve(value || null); };
+      const timer = setTimeout(() => finish(null), 5000);
+      try {
+        const ret = api.getUserInfo(uid, (err, data) => finish(err ? null : data));
+        if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish(null));
+      } catch (_) { finish(null); }
+    });
+    if (u?.[uid]?.name) return u[uid].name;
+  } catch (_) {}
+  return "Quản Trị Viên";
+}
 function getOwnerShortcut(group, db, uid) {
   const key = String(uid);
   const primaryOwner = String(db?.config?.owners?.[0] || "100048899777855");

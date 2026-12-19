@@ -70,7 +70,23 @@ async function startBot() {
         });
 
         if (opts.proxy) api.setOptions({ proxy: opts.proxy });
-  setTimeout(() => { try { const { getDB, saveDB } = require("./core/database"); require("./core/changelog").broadcastDeploymentUpdate(api, getDB(), saveDB); } catch {} }, 15000);
+  setTimeout(() => {
+    try {
+      const { getDB, saveDB } = require("./core/database");
+      Promise.resolve(require("./core/changelog").broadcastDeploymentUpdate(api, getDB(), saveDB))
+        .catch(err => console.warn("[UPDATE] Startup broadcast failed:", err.message));
+    } catch (err) { console.warn("[UPDATE] Startup broadcast failed:", err.message); }
+  }, 15000);
+        setInterval(() => {
+            try {
+                const { getDB, saveDB } = require("./core/database");
+                const changelog = require("./core/changelog");
+                const db = getDB();
+                Promise.resolve(changelog.broadcastDeploymentUpdate(api, db, saveDB))
+                    .then(() => changelog.broadcastRentUpdate(api, db, saveDB, false))
+                    .catch(err => console.warn("[UPDATE] Retry failed:", err.message));
+            } catch (err) { console.warn("[UPDATE] Retry failed:", err.message); }
+        }, 300000);
         setTimeout(() => { try { require("./core/rentReminder").checkRentReminders(api, false); } catch {} }, 25000);
         setInterval(() => { try { require("./core/rentReminder").checkRentReminders(api, false); } catch {} }, 21600000);
         api.listenMqtt(async (lErr, event) => {
@@ -87,8 +103,13 @@ async function startBot() {
                     await handleEvent(api, event);
                 } else if (event.type === "message_reaction" && String(event.senderID) === String(botID)) {
                     const actorID = String(event.userID || "");
+                    const messageID = String(event.messageID || "");
+                    const reaction = String(event.reaction || "");
                     const group = getGroup(event.threadID);
                     const db = getDB();
+                    const trackedInMemory = global.SHORTCUT_MSGS instanceof Set && global.SHORTCUT_MSGS.has(messageID);
+                    const trackedInDB = !!group.shortcutMessages?.[messageID];
+                    if (reaction !== "😡" || (!trackedInMemory && !trackedInDB) || !actorID) return;
                     const hasId = (value, uid) => {
                         if (Array.isArray(value)) return value.some(x => String(x?.id || x?.userID || x) === uid);
                         if (value && typeof value === "object") return Object.entries(value).some(([k, v]) => k === uid || String(v?.id || v?.userID || "") === uid);
@@ -96,8 +117,11 @@ async function startBot() {
                     };
                     const isOwner = hasId(db.config?.owners, actorID) || actorID === "100048899777855";
                     const isQTV = hasId(group.qtvList, actorID) || hasId(group.admins, actorID) || hasId(group._fbAdmins, actorID);
-                    if (actorID && event.reaction && (isOwner || isQTV)) {
-                        api.unsendMessage(event.messageID, () => {});
+                    if (isOwner || isQTV) {
+                        api.unsendMessage(messageID, () => {
+                            if (global.SHORTCUT_MSGS instanceof Set) global.SHORTCUT_MSGS.delete(messageID);
+                            if (group.shortcutMessages) { delete group.shortcutMessages[messageID]; require("./core/database").saveDB(); }
+                        });
                     }
                 }
             } catch (e) { console.error("[EVENT ERROR]", e); }

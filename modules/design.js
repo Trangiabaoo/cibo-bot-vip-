@@ -56,58 +56,61 @@ module.exports.commands.design = async ({ api, event, args, group }) => {
 
 const { renderBoxPoster, THEMES } = require("../core/boxPoster");
 
+function invokeApi(api, method, args, timeout = 9000) {
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = value => { if (settled) return; settled = true; clearTimeout(timer); resolve(value || null); };
+    const timer = setTimeout(() => finish(null), timeout);
+    try {
+      const fn = api && api[method];
+      if (typeof fn !== "function") return finish(null);
+      const ret = fn.call(api, ...args, (err, data) => finish(err ? null : data));
+      if (ret && typeof ret.then === "function") ret.then(finish).catch(() => finish(null));
+    } catch (_) { finish(null); }
+  });
+}
+function hasRoster(info) {
+  return !!(info && ((Array.isArray(info.participantIDs) && info.participantIDs.length) ||
+    (Array.isArray(info.userInfo) && info.userInfo.length) ||
+    (info.userInfo && typeof info.userInfo === "object" && Object.keys(info.userInfo).length) ||
+    (Array.isArray(info.participants) && info.participants.length) ||
+    (info.members && Object.keys(info.members).length)));
+}
+async function getCompleteThreadInfo(api, threadID, group, event) {
+  let info = await invokeApi(api, "getThreadInfo", [threadID], 10000);
+  if (hasRoster(info)) return info;
+  const threadList = await invokeApi(api, "getThreadList", [100, null, []], 10000);
+  if (Array.isArray(threadList)) {
+    const found = threadList.find(item => String(item && (item.threadID || item.threadId) || "") === String(threadID));
+    if (hasRoster(found)) return found;
+  }
+  const cached = { threadID, threadName: group && group.name,
+    participantIDs: event?.participantIDs || group?.participantIDs || group?.memberIDs || group?.membersIDs,
+    participants: event?.participants || group?.participants,
+    userInfo: event?.userInfo || group?.userInfo,
+    nicknames: event?.nicknames || group?.nicknames,
+    adminIDs: group?.adminIDs || group?.admins };
+  if ((Array.isArray(cached.participantIDs) && cached.participantIDs.length) ||
+      (Array.isArray(cached.participants) && cached.participants.length)) return cached;
+  throw new Error("Messenger không trả về danh sách thành viên. Đã thử thông tin nhóm, danh sách hội thoại và dữ liệu cache; không tạo ảnh thiếu người.");
+}
 async function createBoxMemberPoster({ api, event, args, group }) {
-  const { threadID, messageID } = event;
+  const threadID = event.threadID, messageID = event.messageID;
   const mode = String(args[0] || "ngang").toLowerCase();
   const theme = String(args[1] || "neon").toLowerCase();
   if (!["ngang", "doc", "vuong"].includes(mode) || !THEMES[theme]) {
-    return api.sendSafe(
-      "🖼️ CIBO BOX POSTER • FULL AVATAR\\n" +
-      "Cú pháp: !taoanhbox <ngang/doc/vuong> <neon/hoangkim/galaxy/huyetma/ngocbich>\\n" +
-      "Ví dụ: !taoanhbox ngang neon\\n" +
-      "Lệnh thay thế: !boximg ngang neon hoặc !boxmap ngang neon",
-      threadID, messageID
-    );
+    return api.sendSafe("🖼️ CIBO BOX POSTER • FULL AVATAR\nCú pháp: !taoanhbox <ngang/doc/vuong> <neon/hoangkim/galaxy/huyetma/ngocbich>\nVí dụ: !taoanhbox ngang hoangkim\nLệnh thay thế: !boximg ngang neon hoặc !boxmap ngang neon", threadID, messageID);
   }
-  await api.sendSafe("⏳ Đang lấy danh sách thành viên và tải avatar từng người...", threadID, messageID);
-  const out = path.join(__dirname, `../box_poster_${Date.now()}.png`);
+  await api.sendSafe("⏳ CIBO STUDIO • Đang đồng bộ roster và tải avatar theo UID...", threadID, messageID);
+  const out = path.join(__dirname, "../box_poster_" + Date.now() + ".png");
   try {
-    const ti = await new Promise((resolve, reject) => {
-      let settled = false;
-      const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error("Hết thời gian tải danh sách thành viên.")); } }, 10000);
-      try {
-        const ret = api.getThreadInfo(threadID, (err, info) => {
-          if (settled) return;
-          settled = true; clearTimeout(timer);
-          if (err || !info) reject(err || new Error("Không lấy được thông tin nhóm."));
-          else resolve(info);
-        });
-        if (ret && typeof ret.then === "function") ret.then(info => {
-          if (settled) return; settled = true; clearTimeout(timer);
-          if (info) resolve(info); else reject(new Error("Không lấy được thông tin nhóm."));
-        }).catch(err => {
-          if (settled) return; settled = true; clearTimeout(timer); reject(err);
-        });
-      } catch (err) {
-        if (!settled) { settled = true; clearTimeout(timer); reject(err); }
-      }
-    });
-    const buf = await renderBoxPoster({
-      api, ti, threadID, group, botID: api.getCurrentUserID(),
-      mode, themeKey: theme
-    });
+    const ti = await getCompleteThreadInfo(api, threadID, group, event);
+    const buf = await renderBoxPoster({ api, ti, threadID, group, botID: api.getCurrentUserID(), mode, themeKey: theme });
     fs.writeFileSync(out, buf);
-    return await api.sendSafe({
-      body: `🖼️ CIBO BOT VIP • BOX MEMBER POSTER\\n` +
-        `Khung: ${mode.toUpperCase()} • ${THEMES[theme].name}\\n` +
-        `Đã tải đủ avatar Owner, QTV và thành viên trong danh sách nhóm.`,
-      attachment: fs.createReadStream(out)
-    }, threadID, messageID);
+    return await api.sendSafe({ body: "✦ CIBO BOT VIP • MEMBER INTELLIGENCE\nKhung: " + mode.toUpperCase() + " • " + THEMES[theme].name + "\nĐã xác minh roster và đủ avatar theo 3 tầng: OWNER • QTV • THÀNH VIÊN.", attachment: fs.createReadStream(out) }, threadID, messageID);
   } catch (err) {
-    return api.sendSafe(`❌ Không thể tạo poster đầy đủ avatar: ${err.message}\\nKhông xuất ảnh thiếu thành viên.`, threadID, messageID);
-  } finally {
-    if (fs.existsSync(out)) fs.unlink(out, () => {});
-  }
+    return api.sendSafe("❌ CIBO STUDIO KHÔNG THỂ XUẤT POSTER\n" + err.message + "\nKhông xuất ảnh thiếu thành viên hoặc avatar.", threadID, messageID);
+  } finally { if (fs.existsSync(out)) fs.unlink(out, () => {}); }
 }
 
 module.exports.commands.boximg = createBoxMemberPoster;
