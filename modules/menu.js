@@ -24,29 +24,31 @@ function getList(isOwner) {
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
   const latest = loadAutoUpdates(db)[0];
-  const icons = {1:"◈",2:"⚔",3:"◇",4:"✧",5:"♙",6:"⬡",7:"♛",8:"⌘",9:"▧",10:"✺",11:"⚙",12:"♜"};
+  const commandCount = Number(global.BOT_COMMAND_COUNT || 0);
+  const icons = {1:"◈",2:"⚔",3:"◇",4:"✧",5:"♙",6:"⬡",7:"♛",8:"⌘",9:"▧",10:"✺",11:"⚙",12:"♜",13:"✦"};
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    const label = cat.id === 12 && !isOwner ? "THUÊ BOT · OWNER" : cat.name;
-    const mark = cat.isUpdate ? "✦" : (icons[cat.id] || "·");
-    const suffix = cat.isUpdate && latest?.ver ? "  /  " + latest.ver : "";
-    return mark + "  " + id + "   " + label + suffix;
+    const label = cat.id === 12 && !isOwner ? "THUÊ BOT (CHỦ BOT)" : cat.name;
+    const suffix = cat.isUpdate && latest?.ver ? "  ·  " + latest.ver : "";
+    return icons[cat.id] + "  " + id + "  " + label + suffix;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return "╭─ C I B O  B O T  V I P ─────────╮\n" +
-    "│  PEAK SUPREME  /  MESSENGER BOT  │\n" +
-    "├─────────────────────────────────┤\n" +
-    rows.split("\n").map(line => "│ " + line).join("\n") + "\n" +
-    "├─────────────────────────────────┤\n" +
-    "│  MENU       Gửi 01–13 · 0 về đầu │\n" +
-    "│  SEARCH     " + prefix + "menu tim <từ khóa>\n" +
-    "│  UPDATES    " + prefix + "update xem\n" +
-    "├─────────────────────────────────┤\n" +
-    "│  OWNER  /  BẢO TRẦN\n" +
-    "│  UID  " + ownerUid + "\n" +
-    "│  0943 157 274\n" +
-    "│  facebook.com/share/1LFQh4kQmx\n" +
-    "╰─ THUÊ BOT · HỢP TÁC · HỖ TRỢ ───╯";
+  return "✦ CIBO BOT VIP  /  PEAK SUPREME ✦\n" +
+    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    "       [ " + commandCount + " LỆNH ]  ·  MESSENGER BOT\n" +
+    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    rows + "\n" +
+    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    "⌁ MENU      Gửi 01–13 để mở · 0 về đầu\n" +
+    "⌕ SEARCH    " + prefix + "menu tim <từ khóa>\n" +
+    "↻ UPDATE    " + prefix + "update xem\n" +
+    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    "♛ OWNER  ·  BẢO TRẦN\n" +
+    "UID: " + ownerUid + "\n" +
+    "☎ 0943 157 274\n" +
+    "FB: facebook.com/share/1LFQh4kQmx\n" +
+    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    "THUÊ BOT  ·  HỢP TÁC  ·  HỖ TRỢ";
 }
 
 const COMMAND_GUIDES = {
