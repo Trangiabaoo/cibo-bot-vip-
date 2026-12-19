@@ -1,4 +1,34 @@
+const crypto = require("crypto");
 const DAY_MS = 86400000;
+const AUDIT_LIMIT = 100;
+const AUDIT_ROLES = new Set(["OWNER", "ADMIN_BOT", "QTV_BOX", "STAFF"]);
+
+function auditDigest(record) {
+  const payload = [record.seq, record.at, record.actorId, record.role, record.command, record.prevHash];
+  return crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+}
+
+function verifyAuditChain(group) {
+  const chain = Array.isArray(group.auditChain) ? group.auditChain : [];
+  let previousHash = null;
+  for (let i = 0; i < chain.length; i += 1) {
+    const item = chain[i];
+    if (!item || !Number.isSafeInteger(item.seq) || !Number.isFinite(item.at) ||
+        !/^\\d{5,30}$/.test(String(item.actorId || "")) ||
+        !AUDIT_ROLES.has(String(item.role)) || !/^[a-z0-9_-]{1,40}$/.test(String(item.command || "")) ||
+        (item.prevHash !== null && !/^[a-f0-9]{64}$/.test(String(item.prevHash || "")))) {
+      return { valid: false, checked: i, reason: "invalid_record", entries: chain.length };
+    }
+    if (i > 0 && item.prevHash !== previousHash) {
+      return { valid: false, checked: i, reason: "broken_link", entries: chain.length };
+    }
+    if (item.hash !== auditDigest(item)) {
+      return { valid: false, checked: i, reason: "hash_mismatch", entries: chain.length };
+    }
+    previousHash = item.hash;
+  }
+  return { valid: true, checked: chain.length, reason: null, entries: chain.length };
+}
 
 function dateKey(value = Date.now()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -71,13 +101,24 @@ function recordCommand(group, { command, actorId, role, isStaff } = {}, now = Da
   }
   if (isStaff) {
     if (!Array.isArray(group.auditLog)) group.auditLog = [];
-    group.auditLog.unshift({
+    const safeActor = /^\\d{5,30}$/.test(String(actorId || "")) ? String(actorId) : "00000";
+    const safeRole = AUDIT_ROLES.has(String(role)) ? String(role) : "STAFF";
+    group.auditLog.unshift({ at: Number(now), actorId: safeActor, role: safeRole, command: name });
+    group.auditLog = group.auditLog.slice(0, AUDIT_LIMIT);
+
+    if (!Array.isArray(group.auditChain)) group.auditChain = [];
+    const previous = group.auditChain[group.auditChain.length - 1];
+    const entry = {
+      seq: previous && Number.isSafeInteger(previous.seq) ? previous.seq + 1 : 1,
       at: Number(now),
-      actorId: String(actorId || ""),
-      role: String(role || "STAFF"),
-      command: name
-    });
-    group.auditLog = group.auditLog.slice(0, 100);
+      actorId: safeActor,
+      role: safeRole,
+      command: name,
+      prevHash: previous?.hash || null
+    };
+    entry.hash = auditDigest(entry);
+    group.auditChain.push(entry);
+    if (group.auditChain.length > AUDIT_LIMIT) group.auditChain.splice(0, group.auditChain.length - AUDIT_LIMIT);
   }
 }
 
@@ -98,8 +139,9 @@ function getAnalytics(group, now = Date.now()) {
     commandsToday: Number(stats.byDay[today]) || 0,
     uniqueCommands: Object.keys(stats.byCommand).length,
     auditEntries: Array.isArray(group.auditLog) ? group.auditLog.length : 0,
+    auditIntegrity: verifyAuditChain(group),
     topCommands
   };
 }
 
-module.exports = { dateKey, ensureAttendance, checkIn, attendanceRanking, recordCommand, getAnalytics };
+module.exports = { dateKey, ensureAttendance, checkIn, attendanceRanking, recordCommand, getAnalytics, verifyAuditChain };
