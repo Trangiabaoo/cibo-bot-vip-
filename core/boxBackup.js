@@ -2,6 +2,33 @@ const crypto = require("crypto");
 
 const FORMAT = "cibo-box-backup";
 const VERSION = 1;
+const MAX_DEPTH = 50;
+const MAX_NODES = 100000;
+const BLOCKED_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
+function isSafeJsonTree(root) {
+  const stack = [{ value: root, depth: 0 }];
+  let visited = 0;
+  while (stack.length) {
+    const { value, depth } = stack.pop();
+    if (++visited > MAX_NODES || depth > MAX_DEPTH) return false;
+    if (value === null || typeof value === "string" || typeof value === "boolean") continue;
+    if (typeof value === "number") {
+      if (!Number.isFinite(value)) return false;
+      continue;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) stack.push({ value: item, depth: depth + 1 });
+      continue;
+    }
+    if (typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return false;
+    for (const key of Object.keys(value)) {
+      if (BLOCKED_KEYS.has(key)) return false;
+      stack.push({ value: value[key], depth: depth + 1 });
+    }
+  }
+  return true;
+}
 
 function cloneJson(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -23,8 +50,8 @@ function digestPayload(payload) {
 
 function createBoxBackup(threadID, group) {
   const id = String(threadID || "");
-  if (!/^\d{5,30}$/.test(id) || !group || typeof group !== "object" || Array.isArray(group)) {
-    throw new Error("Box không hợp lệ.");
+  if (!/^\\d{5,30}$/.test(id) || !group || typeof group !== "object" || Array.isArray(group) || !isSafeJsonTree(group)) {
+    throw new Error("Box không hợp lệ hoặc dữ liệu vượt giới hạn an toàn.");
   }
   const snapshot = cloneJson(group);
   snapshot.threadID = id;
@@ -35,8 +62,10 @@ function createBoxBackup(threadID, group) {
 // SHA-256 here detects accidental corruption; it is not a signature or proof of origin.
 function validateBoxBackup(backup, expectedThreadID) {
   const id = String(expectedThreadID || "");
-  if (!/^\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
-  if (!backup || typeof backup !== "object" || Array.isArray(backup)) return { valid: false, reason: "invalid_envelope" };
+  if (!/^\\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
+  if (!backup || typeof backup !== "object" || Array.isArray(backup) || !isSafeJsonTree(backup)) {
+    return { valid: false, reason: "invalid_envelope_or_unsafe_structure" };
+  }
   if (backup.format !== FORMAT || backup.version !== VERSION) return { valid: false, reason: "unsupported_format" };
   if (String(backup.threadID || "") !== id) return { valid: false, reason: "box_id_mismatch" };
   if (!backup.group || typeof backup.group !== "object" || Array.isArray(backup.group)) return { valid: false, reason: "invalid_group" };
@@ -69,4 +98,4 @@ function mergeRestoredGroup(currentGroup, restoredGroup, threadID) {
   return restored;
 }
 
-module.exports = { createBoxBackup, validateBoxBackup, mergeRestoredGroup, digestPayload };
+module.exports = { createBoxBackup, validateBoxBackup, mergeRestoredGroup, digestPayload, isSafeJsonTree };
