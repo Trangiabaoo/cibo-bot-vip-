@@ -382,14 +382,14 @@ async function handleEvent(api, event) {
           const fbUrl = "https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr" + uid;
           await api.sendSafe(`👑 ══『 NGHÊNH ĐÓN TỐI CAO 』══ 👑\n\n✨ Nhiệt liệt chào mừng Chủ Sở Hữu ${mName} đã giá lâm tại ${boxTitle}!\n🆔 UID: ${uid}\n🔗 Link FB: ${fbUrl}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • PEAK SUPREME`, threadID);
         } else {
-          const welcomeText = String(group.welcomeMsg || "Chào mừng {name} đã gia nhập {boxName}!").replace(/\\{name\\}/gi, mName).replace(/\\{boxName\\}/gi, boxTitle);
+          const welcomeText = String(group.welcomeMsg || "Chào mừng {name} đã gia nhập {boxName}!").replace(/\{name\}/gi, mName).replace(/\{boxName\}/gi, boxTitle);
           await api.sendSafe(
-            `🎉 ══『 THÀNH VIÊN MỚI 』══ 🎉\\n\\n${welcomeText}\\n\\n👤 ${mName}\\n🏠 BOX: ${boxTitle}\\n\\n✦ GIỚI THIỆU: tên gọi + đôi lời về bản thân.\\n✦ BIỆT DANH: Tên gọi • Năm sinh (chỉ chia sẻ năm sinh nếu bạn thấy thoải mái).\\n✦ LIÊN QUÂN: tên ingame + UID/server hoặc ảnh hồ sơ game nếu muốn giao lưu.\\n\\n⚠️ Chỉ giới thiệu tài khoản LIÊN QUÂN; bot không yêu cầu tài khoản Facebook, mật khẩu hay mã đăng nhập.\\n━━━━━━━━━━━━━━\\n⚜️ CIBO BOT VIP • MEMBER INTRO`,
+            `🎉 ══『 THÀNH VIÊN MỚI 』══ 🎉\n\n${welcomeText}\n\n👤 ${mName}\n🏠 BOX: ${boxTitle}\n\n✦ GIỚI THIỆU: tên gọi + đôi lời về bản thân.\n✦ BIỆT DANH: Tên gọi • Năm sinh (chỉ chia sẻ năm sinh nếu bạn thấy thoải mái).\n✦ LIÊN QUÂN: tên ingame + UID/server hoặc ảnh hồ sơ game nếu muốn giao lưu.\n\n⚠️ Chỉ giới thiệu tài khoản LIÊN QUÂN; bot không yêu cầu tài khoản Facebook, mật khẩu hay mã đăng nhập.\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • MEMBER INTRO`,
             threadID
           );
           if (group?.sec?.ruleOn && group?.sec?.rule && group.sec.rule !== "Chưa cài đặt nội quy nhóm.") {
             await api.sendSafe(
-              `📜 ══『 NỘI QUY BOX: ${boxTitle} 』══ 📜\\n\\n${group.sec.rule}\\n━━━━━━━━━━━━━━\\n⚜️ CIBO BOT VIP • GROUP RULES`,
+              `📜 ══『 NỘI QUY BOX: ${boxTitle} 』══ 📜\n\n${group.sec.rule}\n━━━━━━━━━━━━━━\n⚜️ CIBO BOT VIP • GROUP RULES`,
               threadID
             );
           }
