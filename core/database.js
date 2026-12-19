@@ -5,6 +5,16 @@ const { ensureUserStore, getScopedUser } = require("./userScope");
 
 const DATA_DIR = path.join(__dirname, "../data");
 const DB_FILE = path.join(DATA_DIR, "cibo_database.json");
+function jsonBinAuthHeaders() {
+    const accessKey = String(process.env.JSONBIN_ACCESS_KEY || "").trim();
+    const masterKey = String(process.env.JSONBIN_KEY || "").trim();
+    if (accessKey) return { "X-Access-Key": accessKey };
+    if (masterKey) return { "X-Master-Key": masterKey };
+    return {};
+}
+function hasJsonBinCredentials() {
+    return !!(String(process.env.JSONBIN_ID || "").trim() && (process.env.JSONBIN_ACCESS_KEY || process.env.JSONBIN_KEY));
+}
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const defaultData = {
@@ -59,7 +69,8 @@ async function initDatabase() {
         if (status === 401 || status === 403) {
             remoteWriteBlocked = true;
             if (!remoteWriteErrorLogged) {
-                console.error("[DATABASE] JSONBin từ chối quyền đọc (HTTP " + status + "). Tiếp tục dùng bản sao cục bộ; kiểm tra JSONBIN_KEY và quyền của Bin.");
+                const reason = String(err.response?.data?.message || "").slice(0, 180);
+                console.error("[DATABASE] JSONBin từ chối quyền đọc (HTTP " + status + "). " + (reason ? "Lý do: " + reason + ". " : "") + "Tiếp tục dùng bản sao cục bộ; kiểm tra loại khóa, quyền và quyền sở hữu Bin.");
                 remoteWriteErrorLogged = true;
             }
         } else {
@@ -76,7 +87,7 @@ async function initDatabase() {
 
 let isSaving = false;
 setInterval(async () => {
-    const hasRemote = !!(process.env.JSONBIN_ID && process.env.JSONBIN_KEY);
+    const hasRemote = hasJsonBinCredentials();
     if ((!isDirty && (!remoteDirty || !hasRemote || remoteWriteBlocked || Date.now() < remoteRetryAfter)) || isSaving) return;
     isSaving = true;
     const tempFile = DB_FILE + ".tmp";
@@ -90,7 +101,7 @@ setInterval(async () => {
         }
         if (remoteDirty && hasRemote && !remoteWriteBlocked && Date.now() >= remoteRetryAfter) {
             await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, JSON.parse(snapshot), {
-                headers: { "Content-Type": "application/json", "X-Master-Key": process.env.JSONBIN_KEY },
+                headers: { "Content-Type": "application/json", ...jsonBinAuthHeaders() },
                 timeout: 15000
             });
             remoteDirty = false;
@@ -104,7 +115,8 @@ setInterval(async () => {
             if (status === 401 || status === 403) {
                 remoteWriteBlocked = true;
                 if (!remoteWriteErrorLogged) {
-                    console.error("[DATABASE] JSONBin từ chối quyền ghi (HTTP " + status + "). Bản cục bộ vẫn được lưu; tạm dừng ghi cloud đến lần khởi động tiếp theo. Kiểm tra JSONBIN_KEY và quyền ghi của Bin.");
+                    const reason = String(err.response?.data?.message || "").slice(0, 180);
+                    console.error("[DATABASE] JSONBin từ chối quyền ghi (HTTP " + status + "). " + (reason ? "Lý do: " + reason + ". " : "") + "Bản cục bộ vẫn được lưu; tạm dừng ghi cloud đến lần khởi động tiếp theo. Kiểm tra loại khóa, quyền ghi và quyền sở hữu Bin.");
                     remoteWriteErrorLogged = true;
                 }
             } else {
@@ -124,7 +136,7 @@ setInterval(async () => {
 
 function saveDB() {
     isDirty = true;
-    if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) remoteDirty = true;
+    if (hasJsonBinCredentials()) remoteDirty = true;
 }
 
 function addLog(type, message) {
