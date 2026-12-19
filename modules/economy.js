@@ -31,7 +31,7 @@ async function getFbName(api, group, uid) {
 async function checkBal({ api, event, user, group }) {
   const m = Object.keys(event.mentions || {});
   const targetID = String(m[0] || event.messageReply?.senderID || event.senderID);
-  const t = targetID === String(event.senderID) ? user : getUser(targetID);
+  const t = targetID === String(event.senderID) ? user : getUser(targetID, "Thành viên", event.threadID);
   const fbName = await getFbName(api, group, targetID);
   const total = (t.balance || 0) + (t.bank || 0);
   return api.sendSafe(`💰 ══『 TÀI KHOẢN THÀNH VIÊN 』══ 💰\n\n👤 Tên FB: ${fbName}\n🆔 UID: ${targetID}\n────────────────────\n💵 Ví hiện có: ${fmt(t.balance)} Xu\n🏦 Ngân hàng: ${fmt(t.bank)} Xu\n💎 Tổng tài sản: ${fmt(total)} Xu\n💬 Tương tác hợp lệ: ${t.validMsgs || 0} tin\n────────────────────\n💡 Gõ !moc để kiểm tra & nhận quà cột mốc!`, event.threadID, event.messageID);
@@ -59,7 +59,7 @@ async function payUser({ api, event, args, user }) {
     if (!m.length || m[0] === event.senderID) return api.sendSafe("⚠️ Hãy @tag người nhận hợp lệ!", event.threadID, event.messageID);
     const amt = parseInt(args.find(a => /^\d+$/.test(a)), 10);
     if (isNaN(amt) || amt <= 0 || user.balance < amt) return api.sendSafe("❌ Số tiền không hợp lệ hoặc không đủ!", event.threadID, event.messageID);
-    const target = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""));
+    const target = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""), event.threadID);
     user.balance -= amt; target.balance += amt;
     addTx(user, "-", amt, `Chuyển cho ${target.name}`); addTx(target, "+", amt, `Nhận từ ${user.name}`); saveDB();
     return api.sendSafe(`💸 Đã chuyển ${fmt(amt)} 💎 cho ${target.name}!`, event.threadID, event.messageID);
@@ -80,14 +80,14 @@ async function handleBank({ api, event, args, user }) {
     return api.sendSafe(`🏦 Đã rút ${fmt(amt)} 💎 về ví!`, event.threadID, event.messageID);
 }
 
-async function topRich({ api, event, db }) {
-  const arr = Object.entries(db.users || {}).map(([id, u]) => ({ id, bal: Number(u.balance || 0), name: u.name })).sort((a, b) => b.bal - a.bal).slice(0, 10);
+async function topRich({ api, event, group }) {
+  const arr = Object.entries(group.users || {}).map(([id, u]) => ({ id, bal: Number(u.balance || 0), name: u.name })).sort((a, b) => b.bal - a.bal).slice(0, 10);
   const lines = [];
   for (let i = 0; i < arr.length; i++) {
     const x = arr[i];
     let nm = x.name;
     if (!nm || nm === "Đạo Hữu" || nm === "Thành viên" || nm === x.id) {
-      try { const ui = await api.getUserInfo(x.id); nm = ui?.[x.id]?.name || x.id; if (db.users[x.id]) db.users[x.id].name = nm; } catch { nm = x.id; }
+      try { const ui = await api.getUserInfo(x.id); nm = ui?.[x.id]?.name || x.id; if (group.users?.[x.id]) group.users[x.id].name = nm; } catch { nm = x.id; }
     }
     lines.push(`#${i + 1} ${nm} (${x.id}) — ${x.bal.toLocaleString()} 💎`);
   }
@@ -105,7 +105,7 @@ async function setBalAdmin({ api, event, args, isBotAdmin }) {
     if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner/Admin Bot!", event.threadID, event.messageID);
     const m = Object.keys(event.mentions || {}), amt = parseInt(args.find(a => /^\d+$/.test(a)), 10);
     if (!m.length || isNaN(amt)) return api.sendSafe("⚠️ Dùng: !setbal @tag <số tiền>", event.threadID, event.messageID);
-    const t = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""));
+    const t = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""), event.threadID);
     t.balance = amt; saveDB();
     return api.sendSafe(`✅ Đã đặt số dư của ${t.name} thành ${fmt(amt)} 💎!`, event.threadID, event.messageID);
 }

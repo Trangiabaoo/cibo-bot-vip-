@@ -26,13 +26,13 @@ module.exports = {
       const { threadID, messageID } = event, s = (args[0] || "").toLowerCase();
       if (!isStaff) return api.sendSafe("⛔ Chỉ QTV hoặc Owner mới được chỉnh quyền bot!", threadID, messageID);
       if (s === "off") { if (global.BOT_TV_TIMERS?.[threadID]) { clearTimeout(global.BOT_TV_TIMERS[threadID]); delete global.BOT_TV_TIMERS[threadID]; } delete group.botTempUntil; group.botEnabled = false; saveDB(); return api.sendSafe("🔴 ĐÃ KHÓA QUYỀN DÙNG BOT CỦA THÀNH VIÊN!", threadID, messageID); }
-      if (s === "on") { group.botEnabled = true; saveDB(); return api.sendSafe("🟢 ĐÃ MỞ LẠI QUYỀN DÙNG BOT CHO THÀNH VIÊN!", threadID, messageID); }
+      if (s === "on") { if (global.BOT_TV_TIMERS?.[threadID]) { clearTimeout(global.BOT_TV_TIMERS[threadID]); delete global.BOT_TV_TIMERS[threadID]; } delete group.botTempUntil; group.botEnabled = true; saveDB(); return api.sendSafe("🟢 ĐÃ MỞ LẠI QUYỀN DÙNG BOT CHO THÀNH VIÊN!", threadID, messageID); }
       return api.sendSafe(`⚙️ Bot: ${group.botEnabled === false ? "🔴 KHÓA" : "🟢 MỞ"}`, threadID, messageID);
     },
     prefix: async ({ api, event, args, isStaff, group }) => {
       if (!isStaff) return api.sendSafe("⛔ Chỉ QTV/Owner!", event.threadID, event.messageID);
       if (!args[0]) return api.sendSafe("📌 Prefix: " + (group.prefix || "!"), event.threadID, event.messageID);
-      group.prefix = args[0]; saveDB(); return api.sendSafe("✅ Prefix mới: " + args[0], event.threadID, event.messageID);
+      const nextPrefix = String(args[0]); if (nextPrefix.length > 5 || /\s/.test(nextPrefix) || /^\d+$/.test(nextPrefix)) return api.sendSafe("⚠️ Prefix phải dài tối đa 5 ký tự, không có khoảng trắng và không chỉ gồm chữ số.", event.threadID, event.messageID); group.prefix = nextPrefix; saveDB(); return api.sendSafe("✅ Prefix mới: " + nextPrefix, event.threadID, event.messageID);
     },
     unsend: async ({ api, event, args, isStaff, group }) => {
     if (!isStaff) return api.sendSafe("⛔ Chỉ QTV Box hoặc Owner mới dùng được lệnh này!", event.threadID, event.messageID);

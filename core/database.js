@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const axios = require("axios");
+const { ensureUserStore, getScopedUser } = require("./userScope");
 
 const DATA_DIR = path.join(__dirname, "../data");
 const DB_FILE = path.join(DATA_DIR, "cibo_database.json");
@@ -59,18 +60,26 @@ async function initDatabase() {
     }
 }
 
+let isSaving = false;
 setInterval(async () => {
-    if (!isDirty) return;
+    if (!isDirty || isSaving) return;
+    isSaving = true;
     isDirty = false;
+    const tempFile = DB_FILE + ".tmp";
     try {
-        fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+        const snapshot = JSON.stringify(db, null, 2);
+        fs.writeFileSync(tempFile, snapshot, "utf8");
+        fs.renameSync(tempFile, DB_FILE);
         if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
-            await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, db, {
+            await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, JSON.parse(snapshot), {
                 headers: { "Content-Type": "application/json", "X-Master-Key": process.env.JSONBIN_KEY }
             });
         }
     } catch (err) {
-        console.error("[DATABASE] Lỗi lưu tự động:", err.message);
+        isDirty = true;
+        console.error("[DATABASE] Lỗi lưu tự động; sẽ thử lại:", err.message);
+    } finally {
+        isSaving = false;
     }
 }, 5000);
 
@@ -97,11 +106,15 @@ function getGroup(threadID) {
             goodbyeMsg: "👋 Tạm biệt {name}, hẹn gặp lại!",
             antispam: { msg: false, char: false, link: false, ad: false, tagAll: false, sticker: false, image: false },
             warnings: {},
+            users: {},
+            userDataVersion: 1,
             qtvList: {},
             disabledModules: []
         };
         saveDB();
     }
+    ensureUserStore(db.groups[threadID]);
+    if (db.groups[threadID].userDataVersion !== 1) db.groups[threadID].userDataVersion = 1;
     if (db.groups[threadID].unsendDelay === 15) {
         db.groups[threadID].unsendDelay = 60;
         saveDB();
@@ -109,21 +122,22 @@ function getGroup(threadID) {
     return db.groups[threadID];
 }
 
-function getUser(uid, name = "Thành viên") {
-    if (!db.users[uid]) {
-        db.users[uid] = {
-            uid, name, balance: 1000, bank: 0, transactions: [], gamePoints: 0, lastDaily: 0, lastWork: 0,
-            tutien: { created: false, dao: "Chính Đạo", realmIndex: 0, level: 1, exp: 0, hp: 150, atk: 30, def: 15, weapon: "Mộc Kiếm", armor: "Bố Y", inventory: [], lastCultivate: 0 }
-        };
-        saveDB();
-    } else if (name && name !== "Thành viên" && db.users[uid].name !== name) {
-        db.users[uid].name = name;
-        saveDB();
-    }
-    return db.users[uid];
+function getUser(uid, name = "Thành viên", threadID) {
+    const tid = String(threadID || "").trim();
+    if (!tid) throw new Error("Thiếu threadID: hồ sơ thành viên phải được phân vùng theo box.");
+    const group = getGroup(tid);
+    const result = getScopedUser(group, uid, name);
+    if (result.changed) saveDB();
+    return result.user;
 }
 
-module.exports = { getDB: () => db, initDatabase, saveDB, addLog, getGroup, getUser };
+function getGroupUsers(threadID) {
+    const group = getGroup(threadID);
+    ensureUserStore(group);
+    return group.users;
+}
+
+module.exports = { getDB: () => db, initDatabase, saveDB, addLog, getGroup, getUser, getGroupUsers };
 
 function cleanOldDaoHuu() {
   const d = db;

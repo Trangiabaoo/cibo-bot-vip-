@@ -20,7 +20,7 @@ async function addMember({ api, event, args, isStaff, group }) {
     if (!target) return api.sendSafe("⚠️ Hãy @tag hoặc Reply tin nhắn người muốn phong QTV!", event.threadID, event.messageID);
     return api.changeAdminStatus(event.threadID, target, true, err => {
       if (err) return api.sendSafe("❌ Không thể phong QTV (hãy kiểm tra xem bot đã có quyền QTV trong nhóm chưa).", event.threadID, event.messageID);
-      if (group) { if (!group.admins) group.admins = []; if (!group.admins.includes(target)) group.admins.push(target); group._fbAdminsTime = 0; }
+      if (group) { group._fbAdminsTime = 0; }
       return api.sendSafe(`👑 Đã phong Quản trị viên nhóm cho ${target}!`, event.threadID, event.messageID);
     });
   }
@@ -101,10 +101,9 @@ async function toggleWelcome({ api, event, args, isStaff, group }) {
     const opt = (args[0] || "").toLowerCase();
     if (opt !== "on" && opt !== "off") return api.sendSafe("⚠️ Dùng: !welcome on/off", event.threadID, event.messageID);
     group.welcomeEnabled = opt === "on";
-    group.sec = group.sec || {};
-    group.sec.goodbyeOn = group.welcomeEnabled;
+    // Welcome and goodbye are independent per-box settings.
     saveDB();
-    return api.sendSafe(`✅ Đã ${group.welcomeEnabled ? "BẬT" : "TẮT"} chào mừng & tạm biệt!`, event.threadID, event.messageID);
+    return api.sendSafe(`✅ Đã ${group.welcomeEnabled ? "BẬT" : "TẮT"} lời chào thành viên mới!`, event.threadID, event.messageID);
 }
 
 async function setWelcomeMsg({ api, event, args, isStaff, group }) {
@@ -125,7 +124,12 @@ async function setGoodbyeMsg({ api, event, args, isStaff, group }) {
 
 async function configAntiSpam({ api, event, args, isStaff, group }) {
     if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới chỉnh được!", event.threadID, event.messageID);
-    const type = (args[0] || "").toLowerCase(), state = (args[1] || "").toLowerCase();
+    const defaults = { msg: false, char: false, link: false, ad: false, tagAll: false, sticker: false, image: false };
+  if (!group.antispam || typeof group.antispam !== "object" || Array.isArray(group.antispam)) group.antispam = {};
+  for (const [key, value] of Object.entries(defaults)) {
+    if (group.antispam[key] === undefined || group.antispam[key] === null) group.antispam[key] = value;
+  }
+  const type = (args[0] || "").toLowerCase(), state = (args[1] || "").toLowerCase();
     const map = { msg: "msg", char: "char", link: "link", ad: "ad", tagall: "tagAll", sticker: "sticker", image: "image" };
     if (!type || (state !== "on" && state !== "off")) {
         const s = group.antispam;
@@ -143,8 +147,8 @@ module.exports.commands.addqtv = async ({ api, event, isBotAdmin, group }) => {
   const uids = Object.keys(event.mentions || {});
   if (!uids.length && event.messageReply?.senderID) uids.push(String(event.messageReply.senderID));
   if (!uids.length) return api.sendSafe("⚠️ Hãy @tag hoặc Reply tin nhắn của QTV cần cấp quyền!", event.threadID, event.messageID);
-  if (!group.admins) group.admins = [];
-  uids.forEach(u => { if (!group.admins.includes(String(u))) group.admins.push(String(u)); });
+  if (!group.qtvList || typeof group.qtvList !== "object") group.qtvList = {};
+  uids.forEach(u => { group.qtvList[String(u)] = true; });
   require("../core/database").saveDB();
   return api.sendSafe(`✅ Đã lưu quyền QTV Box vĩnh viễn cho ${uids.length} người!`, event.threadID, event.messageID);
 };

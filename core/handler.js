@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
+const { recordCommand } = require("./boxInsights");
 
 function idsFrom(value) {
   if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x?.userFbId || x?.uid || x?.taggedUserID || x || "").trim()).filter(x => /^\d+$/.test(x));
@@ -119,14 +120,9 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
     allIds = [...new Set([...allIds, ...extractAdmins(pti)])];
   }
   if (group && allIds.length > 0) {
+    // Cache current Messenger admins separately; do not persist temporary roles.
     group._fbAdmins = allIds;
     group._fbAdminsTime = Date.now();
-    if (!Array.isArray(group.admins)) group.admins = [];
-    let changed = false;
-    for (const id of allIds) {
-      if (!group.admins.map(String).includes(id)) { group.admins.push(id); changed = true; }
-    }
-    if (changed) saveDB();
   }
   return allIds.includes(sid) ? "QTV_BOX" : "MEMBER";
 }
@@ -140,6 +136,15 @@ async function handleMessage(api, event, modules) {
   const isGroup = event.isGroup === true || (!!threadID && !!senderID && String(threadID) !== String(senderID));
   if (event.isGroup !== isGroup) event.isGroup = isGroup;
   const group = getGroup(threadID);
+  // Recover temporary member-access windows after process restarts.
+  if (group.botTempUntil !== undefined && group.botTempUntil !== null) {
+    const until = Number(group.botTempUntil);
+    if (!Number.isFinite(until) || until <= Date.now()) {
+      group.botEnabled = false;
+      delete group.botTempUntil;
+      saveDB();
+    }
+  }
   if (isGroup) ensureBotNickname(api, threadID);
   const prefix = group.prefix || db.config?.prefix || "!";
   await require("./mentions").normalizeMentions(api, event, group, prefix);
@@ -163,13 +168,9 @@ async function handleMessage(api, event, modules) {
       const threadInfo = await getInfoSafe(api, threadID);
       const freshAdmins = extractThreadAdminIds(threadInfo);
       if (freshAdmins.length) {
+        // Live Messenger admin status must not become a permanent QTV grant.
         group._fbAdmins = freshAdmins;
         group._fbAdminsTime = Date.now();
-        if (!Array.isArray(group.admins)) group.admins = [];
-        for (const id of freshAdmins) {
-          if (!group.admins.map(String).includes(id)) group.admins.push(id);
-        }
-        saveDB();
       }
     }
 
@@ -196,7 +197,7 @@ async function handleMessage(api, event, modules) {
     }
   }
 
-  const user = getUser(senderID);
+  const user = getUser(senderID, "Thành viên", threadID);
   if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
     api.getUserInfo(senderID, (e, u) => { if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); } });
   }
@@ -268,7 +269,7 @@ async function handleMessage(api, event, modules) {
     const q = a.join(" ").replace(/^@/, "").trim(); if (!q) return "";
     if (/^\d{6,}$/.test(q)) return q;
     const l = q.toLowerCase();
-    const u1 = Object.entries(db.users || {}).find(([, v]) => v?.name?.toLowerCase().includes(l));
+    const u1 = Object.entries(group.users || {}).find(([, v]) => v?.name?.toLowerCase().includes(l)) || Object.entries(db.users || {}).find(([, v]) => v?.name?.toLowerCase().includes(l));
     if (u1) return String(u1[0]);
     const ti = await getInfoSafe(api, threadID);
     const u2 = (ti?.userInfo || []).find(v => v?.name?.toLowerCase().includes(l));
@@ -318,6 +319,8 @@ async function handleMessage(api, event, modules) {
     }
     try {
       global.BOT_STATUS.commandsUsed = (global.BOT_STATUS.commandsUsed || 0) + 1;
+      recordCommand(group, { command: commandName, actorId: senderID, role, isStaff });
+      saveDB();
       await mod.commands[commandName]({ api, event, args, commandName, prefix, role, isStaff, isBotAdmin, isOwner: role === "OWNER", isQtv: role === "QTV_BOX", group, user, db, modules });
     } catch (cmdErr) {
       addLog("CMD_ERROR", `Lỗi ${prefix}${commandName}: ${cmdErr.message}`);
@@ -382,7 +385,7 @@ async function handleEvent(api, event) {
         }
       }
     } else if (logMessageType === "log:unsubscribe") {
-      if (group.welcomeEnabled === false || group.sec?.goodbyeOn === false) return;
+      if (group.sec?.goodbyeOn === false) return;
       const leftID = String(logMessageData?.leftParticipantFbId || "");
       if (!leftID || leftID === botID) return;
       let lName = group?.interact?.names?.[leftID];

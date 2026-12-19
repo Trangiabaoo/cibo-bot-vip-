@@ -61,7 +61,8 @@ async function normalizeMentions(api, event, group, prefix) {
   }
   for (const [id, name] of Object.entries(group?.nicknames || {})) if (!pIDs || pIDs.has(String(id))) add(id, name, 0);
   for (const [id, name] of Object.entries(group?.interact?.names || {})) if (!pIDs || pIDs.has(String(id))) add(id, name, 2);
-  if (pIDs) for (const [id, user] of Object.entries(db.users || {})) if (pIDs.has(String(id))) add(id, user?.name, 3);
+  if (pIDs) for (const [id, user] of Object.entries(group?.users || {})) if (pIDs.has(String(id))) add(id, user?.name, 3);
+  if (pIDs) for (const [id, user] of Object.entries(db.users || {})) if (pIDs.has(String(id))) add(id, user?.name, 4);
 
   const all = [...candidates.values()];
   let exact = all.filter(item => norm(item.name) === q);
