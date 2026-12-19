@@ -26,11 +26,44 @@ function getList(isOwner) {
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
-  const lines = list.map(c => `[${c.id}] ${c.name}`).join("\n");
-  const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  const fbLink = `https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr`;
-  const footer = `👑 OWNER: Bảo Trần • UID: ${ownerUid}\n☎️ 0943157274 • FB: ${fbLink}`;
-  return `╭━━━〔 ✦ CIBO BOT VIP ✦ 〕━━━╮\n│       SUPREME COMMAND MENU       │\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n${lines}\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n│ ➤ Gửi số danh mục để mở lệnh\n│ ➤ 0: quay lại • Prefix: ${prefix}\n│ ➤ Tìm: ${prefix}menu tim <từ khóa>\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n${footer}\n╰━━━━━━〔 DARK LUXURY 〕━━━━━━╯`;
+  const labels = {
+    1: "HỆ THỐNG CƠ BẢN",
+    2: "THẾ GIỚI TU TIÊN",
+    3: "KINH TẾ & TÀI SẢN",
+    4: "CASINO & GIẢI TRÍ",
+    5: "TƯƠNG TÁC THÀNH VIÊN",
+    6: "QUẢN TRỊ NHÓM",
+    7: "AN NINH & BẢO MẬT",
+    8: "HỘI ĐỒNG QTV & OWNER",
+    9: "HỆ THỐNG TỰ ĐỘNG",
+    10: "CREATIVE STUDIO",
+    11: "ARTIFICIAL INTELLIGENCE",
+    12: "SYSTEM ADMINISTRATION",
+    13: "RENTAL MANAGEMENT",
+    14: "SUPREME UPDATE LOG"
+  };
+  const lines = list.map(c => {
+    const label = labels[c.id] || c.name;
+    if (c.id === 13) return `♛ 13  ›  ${label}\\n       OWNER EXCLUSIVE`;
+    return `✦ ${String(c.id).padStart(2, "0")}  ›  ${label}`;
+  }).join("\\n");
+  return `╔══════════════════════════╗
+║       ♛ C I B O ♛        ║
+║       B O T  V I P       ║
+║    ✦ PEAK SUPREME ✦      ║
+╚══════════════════════════╝
+╭─────── ◈ MENU ◈ ─────────╮
+│      COMMAND DIRECTORY   │
+╰─────────────────────────╯
+${lines}
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+       ◇ HOW TO USE ◇
+➤ Gửi số danh mục để truy cập
+➤ Gửi 0 để quay về trang chủ
+➤ ${prefix}menu tim <từ khóa> để tìm lệnh
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+       ♛ CIBO BOT VIP ♛
+       BEYOND THE LIMIT`;
 }
 const COMMAND_GUIDES = {
   ping: "Kiểm tra bot có phản hồi và độ trễ.",
