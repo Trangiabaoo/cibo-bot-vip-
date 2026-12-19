@@ -2,17 +2,39 @@ function extractThreadAdminIds(info) {
   if (!info || typeof info !== "object") return [];
   const out = new Set();
   const add = value => {
-    const id = String(value?.id || value?.userID || value?.userFbId || value?.uid || value?.user_id || value || "").trim();
-    if (/^\d{6,}$/.test(id)) out.add(id);
+    if (value == null) return;
+    if (typeof value === "string" || typeof value === "number") {
+      const id = String(value).trim();
+      if (/^\\d{6,}$/.test(id)) out.add(id);
+      return;
+    }
+    if (typeof value !== "object") return;
+    // Messenger GraphQL normally returns [{ id: "UID" }]. Accept the
+    // nested actor/node variants as well, without treating arbitrary objects
+    // or names as IDs.
+    for (const candidate of [
+      value.id, value.userID, value.userId, value.userFbId, value.uid,
+      value.user_id, value.fbid, value.messaging_actor?.id,
+      value.node?.id, value.admin?.id, value.user?.id
+    ]) {
+      if (candidate != null && (typeof candidate === "string" || typeof candidate === "number")) {
+        const id = String(candidate).trim();
+        if (/^\\d{6,}$/.test(id)) out.add(id);
+      }
+    }
   };
   const addField = value => {
     if (Array.isArray(value)) value.forEach(add);
     else if (value && typeof value === "object") {
-      for (const [key, item] of Object.entries(value)) {
-        if (/^\d{6,}$/.test(key) && item !== false && item != null) out.add(key);
-        else if (item !== false && item != null) add(item);
+      if (Array.isArray(value.edges)) value.edges.forEach(add);
+      else if (Array.isArray(value.nodes)) value.nodes.forEach(add);
+      else {
+        for (const [key, item] of Object.entries(value)) {
+          if (/^\\d{6,}$/.test(key) && item !== false && item != null) out.add(key);
+          else if (item !== false && item != null) add(item);
+        }
       }
-    } else if (value != null) add(value);
+    }
   };
   for (const key of ["adminIDs", "admin_ids", "adminIds", "threadAdmins", "threadAdminIDs", "thread_admins", "admins"]) {
     if (Object.prototype.hasOwnProperty.call(info, key)) addField(info[key]);
@@ -24,7 +46,7 @@ function extractThreadAdminIds(info) {
   ];
   for (const person of people) {
     if (!person || typeof person !== "object") continue;
-    const role = String(person.role || person.type || person.participantRole || person.adminRole || "").toLowerCase();
+    const role = String(person.role || person.participantRole || person.adminRole || "").toLowerCase();
     if (person.isAdmin === true || person.is_admin === true || person.admin === true ||
         role === "admin" || role === "administrator" || role === "thread_admin") add(person);
   }
@@ -33,16 +55,19 @@ function extractThreadAdminIds(info) {
 
 function hasThreadAdminMetadata(info) {
   if (!info || typeof info !== "object") return false;
+  // An explicitly returned empty array is a valid empty roster. A null or
+  // missing field is not proof that the API returned the admin roster.
   const keys = ["adminIDs", "admin_ids", "adminIds", "threadAdmins", "threadAdminIDs", "thread_admins", "admins"];
-  if (keys.some(key => Object.prototype.hasOwnProperty.call(info, key))) return true;
+  if (keys.some(key => Array.isArray(info[key]) || (info[key] && typeof info[key] === "object"))) return true;
   const people = [
     ...(Array.isArray(info.userInfo) ? info.userInfo : []),
     ...(Array.isArray(info.participants) ? info.participants : []),
     ...(Array.isArray(info.members) ? info.members : [])
   ];
-  return people.some(person => person && typeof person === "object" &&
-    ["isAdmin", "is_admin", "admin", "role", "type", "participantRole", "adminRole"].some(key =>
-      Object.prototype.hasOwnProperty.call(person, key)));
+  return people.some(person => person && typeof person === "object" && (
+    person.isAdmin === true || person.is_admin === true || person.admin === true ||
+    ["admin", "administrator", "thread_admin"].includes(String(person.role || person.participantRole || person.adminRole || "").toLowerCase())
+  ));
 }
 
 function getThreadInfoSafe(api, threadID, timeoutMs = 6000) {
