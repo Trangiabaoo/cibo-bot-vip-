@@ -29,8 +29,8 @@ function renderMain(isOwner, prefix, db) {
   const lines = list.map(c => `[${c.id}] ${c.name}`).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
   const fbLink = `https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr`;
-  const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n📱 Zalo/SĐT: 0943157274\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
-  return `CIBO BOT VIP • SUPREME\n${lines}\n──────────────\nChọn số để mở mục • 0: quay lại\nTìm lệnh: ${prefix}menu tim <từ khóa>\nPrefix: ${prefix}\n──────────────\n${footer}\n© CIBO BOT VIP`;
+  const footer = `👑 OWNER: Bảo Trần • UID: ${ownerUid}\\n☎️ 0943157274 • FB: ${fbLink}`;
+  return `╭━━━〔 ✦ CIBO BOT VIP ✦ 〕━━━╮\\n│       SUPREME COMMAND MENU       │\\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\\n${lines}\\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\\n│ ➤ Gửi số danh mục để mở lệnh\\n│ ➤ 0: quay lại • Prefix: ${prefix}\\n│ ➤ Tìm: ${prefix}menu tim <từ khóa>\\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\\n${footer}\\n╰━━━━━━〔 DARK LUXURY 〕━━━━━━╯`;
 }
 const COMMAND_GUIDES = {
   ping: "Kiểm tra bot có phản hồi và độ trễ.",
@@ -123,7 +123,7 @@ async function openMenu(ctx) {
     const found = list.find(c => c.id === num);
     return sendMenu(api, event, renderSub(found, prefix, db));
   }
-  return sendMenu(api, event, renderMain(isOwner, prefix, db), true, isOwner, prefix, db);
+  return sendMenu(api, event, renderMain(isOwner, prefix, db), false, isOwner, prefix, db);
 }
 async function handleMenuReply(api, event, isOwner, prefix, db) {
   const key = `${event.threadID}_${event.senderID}`;
@@ -140,7 +140,7 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
     text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
-  await sendMenu(api, event, text, choice === 0, isOwner, prefix, db);
+  await sendMenu(api, event, text, false, isOwner, prefix, db);
   return true;
 }
 async function updateCmd(ctx) {
