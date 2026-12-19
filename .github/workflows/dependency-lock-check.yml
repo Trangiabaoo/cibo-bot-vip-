@@ -1,0 +1,31 @@
+name: Dependency lockfile and audit check
+
+on:
+  pull_request:
+    branches: [main, feature/cibo-menu-and-group-hardening]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Generate lockfile without running lifecycle scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify clean reproducible install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check production dependency advisories
+        run: npm audit --omit=dev --audit-level=high
+      - name: Preserve generated lockfile for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cibo-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
