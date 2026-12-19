@@ -4,19 +4,12 @@ const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
 
 function idsFrom(value) {
-  const out = [];
-  const add = item => {
-    const id = String(item?.id || item?.userID || item?.userFbId || item?.uid || item || "").trim();
-    if (/^\d{6,}$/.test(id)) out.push(id);
-  };
-  if (Array.isArray(value)) value.forEach(add);
-  else if (value && typeof value === "object") {
-    for (const [key, item] of Object.entries(value)) {
-      if (/^\d{6,}$/.test(key)) add(key);
-      if (item !== false && item != null) add(item);
-    }
-  } else add(value);
-  return [...new Set(out)];
+  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
+  if (value && typeof value === "object") return Object.entries(value)
+    .filter(([, v]) => v !== false && v != null)
+    .map(([k, v]) => /^\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
+    .filter(x => /^\d+$/.test(x));
+  return [];
 }
 
 const nicknameAttempts = new Map();
@@ -89,10 +82,7 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
     else if (t.adminIDs && typeof t.adminIDs === "object") raw.push(...Object.keys(t.adminIDs));
     if (Array.isArray(t.admin_ids)) raw.push(...t.admin_ids);
     if (Array.isArray(t.threadAdmins)) raw.push(...t.threadAdmins);
-    const userRows = Array.isArray(t.userInfo) ? t.userInfo
-      : Object.entries(t.userInfo || {}).map(([id, user]) => ({ id, ...(user || {}) }));
-    const uAdmin = userRows.filter(u => u?.isAdmin || u?.admin || u?.type === "ADMIN")
-      .map(u => String(u.id || u.userID || u.userFbId || ""));
+    const uAdmin = (t.userInfo || []).filter(u => u?.isAdmin || u?.admin || u?.type === "ADMIN").map(u => String(u.id || u.userID));
     return [...new Set([...raw.map(a => String(a?.id || a?.userID || a)), ...uAdmin])].filter(x => x && x !== "undefined" && x !== "[object Object]");
   };
   const ti = await getInfoSafe(api, threadID);
@@ -171,23 +161,38 @@ async function handleMessage(api, event, modules) {
   if (isGroup && !text.startsWith(prefix) && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
-    const mentionSource = event.mentions || {};
-    const mentionValues = Array.isArray(mentionSource)
-      ? mentionSource.flatMap(x => [x?.id, x?.userID, x?.userFbId, x])
-      : Object.entries(mentionSource).flatMap(([key, value]) => [key, value?.id, value?.userID, value?.userFbId]);
+    const collectMentionIds = value => {
+      const out = [];
+      const add = item => {
+        const id = String(item?.id || item?.userID || item?.userFbId || item?.uid || item || "").trim();
+        if (/^\d{6,}$/.test(id)) out.push(id);
+      };
+      if (Array.isArray(value)) value.forEach(add);
+      else if (value && typeof value === "object") {
+        for (const [key, item] of Object.entries(value)) {
+          if (/^\d{6,}$/.test(key)) out.push(key);
+          if (item !== false && item != null) add(item);
+        }
+      } else add(value);
+      return out;
+    };
     const mentioned = [...new Set([
-      ...mentionValues,
-      ...idsFrom(event.mentionIDs),
-      ...idsFrom(event.mentionedIds),
-      ...idsFrom(event.mentioned_ids)
-    ].map(String).filter(uid => /^\d{6,}$/.test(uid)))];
+      ...collectMentionIds(event.mentions),
+      ...collectMentionIds(event.mentionIDs),
+      ...collectMentionIds(event.mentionedIds),
+      ...collectMentionIds(event.mentioned_ids)
+    ])];
     if (mentioned.length && mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
       const liveInfo = await getInfoSafe(api, threadID);
-      const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids), ...idsFrom(liveInfo?.threadAdmins)];
+      const liveAdmins = [...collectMentionIds(liveInfo?.adminIDs), ...collectMentionIds(liveInfo?.admin_ids), ...collectMentionIds(liveInfo?.threadAdmins)];
       const liveUsers = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
         : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
-      for (const u of liveUsers) if (u?.isAdmin || u?.admin || u?.type === "ADMIN") liveAdmins.push(String(u.id || u.userID || u.userFbId || ""));
-      for (const uid of liveAdmins.map(String).filter(x => /^\d{6,}$/.test(x))) qtvIds.add(uid);
+      for (const u of liveUsers) {
+        if (u?.isAdmin || u?.admin || u?.type === "ADMIN") {
+          liveAdmins.push(...collectMentionIds([u.id || u.userID || u.userFbId]));
+        }
+      }
+      for (const uid of liveAdmins) qtvIds.add(uid);
       if (liveAdmins.length) { group._fbAdmins = [...new Set(liveAdmins)]; group._fbAdminsTime = Date.now(); saveDB(); }
     }
     for (const uid of mentioned) {
