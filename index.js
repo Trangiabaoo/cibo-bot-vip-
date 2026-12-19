@@ -70,7 +70,13 @@ async function startBot() {
         });
 
         if (opts.proxy) api.setOptions({ proxy: opts.proxy });
-  setTimeout(() => { try { const { getDB, saveDB } = require("./core/database"); require("./core/changelog").broadcastDeploymentUpdate(api, getDB(), saveDB); } catch {} }, 15000);
+  setTimeout(() => {
+    try {
+      const { getDB, saveDB } = require("./core/database");
+      Promise.resolve(require("./core/changelog").broadcastDeploymentUpdate(api, getDB(), saveDB))
+        .catch(err => console.warn("[UPDATE] Startup broadcast failed:", err.message));
+    } catch (err) { console.warn("[UPDATE] Startup broadcast failed:", err.message); }
+  }, 15000);
         setInterval(() => {
             try {
                 const { getDB, saveDB } = require("./core/database");
