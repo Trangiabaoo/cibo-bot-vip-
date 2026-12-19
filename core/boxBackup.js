@@ -50,7 +50,7 @@ function digestPayload(payload) {
 
 function createBoxBackup(threadID, group) {
   const id = String(threadID || "");
-  if (!/^\\d{5,30}$/.test(id) || !group || typeof group !== "object" || Array.isArray(group) || !isSafeJsonTree(group)) {
+  if (!/^\d{5,30}$/.test(id) || !group || typeof group !== "object" || Array.isArray(group) || !isSafeJsonTree(group)) {
     throw new Error("Box không hợp lệ hoặc dữ liệu vượt giới hạn an toàn.");
   }
   const snapshot = cloneJson(group);
@@ -62,7 +62,7 @@ function createBoxBackup(threadID, group) {
 // SHA-256 here detects accidental corruption; it is not a signature or proof of origin.
 function validateBoxBackup(backup, expectedThreadID) {
   const id = String(expectedThreadID || "");
-  if (!/^\\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
+  if (!/^\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
   if (!backup || typeof backup !== "object" || Array.isArray(backup) || !isSafeJsonTree(backup)) {
     return { valid: false, reason: "invalid_envelope_or_unsafe_structure" };
   }
