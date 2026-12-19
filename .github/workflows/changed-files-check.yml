@@ -18,6 +18,7 @@ jobs:
           node --check modules/shortcut.js
           node --check core/handler.js
           node --check core/database.js
+          node --check core/userScope.js
           node --check modules/economy.js
           node --check modules/tutien.js
           node --check modules/game.js
