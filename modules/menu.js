@@ -26,33 +26,40 @@ function getList(isOwner) {
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
   const latest = loadAutoUpdates(db)[0];
+  const names = {
+    1: "CORE SYSTEM",
+    2: "CULTIVATION WORLD",
+    3: "ECONOMY & PROFILE",
+    4: "MEMBER INTELLIGENCE",
+    5: "GROUP MANAGEMENT",
+    6: "SECURITY CENTER",
+    7: "OWNER & MODERATOR",
+    8: "AUTOMATION & SHORTCUT",
+    9: "VIP DESIGN STUDIO",
+    10: "AI ASSISTANT",
+    11: "BOT ADMINISTRATION"
+  };
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    if (cat.isUpdate) return `║ ✧ ${id}  UPDATE CENTER  •  ${latest?.ver || "LATEST"}`;
-    if (cat.id === 12) return `║ ♛ ${id}  RENTAL CONTROL  [OWNER ONLY]`;
-    const names = {
-      1: "CORE SYSTEM", 2: "CULTIVATION WORLD", 3: "ECONOMY & PROFILE",
-      4: "MEMBER ACTIVITY", 5: "GROUP MANAGEMENT", 6: "SECURITY CENTER",
-      7: "OWNER & MODERATOR", 8: "AUTOMATION & SHORTCUT",
-      9: "VIP DESIGN STUDIO", 10: "AI ASSISTANT", 11: "BOT ADMINISTRATION"
-    };
-    return `║ ✦ ${id}  ${names[cat.id] || cat.name}`;
-  }).join("\n");
+    if (cat.isUpdate) return `│ ✧ ${id}  UPDATE CENTER  •  ${latest?.ver || "LATEST"}`;
+    if (cat.id === 12) return `│ ♛ ${id}  RENTAL CONTROL  [OWNER ONLY]`;
+    return `│ ✦ ${id}  ${names[cat.id] || cat.name}`;
+  }).join("\\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return `╔═══════════ ✦ CIBO BOT VIP ✦ ═══════════╗
-║          PEAK SUPREME • MESSENGER       ║
-╠════════════ COMMAND DIRECTORY ══════════╣
+  return `╭──────── ✦ CIBO BOT VIP ✦ ────────╮
+│          PEAK SUPREME EDITION
+├────────── COMMAND DIRECTORY ────────
 ${rows}
-╠════════════════ QUICK ACCESS ═══════════╣
-║ ➤ Gửi số danh mục để mở lệnh chi tiết
-║ ➤ 0: Quay lại trang chủ
-║ ➤ ${prefix}menu tim <từ khóa>: Tìm lệnh
-║ ➤ ${prefix}update: Xem bản cập nhật bằng ảnh
-╠════════════ OWNER CONTACT ══════════════╣
-║ 👑 BẢO TRẦN  •  UID: ${ownerUid}
-║ ☎ 0943157274
-║ FB: facebook.com/share/1LFQh4kQmx
-╚════════ RENTAL • PARTNERSHIP • SUPPORT ═╝`;
+├────────── QUICK NAVIGATION ─────────
+│ Gửi số danh mục để xem lệnh chi tiết
+│ 0  •  Quay lại trang chủ
+│ ${prefix}menu tim <từ khóa>  •  Tìm lệnh
+│ ${prefix}update  •  Xem bản cập nhật
+├────────── OWNER CONTACT ────────────
+│ ♛ BẢO TRẦN  •  UID: ${ownerUid}
+│ ☎ 0943157274
+│ FB: facebook.com/share/1LFQh4kQmx
+╰────── RENTAL • PARTNERSHIP • SUPPORT ─╯`;
 }
 
 const COMMAND_GUIDES = {
