@@ -220,7 +220,7 @@ async function handleEvent({ api, event, args, prefix, group, isStaff, db }) {
     if (!isStaff) return api.sendSafe("⛔ Chỉ Owner/QTV của box này được thiết lập phần thưởng.", threadID, messageID);
     if (!open) return api.sendSafe("⚠️ Cần có sự kiện đang mở để thiết lập giải.", threadID, messageID);
     const raw = String(event.body || "").trim().slice(String(prefix || "!").length).trim();
-    const payload = raw.replace(/^event\\s+(?:setthuong|giaithuong|prize|setprize)\\s+/i, "");
+    const payload = raw.replace(/^event\s+(?:setthuong|giaithuong|prize|setprize)\s+/i, "");
     const parts = payload.split("|").map(value => value.trim());
     if (!open.prizes) open.prizes = { top1: open.reward || "Chưa thiết lập", top2: "Chưa thiết lập", top3: "Chưa thiết lập" };
     if (parts.length === 2 && /^(top)?[123]$/i.test(parts[0]) && parts[1]) {
@@ -233,17 +233,17 @@ async function handleEvent({ api, event, args, prefix, group, isStaff, db }) {
       open.prizes.top3 = clean(parts[5], 120);
     } else {
       return api.sendSafe(
-        "🏆 THIẾT LẬP GIẢI THƯỞNG\\n" +
-        "Từng giải: " + prefix + "event setthuong top1 | <giải nhất>\\n" +
-        "Đủ 3 giải: " + prefix + "event setthuong top1 | <giải nhất> | top2 | <giải nhì> | top3 | <giải ba>\\n" +
+        "🏆 THIẾT LẬP GIẢI THƯỞNG\n" +
+        "Từng giải: " + prefix + "event setthuong top1 | <giải nhất>\n" +
+        "Đủ 3 giải: " + prefix + "event setthuong top1 | <giải nhất> | top2 | <giải nhì> | top3 | <giải ba>\n" +
         "Ví dụ: " + prefix + "event setthuong top1 | 1.000 xu + danh hiệu | top2 | 500 xu | top3 | 200 xu",
         threadID, messageID
       );
     }
     saveDB();
     await api.sendSafe(
-      "✅ Đã cập nhật phần thưởng riêng cho box này:\\n🥇 TOP 1: " + open.prizes.top1 +
-      "\\n🥈 TOP 2: " + open.prizes.top2 + "\\n🥉 TOP 3: " + open.prizes.top3,
+      "✅ Đã cập nhật phần thưởng riêng cho box này:\n🥇 TOP 1: " + open.prizes.top1 +
+      "\n🥈 TOP 2: " + open.prizes.top2 + "\n🥉 TOP 3: " + open.prizes.top3,
       threadID, messageID
     );
     try { await sendPoster(api, open, group, threadID, messageID, prefix); } catch (_) {}
