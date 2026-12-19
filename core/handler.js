@@ -150,7 +150,7 @@ async function handleMessage(api, event, modules) {
     if ((sec.antivideo || anti.video) && atts.some(a => a.type === "video")) return api.sendSafe("⚠️ Nhóm đang cấm gửi Video!", threadID, event.messageID);
   }
 
-  const text = (body || "").trim();
+  const text = String(event.body ?? body ?? "").trim();
   if (modules.shortcut?.handleShortcutReply && await modules.shortcut.handleShortcutReply({ api, event, group, db })) return;
   if (modules.menu?.handleMenuReply && event.body && /^[0-9]{1,2}$/.test(event.body.trim())) {
     const p = group.prefix || db.config?.prefix || "!";
@@ -162,15 +162,21 @@ async function handleMessage(api, event, modules) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
     const mentionSource = event.mentions || {};
+    const mentionValues = Array.isArray(mentionSource)
+      ? mentionSource.flatMap(x => [x?.id, x?.userID, x?.userFbId, x])
+      : Object.entries(mentionSource).flatMap(([key, value]) => [key, value?.id, value?.userID, value?.userFbId]);
     const mentioned = [...new Set([
-      ...(Array.isArray(mentionSource) ? mentionSource.map(x => x?.id || x?.userID || x) : Object.keys(mentionSource)),
-      ...(Array.isArray(event.mentionIDs) ? event.mentionIDs : []),
-      ...(Array.isArray(event.mentionedIds) ? event.mentionedIds : [])
-    ].map(String).filter(uid => /^\\d+$/.test(uid)))];
+      ...mentionValues,
+      ...idsFrom(event.mentionIDs),
+      ...idsFrom(event.mentionedIds),
+      ...idsFrom(event.mentioned_ids)
+    ].map(String).filter(uid => /^\d{6,}$/.test(uid)))];
     if (mentioned.length && mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
       const liveInfo = await getInfoSafe(api, threadID);
-      const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids)];
-      for (const u of (liveInfo?.userInfo || [])) if (u?.isAdmin || u?.admin || u?.type === "ADMIN") liveAdmins.push(String(u.id || u.userID || ""));
+      const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids), ...idsFrom(liveInfo?.threadAdmins)];
+      const liveUsers = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
+        : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
+      for (const u of liveUsers) if (u?.isAdmin || u?.admin || u?.type === "ADMIN") liveAdmins.push(String(u.id || u.userID || u.userFbId || ""));
       for (const uid of liveAdmins.filter(x => /^\\d+$/.test(x))) qtvIds.add(uid);
       if (liveAdmins.length) { group._fbAdmins = [...new Set(liveAdmins)]; group._fbAdminsTime = Date.now(); saveDB(); }
     }
