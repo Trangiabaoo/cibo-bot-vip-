@@ -53,7 +53,12 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
 function collectMentionIds(event) {
-  return [...new Set([event?.mentions, event?.mentionIDs, event?.mentionedIds, event?.mentioned_ids, event?.taggedUsers].flatMap(idsFrom))];
+  const sources = [
+    event?.mentions, event?.mentionIDs, event?.mentionedIds, event?.mentioned_ids,
+    event?.taggedUsers, event?.message?.mentions, event?.data?.mentions,
+    event?.messageReply?.mentions, event?.mention, event?.taggedUserIDs
+  ];
+  return [...new Set(sources.flatMap(idsFrom))];
 }
 function trackShortcutMessage(threadID, messageID) {
   const id = String(messageID || "");
