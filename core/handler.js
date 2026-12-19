@@ -196,7 +196,7 @@ async function handleMessage(api, event, modules) {
     }
   }
 
-  const user = getUser(senderID);
+  const user = getUser(senderID, "Thành viên", threadID);
   if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
     api.getUserInfo(senderID, (e, u) => { if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); } });
   }
@@ -268,7 +268,7 @@ async function handleMessage(api, event, modules) {
     const q = a.join(" ").replace(/^@/, "").trim(); if (!q) return "";
     if (/^\d{6,}$/.test(q)) return q;
     const l = q.toLowerCase();
-    const u1 = Object.entries(db.users || {}).find(([, v]) => v?.name?.toLowerCase().includes(l));
+    const u1 = Object.entries(group.users || {}).find(([, v]) => v?.name?.toLowerCase().includes(l)) || Object.entries(db.users || {}).find(([, v]) => v?.name?.toLowerCase().includes(l));
     if (u1) return String(u1[0]);
     const ti = await getInfoSafe(api, threadID);
     const u2 = (ti?.userInfo || []).find(v => v?.name?.toLowerCase().includes(l));
