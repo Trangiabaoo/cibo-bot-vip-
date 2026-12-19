@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { createBoxBackup, validateBoxBackup, mergeRestoredGroup } = require("../core/boxBackup");
+const { createBoxBackup, validateBoxBackup, mergeRestoredGroup, isSafeJsonTree } = require("../core/boxBackup");
 
 const db = {
   groups: {
@@ -20,6 +20,20 @@ assert.strictEqual(validateBoxBackup(tampered, "123456789").reason, "checksum_mi
 
 const malformed = { ...backup, group: [] };
 assert.strictEqual(validateBoxBackup(malformed, "123456789").reason, "invalid_group");
+
+const prototypeKey = JSON.parse(JSON.stringify(backup));
+prototypeKey.group.users["111111"].__proto__ = { elevated: true };
+assert.strictEqual(validateBoxBackup(prototypeKey, "123456789").reason, "invalid_envelope_or_unsafe_structure");
+assert.strictEqual(Object.prototype.elevated, undefined);
+
+let deeplyNested = {};
+let cursor = deeplyNested;
+for (let i = 0; i < 55; i++) {
+  cursor.child = {};
+  cursor = cursor.child;
+}
+assert.strictEqual(isSafeJsonTree(deeplyNested), false);
+assert.throws(() => createBoxBackup("123456789", deeplyNested), /vượt giới hạn an toàn/);
 
 const live = {
   threadID: "123456789",
