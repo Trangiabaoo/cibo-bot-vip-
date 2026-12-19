@@ -112,7 +112,7 @@ async function sendPoster(api, event, group, threadID, messageID, prefix) {
         "🏆 Phần thưởng: " + event.reward + "\n" +
         "👉 Gõ " + prefix + "event thamgia để tham gia.",
       attachment: fs.createReadStream(file)
-    }, threadID, messageID);
+    }, threadID, messageID, true);
   } finally {
     try { if (fs.existsSync(file)) fs.unlinkSync(file); } catch (_) {}
   }
