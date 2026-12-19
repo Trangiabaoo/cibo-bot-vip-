@@ -1,5 +1,5 @@
 const assert = require("assert");
-const { createBoxBackup, validateBoxBackup } = require("../core/boxBackup");
+const { createBoxBackup, validateBoxBackup, mergeRestoredGroup } = require("../core/boxBackup");
 
 const db = {
   groups: {
@@ -20,4 +20,28 @@ assert.strictEqual(validateBoxBackup(tampered, "123456789").reason, "checksum_mi
 
 const malformed = { ...backup, group: [] };
 assert.strictEqual(validateBoxBackup(malformed, "123456789").reason, "invalid_group");
+
+const live = {
+  threadID: "123456789",
+  admins: ["777777"],
+  qtvList: { "888888": true },
+  sec: { banned: ["999999"], muted: [], rule: "Luật mới" },
+  botEnabled: false,
+  botTempUntil: 12345
+};
+const oldSnapshot = {
+  threadID: "123456789",
+  admins: ["111111"],
+  qtvList: { "222222": true },
+  sec: { banned: [], muted: [], rule: "Luật cũ" },
+  botEnabled: true,
+  users: { "111111": { balance: 50 } }
+};
+const merged = mergeRestoredGroup(live, oldSnapshot, "123456789");
+assert.deepStrictEqual(merged.admins, ["777777"]);
+assert.deepStrictEqual(merged.qtvList, { "888888": true });
+assert.deepStrictEqual(merged.sec, live.sec);
+assert.strictEqual(merged.botEnabled, false);
+assert.strictEqual(merged.botTempUntil, 12345);
+assert.strictEqual(merged.users["111111"].balance, 50);
 console.log("Per-box backup/restore tests passed.");
