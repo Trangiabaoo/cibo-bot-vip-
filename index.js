@@ -81,7 +81,7 @@ async function startBot() {
             if (lErr || !event || global.BOT_STATUS?.authRestricted) return;
             try {
                 if (event.type === "message" || event.type === "message_reply") {
-                    console.log("[MSG]", event.threadID, event.body);
+                    // Do not write private message contents or thread identifiers to deployment logs.
                     await handleMessage(api, event, modules);
                 } else if (event.type === "event") {
                     await handleEvent(api, event);
