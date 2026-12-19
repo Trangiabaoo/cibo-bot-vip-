@@ -11,13 +11,13 @@ const CATS = [
   { id: 4, name: "TƯƠNG TÁC & GIẢI TRÍ", cmds: ["!check", "!checkall", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck", "!xacnhan", "!huyreset", "!doanchu", "!hoidap", "!traloi", "!topdiem"] },
   { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add", "!kick", "!setname", "!setnick", "!members", "!boxinfo", "!boxid", "!id", "!qtvset", "!addqtv", "!delqtv", "!listqtv", "!ban", "!unban", "!mute", "!unmute", "!tagall"] },
   { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!antispam", "!security", "!rule", "!welcome", "!setwelcome", "!goodbye", "!setgoodbye"] },
-  { id: 7, name: "OWNER & QUẢN TRỊ", cmds: ["!owner", "!admin", "!bot on/off", "!botontv", "!unsend", "!shortcut", "!sc xem", "!sc xoa", "!setaction"] },
+  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!owner", "!admin", "!bot on/off", "!botontv", "!unsend", "!shortcut", "!sc xem", "!sc xoa", "!setaction"] },
   { id: 8, name: "TIỆN ÍCH & PHÍM TẮT", cmds: ["!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction"] },
   { id: 9, name: "THIẾT KẾ & ẢNH BOX", cmds: ["!design", "!ve", "!boximg ngang", "!boxmap ngang", "!taoanhbox ngang", "!taoanhbox doc", "!taoanhbox vuong"], note: "🖼️ Lệnh boximg, boxmap và taoanhbox dùng chung bộ dựng poster: lấy danh sách thành viên, phân tầng Owner/QTV và tải avatar từng UID. Có thể chọn hiệu ứng neon, hoangkim, galaxy, huyetma hoặc ngocbich." },
   { id: 10, name: "TRỢ LÝ AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
   { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv", "!prefix", "!unsend", "!admin list", "!admin add", "!admin remove"] }
 ];
-const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ OWNER)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
+const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
   const base = isOwner ? [...CATS, RENT_CAT] : [...CATS];
   base.push({ id: base.length + 1, name: "CẬP NHẬT MỚI", isUpdate: true, cmds: [] });
@@ -29,7 +29,7 @@ function renderMain(isOwner, prefix, db) {
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
     if (cat.isUpdate) return `│ ✧ ${id}  TRUNG TÂM CẬP NHẬT  •  ${latest?.ver || "MỚI NHẤT"}`;
-    if (cat.id === 12) return `│ ♛ ${id}  QUẢN LÝ THUÊ BOT  •  CHỈ OWNER`;
+    if (cat.id === 12) return `│ ♛ ${id}  QUẢN LÝ THUÊ BOT  •  CHỈ CHỦ BOT`;
     return `│ ◈ ${id}  ${cat.name}`;
   }).join("\\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
@@ -72,7 +72,7 @@ const COMMAND_GUIDES = {
   exp: "Xem kinh nghiệm tu luyện.",
   breakthrough: "Thử đột phá khi đủ điều kiện.",
   cultivation: "Mở thông tin hệ thống tu tiên.",
-  addtuvi: "Owner/QTV điều chỉnh dữ liệu tu tiên.",
+  addtuvi: "Chủ bot/QTV điều chỉnh dữ liệu tu tiên.",
   settuvi: "Thiết lập cảnh giới theo quyền được cấp.",
   canhgioitutien: "Xem danh sách cảnh giới.",
   canhgioi: "Xem cảnh giới hiện tại.",
@@ -104,7 +104,7 @@ const COMMAND_GUIDES = {
   checktuan: "Xem thống kê tuần.",
   checkthang: "Xem thống kê tháng.",
   profile: "Xem hồ sơ thành viên.",
-  resetcheck: "Owner/QTV tạo yêu cầu reset; cần xác nhận.",
+  resetcheck: "Chủ bot/QTV tạo yêu cầu đặt lại; cần xác nhận.",
   xacnhan: "Xác nhận thao tác reset đang chờ.",
   huyreset: "Hủy thao tác reset đang chờ.",
   doanchu: "Mở trò đoán chữ.",
