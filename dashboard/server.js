@@ -135,7 +135,7 @@ function startDashboard() {
     if (!validId(threadID) || !isRecord(db.groups?.[threadID])) {
       return res.status(404).json({ error: "Không tìm thấy box đích." });
     }
-    const { validateBoxBackup } = require("../core/boxBackup");
+    const { validateBoxBackup, mergeRestoredGroup } = require("../core/boxBackup");
     const checked = validateBoxBackup(req.body, threadID);
     if (!checked.valid) {
       recordDashboardAudit("box_restore", threadID, "rejected_" + checked.reason);
@@ -143,7 +143,7 @@ function startDashboard() {
       return res.status(400).json({ error: "Backup không hợp lệ: " + checked.reason });
     }
     // Replace only the requested box. All other group records remain untouched.
-    db.groups[threadID] = checked.group;
+    db.groups[threadID] = mergeRestoredGroup(db.groups[threadID], checked.group, threadID);
     recordDashboardAudit("box_restore", threadID, "success");
     saveDB();
     return res.json({ ok: true, threadID, message: "Đã khôi phục riêng box; dữ liệu box khác không bị thay đổi." });
