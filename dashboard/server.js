@@ -1,7 +1,6 @@
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
-const { isIP } = require("net");
 const { getDB, saveDB } = require("../core/database");
 const { getAnalytics } = require("../core/boxInsights");
 
@@ -24,12 +23,9 @@ function startDashboard() {
   const AUTH_MAX_FAILURES = 10;
   const auth = (req, res, next) => {
     if (!PIN) return res.status(503).json({ error: "Dashboard chưa được cấu hình DASHBOARD_PIN." });
-    // Render sits behind Cloudflare/load balancers. Trust CF-Connecting-IP only
-    // when the Cloudflare trace header is also present; never trust arbitrary XFF.
-    const cfIP = String(req.get("cf-connecting-ip") || "").trim();
-    const hasCloudflareTrace = Boolean(req.get("cf-ray"));
-    const clientIP = hasCloudflareTrace && isIP(cfIP) ? cfIP : String(req.socket?.remoteAddress || "unknown");
-    const key = clientIP;
+    // Use the direct socket peer address. Forwarded-IP headers are client-controlled
+    // unless the complete trusted-proxy chain is explicitly configured and verified.
+    const key = String(req.socket?.remoteAddress || "unknown");
     const now = Date.now();
     const recent = (authFailures.get(key) || []).filter(at => now - at < AUTH_WINDOW_MS);
     if (authFailures.size > 5000) {
@@ -43,6 +39,10 @@ function startDashboard() {
     }
     if (!sameSecret(req.headers["x-pin"], PIN)) {
       recent.push(now);
+      if (!authFailures.has(key) && authFailures.size >= 5000) {
+        const oldestKey = authFailures.keys().next().value;
+        if (oldestKey !== undefined) authFailures.delete(oldestKey);
+      }
       authFailures.set(key, recent);
       return res.status(401).json({ error: "Sai mã PIN Owner!" });
     }
