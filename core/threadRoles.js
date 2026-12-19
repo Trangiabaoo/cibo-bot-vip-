@@ -30,8 +30,11 @@ function extractThreadAdminIds(info) {
       else if (Array.isArray(value.nodes)) value.nodes.forEach(add);
       else {
         for (const [key, item] of Object.entries(value)) {
-          if (item !== false && item != null) add(key);
-          else if (item !== false && item != null) add(item);
+          // UID-keyed maps are common; recurse into wrapper objects such as
+          // { admins: [{ id }] } instead of silently dropping nested IDs.
+          if (/^\\d{6,}$/.test(key) && item !== false && item != null) add(key);
+          if (item !== false && item != null && typeof item === "object") add(item);
+          else if (item !== false && item != null && !/^\\d{6,}$/.test(key)) add(item);
         }
       }
     }
