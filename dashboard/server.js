@@ -91,6 +91,34 @@ function startDashboard() {
     return res.json({ ok: true, rentalEnforcement: db.config.rentalEnforcement === true });
   });
 
+  // Per-box backup: export only one Messenger group's isolated data.
+  app.get("/api/admin/boxes/:id/backup", auth, (req, res) => {
+    const threadID = String(req.params.id || "");
+    if (!validId(threadID) || !isRecord(db.groups?.[threadID])) {
+      return res.status(404).json({ error: "Không tìm thấy box." });
+    }
+    const { createBoxBackup } = require("../core/boxBackup");
+    const backup = createBoxBackup(threadID, db.groups[threadID]);
+    res.set("Cache-Control", "no-store");
+    res.setHeader("Content-Disposition", 'attachment; filename="cibo_box_' + threadID + '_backup.json"');
+    return res.json(backup);
+  });
+
+  // Restore is deliberately scoped to one existing box; no whole-database replacement.
+  app.post("/api/admin/boxes/:id/restore", auth, (req, res) => {
+    const threadID = String(req.params.id || "");
+    if (!validId(threadID) || !isRecord(db.groups?.[threadID])) {
+      return res.status(404).json({ error: "Không tìm thấy box đích." });
+    }
+    const { validateBoxBackup } = require("../core/boxBackup");
+    const checked = validateBoxBackup(req.body, threadID);
+    if (!checked.valid) return res.status(400).json({ error: "Backup không hợp lệ: " + checked.reason });
+    // Replace only the requested box. All other group records remain untouched.
+    db.groups[threadID] = checked.group;
+    saveDB();
+    return res.json({ ok: true, threadID, message: "Đã khôi phục riêng box; dữ liệu box khác không bị thay đổi." });
+  });
+
   app.get("/api/admin/backup", auth, (req, res) => {
     res.set("Cache-Control", "no-store");
     res.setHeader("Content-Disposition", `attachment; filename="cibo_backup_${Date.now()}.json"`);
