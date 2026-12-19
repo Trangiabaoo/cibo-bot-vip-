@@ -93,7 +93,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
   const idOf = a => String(a?.id || a?.userID || a || "").trim();
   const admins = new Set([
     ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
-    ...idsOf(base.adminIDs), ...OWNER_IDS
+    ...idsOf(base.adminIDs), ...idsOf(base.admin_ids), ...idsOf(base.threadAdmins), ...OWNER_IDS
   ].map(idOf).filter(id => /^\d+$/.test(id)));
   const uMap = {};
   const infoRows = Array.isArray(base.userInfo) ? base.userInfo : (base.userInfo && typeof base.userInfo === "object" ? Object.entries(base.userInfo).map(([id, u]) => ({ id, ...(u || {}) })) : []);
