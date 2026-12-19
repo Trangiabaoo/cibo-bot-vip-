@@ -74,7 +74,11 @@ async function startBot() {
         setInterval(() => {
             try {
                 const { getDB, saveDB } = require("./core/database");
-                Promise.resolve(require("./core/changelog").broadcastRentUpdate(api, getDB(), saveDB, false)).catch(err => console.warn("[UPDATE] Retry failed:", err.message));
+                const changelog = require("./core/changelog");
+                const db = getDB();
+                Promise.resolve(changelog.broadcastDeploymentUpdate(api, db, saveDB))
+                    .then(() => changelog.broadcastRentUpdate(api, db, saveDB, false))
+                    .catch(err => console.warn("[UPDATE] Retry failed:", err.message));
             } catch (err) { console.warn("[UPDATE] Retry failed:", err.message); }
         }, 300000);
         setTimeout(() => { try { require("./core/rentReminder").checkRentReminders(api, false); } catch {} }, 25000);
