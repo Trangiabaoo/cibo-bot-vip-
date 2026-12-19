@@ -30,6 +30,10 @@ async function main() {
   const unavailable = await refreshThreadAdmins({ getThreadInfo: (threadID, callback) => callback(null, { threadID, adminIDs: null }) }, exact.threadID, unavailableGroup);
   assert.equal(unavailable.verified, false);
   assert.deepEqual(unavailable.ids, ["100000000000009"]);
+  assert.deepEqual(
+    extractThreadAdminIds({ admins: { members: [{ user: { id: "100000000000006" } }] } }),
+    ["100000000000006"]
+  );
   console.log("threadRoles tests: OK");
 }
 
