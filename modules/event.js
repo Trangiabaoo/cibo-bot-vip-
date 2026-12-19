@@ -90,15 +90,18 @@ async function buildPoster({ event, group, threadID }) {
   ctx.fillStyle = "#f3f1ec";
   ctx.font = "30px Sans";
   ctx.fillText("SỰ KIỆN: " + clean(event.type, 55), 90, 405);
-  ctx.fillStyle = "#f7d995";
-  ctx.font = "bold 27px Sans";
-  ctx.fillText("PHẦN THƯỞNG: " + clean(event.reward, 90), 90, 475);
+  const prizes = event.prizes || { top1: event.reward || "Chưa thiết lập", top2: "Chưa thiết lập", top3: "Chưa thiết lập" };
+  [["TOP 1 • GIẢI NHẤT", prizes.top1], ["TOP 2 • GIẢI NHÌ", prizes.top2], ["TOP 3 • GIẢI BA", prizes.top3]].forEach((item, index) => {
+    ctx.fillStyle = index === 0 ? "#f7d995" : "#f0e6d2";
+    ctx.font = "bold 23px Sans";
+    ctx.fillText(item[0] + ": " + clean(item[1] || "Chưa thiết lập", 70), 90, 455 + index * 58);
+  });
   ctx.fillStyle = "#e7e7e7";
-  ctx.font = "23px Sans";
-  ctx.fillText(clean(event.description, 120), 90, 540);
+  ctx.font = "21px Sans";
+  ctx.fillText(clean(event.description, 120), 90, 635);
   ctx.fillStyle = "#e8c77e";
-  ctx.font = "bold 21px Sans";
-  ctx.fillText("THAM GIA: !event thamgia   •   THỂ LỆ: !event xem", 90, 630);
+  ctx.font = "bold 20px Sans";
+  ctx.fillText("THAM GIA: !event thamgia   •   THỂ LỆ: !event xem", 90, 675);
   return canvas.toBuffer("image/png");
 }
 async function sendPoster(api, event, group, threadID, messageID, prefix) {
@@ -132,7 +135,9 @@ function renderEvent(ev, prefix) {
     "┃ " + ev.title,
     "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫",
     "┃ 🎭 Thể loại: " + ev.type,
-    "┃ 🏆 Phần thưởng: " + ev.reward,
+    "┃ 🥇 TOP 1: " + clean(ev.prizes?.top1 || ev.reward || "Chưa thiết lập", 100),
+    "┃ 🥈 TOP 2: " + clean(ev.prizes?.top2 || "Chưa thiết lập", 100),
+    "┃ 🥉 TOP 3: " + clean(ev.prizes?.top3 || "Chưa thiết lập", 100),
     "┃ 👥 Người tham gia: " + participantCount(ev),
     "┃ 📌 Trạng thái: " + (ev.status === "open" ? "ĐANG MỞ" : ev.status === "closed" ? "ĐÃ KẾT THÚC" : "ĐÃ HỦY"),
     "┃ 📝 " + ev.description,
@@ -190,6 +195,7 @@ async function handleEvent({ api, event, args, prefix, group, isStaff, db }) {
     const ev = {
       id: String(Date.now()) + "-" + String(threadID),
       title, type, reward, description,
+      prizes: { top1: reward, top2: "Chưa thiết lập", top3: "Chưa thiết lập" },
       status: "open",
       creatorId: String(senderID),
       creatorRole: "BOX_STAFF",
@@ -207,6 +213,40 @@ async function handleEvent({ api, event, args, prefix, group, isStaff, db }) {
     } catch (_) {
       await api.sendSafe(renderEvent(ev, prefix), threadID, messageID);
     }
+    return;
+  }
+
+  if (["setthuong", "giaithuong", "prize", "setprize"].includes(sub)) {
+    if (!isStaff) return api.sendSafe("⛔ Chỉ Owner/QTV của box này được thiết lập phần thưởng.", threadID, messageID);
+    if (!open) return api.sendSafe("⚠️ Cần có sự kiện đang mở để thiết lập giải.", threadID, messageID);
+    const raw = String(event.body || "").trim().slice(String(prefix || "!").length).trim();
+    const payload = raw.replace(/^event\\s+(?:setthuong|giaithuong|prize|setprize)\\s+/i, "");
+    const parts = payload.split("|").map(value => value.trim());
+    if (!open.prizes) open.prizes = { top1: open.reward || "Chưa thiết lập", top2: "Chưa thiết lập", top3: "Chưa thiết lập" };
+    if (parts.length === 2 && /^(top)?[123]$/i.test(parts[0]) && parts[1]) {
+      const rank = parts[0].toLowerCase().replace("top", "");
+      open.prizes["top" + rank] = clean(parts[1], 120);
+    } else if (parts.length === 6 && parts.every(Boolean) &&
+      /^(top)?1$/i.test(parts[0]) && /^(top)?2$/i.test(parts[2]) && /^(top)?3$/i.test(parts[4])) {
+      open.prizes.top1 = clean(parts[1], 120);
+      open.prizes.top2 = clean(parts[3], 120);
+      open.prizes.top3 = clean(parts[5], 120);
+    } else {
+      return api.sendSafe(
+        "🏆 THIẾT LẬP GIẢI THƯỞNG\\n" +
+        "Từng giải: " + prefix + "event setthuong top1 | <giải nhất>\\n" +
+        "Đủ 3 giải: " + prefix + "event setthuong top1 | <giải nhất> | top2 | <giải nhì> | top3 | <giải ba>\\n" +
+        "Ví dụ: " + prefix + "event setthuong top1 | 1.000 xu + danh hiệu | top2 | 500 xu | top3 | 200 xu",
+        threadID, messageID
+      );
+    }
+    saveDB();
+    await api.sendSafe(
+      "✅ Đã cập nhật phần thưởng riêng cho box này:\\n🥇 TOP 1: " + open.prizes.top1 +
+      "\\n🥈 TOP 2: " + open.prizes.top2 + "\\n🥉 TOP 3: " + open.prizes.top3,
+      threadID, messageID
+    );
+    try { await sendPoster(api, open, group, threadID, messageID, prefix); } catch (_) {}
     return;
   }
 
@@ -280,6 +320,7 @@ async function handleEvent({ api, event, args, prefix, group, isStaff, db }) {
     prefix + "event tao <tên> | <thể loại> | <phần thưởng> | <mô tả>\n" +
     prefix + "event thamgia\n" + prefix + "event nop <nội dung>\n" +
     prefix + "event xem | top | diem @tag <điểm>\n" +
+    prefix + "event setthuong top1 | <giải nhất> | top2 | <giải nhì> | top3 | <giải ba>\n" +
     prefix + "event ketthuc @tag | huy | lichsu\n" +
     "Chỉ Owner/QTV của box được tạo, chấm điểm và kết thúc. Thành viên tham gia miễn phí.",
     threadID, messageID
@@ -295,6 +336,7 @@ module.exports = {
     "!event thamgia",
     "!event nop <nội dung>",
     "!event xem",
+    "!event setthuong top1 | <giải nhất> | top2 | <giải nhì> | top3 | <giải ba>",
     "!event top",
     "!event diem @tag <điểm>",
     "!event ketthuc @tag",
