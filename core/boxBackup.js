@@ -1,0 +1,58 @@
+const crypto = require("crypto");
+
+const FORMAT = "cibo-box-backup";
+const VERSION = 1;
+
+function cloneJson(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function stableStringify(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + stableStringify(value[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+function digestPayload(payload) {
+  return crypto.createHash("sha256").update(stableStringify(payload), "utf8").digest("hex");
+}
+
+function createBoxBackup(threadID, group) {
+  const id = String(threadID || "");
+  if (!/^\\d{5,30}$/.test(id) || !group || typeof group !== "object" || Array.isArray(group)) {
+    throw new Error("Box không hợp lệ.");
+  }
+  const snapshot = cloneJson(group);
+  snapshot.threadID = id;
+  const payload = { format: FORMAT, version: VERSION, threadID: id, group: snapshot };
+  return { ...payload, createdAt: new Date().toISOString(), sha256: digestPayload(payload) };
+}
+
+function validateBoxBackup(backup, expectedThreadID) {
+  const id = String(expectedThreadID || "");
+  if (!/^\\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
+  if (!backup || typeof backup !== "object" || Array.isArray(backup)) return { valid: false, reason: "invalid_envelope" };
+  if (backup.format !== FORMAT || backup.version !== VERSION) return { valid: false, reason: "unsupported_format" };
+  if (String(backup.threadID || "") !== id) return { valid: false, reason: "box_id_mismatch" };
+  if (!backup.group || typeof backup.group !== "object" || Array.isArray(backup.group)) return { valid: false, reason: "invalid_group" };
+  if (backup.group.threadID && String(backup.group.threadID) !== id) return { valid: false, reason: "group_id_mismatch" };
+  if (backup.group.users !== undefined && (!backup.group.users || typeof backup.group.users !== "object" || Array.isArray(backup.group.users))) {
+    return { valid: false, reason: "invalid_users" };
+  }
+  const payload = { format: backup.format, version: backup.version, threadID: backup.threadID, group: backup.group };
+  const expected = digestPayload(payload);
+  const supplied = String(backup.sha256 || "");
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(supplied, "hex");
+  if (b.length !== a.length || !crypto.timingSafeEqual(a, b)) return { valid: false, reason: "checksum_mismatch" };
+  const group = cloneJson(backup.group);
+  group.threadID = id;
+  if (!group.users) group.users = {};
+  return { valid: true, group };
+}
+
+module.exports = { createBoxBackup, validateBoxBackup, digestPayload };
