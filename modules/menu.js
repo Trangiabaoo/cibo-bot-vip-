@@ -43,6 +43,7 @@ function renderMain(isOwner, prefix, db) {
     14: "SUPREME UPDATE LOG"
   };
   const lines = list.map(c => {
+    if (c.isUpdate) return `♛ ${String(c.id).padStart(2, "0")}  ›  SUPREME UPDATE LOG`;
     const label = labels[c.id] || c.name;
     if (c.id === 13) return `♛ 13  ›  ${label}\n       OWNER EXCLUSIVE`;
     return `✦ ${String(c.id).padStart(2, "0")}  ›  ${label}`;
