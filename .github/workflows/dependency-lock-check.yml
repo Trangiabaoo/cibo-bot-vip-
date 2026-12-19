@@ -29,6 +29,10 @@ jobs:
           exit 0
       - name: Verify clean install without lifecycle scripts
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Rebuild canvas only (skip the root Messenger postinstall)
+        run: npm rebuild canvas --no-audit --no-fund
+      - name: Smoke-test canvas rendering and CIBO image modules
+        run: node scripts/test-canvas-smoke.js
       - name: Save complete production audit report
         shell: bash
         run: |
