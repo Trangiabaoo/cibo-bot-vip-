@@ -1,5 +1,5 @@
 const { saveDB } = require("../core/database");
-const { checkIn, attendanceRanking, getAnalytics } = require("../core/boxInsights");
+const { checkIn, attendanceRanking, getAnalytics, verifyAuditChain } = require("../core/boxInsights");
 
 function formatDate(value) {
   return new Date(Number(value) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -52,6 +52,22 @@ async function audit({ api, event, args, group, isStaff }) {
   return api.sendSafe("🧾 NHẬT KÝ QUẢN TRỊ · BOX HIỆN TẠI\n━━━━━━━━━━━━━━━━━━\n" + lines.join("\n") + "\n━━━━━━━━━━━━━━━━━━\nChỉ lưu tên lệnh, UID, quyền và thời điểm; không lưu nội dung tin nhắn hay tham số.", event.threadID, event.messageID);
 }
 
+async function auditCheck({ api, event, group, isStaff }) {
+  if (!isStaff) return api.sendSafe("⛔ Kiểm tra nhật ký chỉ dành cho Owner, Admin Bot và QTV Box.", event.threadID, event.messageID);
+  const result = verifyAuditChain(group);
+  const status = result.valid ? "✅ HỢP LỆ" : "⚠️ PHÁT HIỆN BẤT THƯỜNG";
+  const detail = result.valid
+    ? "Các bản ghi được kiểm tra đều khớp chuỗi SHA-256."
+    : "Vị trí kiểm tra: " + result.checked + "\\nMã lý do: " + result.reason;
+  return api.sendSafe(
+    "🔐 KIỂM TRA TOÀN VẸN NHẬT KÝ\\n━━━━━━━━━━━━━━━━━━\\n" +
+    status + "\\nSố bản ghi kiểm tra: " + result.checked + "/" + result.entries +
+    "\\n" + detail +
+    "\\n━━━━━━━━━━━━━━━━━━\\nLưu ý: hash-chain giúp phát hiện sửa đổi thông thường; không thay thế kho log ngoài máy chủ hoặc cơ chế lưu trữ chỉ-ghi.",
+    event.threadID, event.messageID
+  );
+}
+
 async function boxStats({ api, event, group, isStaff }) {
   if (!isStaff) return api.sendSafe("⛔ Thống kê quản trị chỉ dành cho Owner, Admin Bot và QTV Box.", event.threadID, event.messageID);
   const data = getAnalytics(group);
@@ -98,11 +114,12 @@ module.exports = {
   name: "insights",
   title: "Điểm Danh, Nhật Ký & Thống Kê",
   description: "Điểm danh, xem nhật ký quản trị, thống kê box và tìm kiếm lệnh.",
-  usage: ["!diemdanh", "!topdiemdanh", "!audit [số]", "!boxstats", "!timlenh <từ khóa>"],
+  usage: ["!diemdanh", "!topdiemdanh", "!audit [số]", "!auditcheck", "!boxstats", "!timlenh <từ khóa>"],
   commands: {
     diemdanh: attendance,
     topdiemdanh: attendanceTop,
     audit,
+    auditcheck: auditCheck,
     boxstats: boxStats,
     timlenh: findCommand
   }
