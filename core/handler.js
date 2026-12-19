@@ -165,9 +165,37 @@ async function handleMessage(api, event, modules) {
   if (isGroup && !text.startsWith(prefix) && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
-    const mentioned = modules.shortcut?.collectMentionIds
+    let mentioned = modules.shortcut?.collectMentionIds
       ? modules.shortcut.collectMentionIds(event)
       : [...new Set(idsFrom(event.mentions))];
+
+    // Some Messenger event variants omit the structured mentions map but retain @name text.
+    // Resolve only a unique exact member name/nickname from this thread; never guess collisions.
+    if (!mentioned.length && /@/.test(text)) {
+      const liveInfo = await getInfoSafe(api, threadID);
+      const rows = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
+        : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
+      const names = new Map();
+      const normName = value => String(value || "").normalize("NFKD")
+        .replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+        .split(" ").filter(Boolean).join(" ");
+      for (const row of rows) {
+        const uid = String(row.id || row.userID || row.userFbId || "");
+        if (uid.length < 6 || !/^[0-9]+$/.test(uid)) continue;
+        for (const name of [row.name, row.fullName, liveInfo?.nicknames?.[uid], group?.nicknames?.[uid]]) {
+          const key = normName(name);
+          if (key) { const list = names.get(key) || []; list.push(uid); names.set(key, list); }
+        }
+      }
+      for (const raw of text.split("@").slice(1)) {
+        const fragment = normName(raw);
+        const matches = [...names.entries()].filter(([name]) => fragment === name || fragment.startsWith(name + " "));
+        const longest = Math.max(0, ...matches.map(([name]) => name.length));
+        const ids = [...new Set(matches.filter(([name]) => name.length === longest).flatMap(([, values]) => values))];
+        if (ids.length === 1) mentioned.push(ids[0]);
+      }
+      mentioned = [...new Set(mentioned)];
+    }
     if (mentioned.length && mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
       const liveInfo = await getInfoSafe(api, threadID);
       const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids), ...idsFrom(liveInfo?.threadAdmins)];
