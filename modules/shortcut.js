@@ -174,6 +174,10 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   const targetTag = idsFrom(mentions)[0] || Object.keys(mentions || {}).find(id => /^\d{6,}$/.test(String(id)));
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m);
   if (!group.qtvList) group.qtvList = {};
+  // Refresh the actual Messenger admin roster before authorizing a target QTV.
+  if (!["list", "ds", "danhsach", "danh-sach"].includes(sub)) {
+    await refreshThreadAdmins(api, t, group);
+  }
   if (["list", "ds", "danhsach", "danh-sach"].includes(sub)) {
     // Use the same verified per-thread Messenger admin resolver as command permissions.
     await refreshThreadAdmins(api, t, group);
