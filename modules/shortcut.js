@@ -54,8 +54,8 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
 }
 function normalizeName(value) {
   return String(value || "").normalize("NFKC").normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9\\s]/g, " ").replace(/\\s+/g, " ").trim();
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 function collectMentionIds(event, threadInfo, group) {
   // Prefer Messenger's actual mention metadata. Some ws3-fca event variants
@@ -75,7 +75,7 @@ function collectMentionIds(event, threadInfo, group) {
     const add = (id, name) => {
       id = String(id || "").trim(); name = String(name || "").trim();
       const normalized = normalizeName(name);
-      if (/^\\d{6,}$/.test(id) && normalized) {
+      if (/^\d{6,}$/.test(id) && normalized) {
         if (!candidates.has(normalized)) candidates.set(normalized, new Set());
         candidates.get(normalized).add(id);
       }
@@ -85,8 +85,8 @@ function collectMentionIds(event, threadInfo, group) {
     }
     for (const [id, name] of Object.entries(threadInfo.nicknames || {})) add(id, name);
     for (const [id, name] of Object.entries(group?.nicknames || {})) add(id, name);
-    const names = [...candidates.keys()].sort((a, b) => b.length - a.length);
-    for (const match of body.matchAll(/@([^\\n\\r]+)/g)) {
+    const names = [...candidates.keys()].sort((x, y) => y.length - x.length);
+    for (const match of body.matchAll(/@([^\n\r]+)/g)) {
       const tail = normalizeName(match[1]);
       for (const name of names) {
         if (tail !== name && !tail.startsWith(name + " ")) continue;
@@ -171,7 +171,7 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
       lines.push("• " + row.role + " — " + (row.data.name || await getName(api, group, row.uid)) + " — " + types);
     }
     lines.push("━━━━━━━━━━━━━━━━━━", "Dùng !sc xem để xem thử Shortcut cá nhân của bạn.");
-    return api.sendSafe(lines.join("\\n"), t, m);
+    return api.sendSafe(lines.join("\n"), t, m);
   }
   const targetUid = String((isBotAdmin && targetTag) ? targetTag : senderID);
   const targetIsOwner = [...idsFrom(db.config?.owners), "100048899777855"].includes(targetUid);
