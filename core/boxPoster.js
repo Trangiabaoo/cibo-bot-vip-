@@ -68,7 +68,23 @@ async function downloadAvatar(thumbSrc, uid) {
   return null;
 }
 const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.keys(v) : []);
-const idsOf = v => { const a = Array.isArray(v) ? v.map(x => x?.id || x?.userID || x) : v && typeof v === "object" ? Object.entries(v).flatMap(([k,x]) => [/^\d+$/.test(k) ? k : "", x?.id || x?.userID || (typeof x === "string" && /^\d+$/.test(x) ? x : "")]) : []; return [...new Set(a.map(x => String(x || "").trim()).filter(x => /^\d+$/.test(x)))]; };
+const idsOf = value => {
+  const out = [];
+  const add = v => { const id = String(v ?? "").trim(); if (/^\d{6,}$/.test(id)) out.push(id); };
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (item && typeof item === "object") add(item.id || item.userID || item.userFbId || item.uid || item.participantID);
+      else add(item);
+    }
+  } else if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (/^\d{6,}$/.test(key)) add(key);
+      if (item && typeof item === "object") add(item.id || item.userID || item.userFbId || item.uid || item.participantID);
+      else if (typeof item === "string") add(item);
+    }
+  } else add(value);
+  return [...new Set(out)];
+};
 const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
 
 async function buildBoxData({ api, ti, threadID, group, botID }) {
@@ -87,7 +103,12 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
     uMap[id] = { name: u.name || u.fullName || u.firstName, thumb: t };
     if (t) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
-  const rawSet = new Set([...idsOf(base.participantIDs), ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}), ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
+  const rosterSources = [base.participantIDs, base.participants, base.members, base.userInfo,
+    base.nicknames, base.participantInfo, base.participantList, g.participantIDs,
+    g.participants, g.members, g.interact?.users, g.interact?.names];
+  const rosterIDs = rosterSources.flatMap(idsOf);
+  const rawSet = new Set([...rosterIDs, ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}),
+    ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
   if (botID) rawSet.delete(String(botID));
   rawSet.delete("");
   const rawIDs = [...rawSet];
