@@ -119,14 +119,9 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
     allIds = [...new Set([...allIds, ...extractAdmins(pti)])];
   }
   if (group && allIds.length > 0) {
+    // Cache current Messenger admins separately; do not persist temporary roles.
     group._fbAdmins = allIds;
     group._fbAdminsTime = Date.now();
-    if (!Array.isArray(group.admins)) group.admins = [];
-    let changed = false;
-    for (const id of allIds) {
-      if (!group.admins.map(String).includes(id)) { group.admins.push(id); changed = true; }
-    }
-    if (changed) saveDB();
   }
   return allIds.includes(sid) ? "QTV_BOX" : "MEMBER";
 }
@@ -172,13 +167,9 @@ async function handleMessage(api, event, modules) {
       const threadInfo = await getInfoSafe(api, threadID);
       const freshAdmins = extractThreadAdminIds(threadInfo);
       if (freshAdmins.length) {
+        // Live Messenger admin status must not become a permanent QTV grant.
         group._fbAdmins = freshAdmins;
         group._fbAdminsTime = Date.now();
-        if (!Array.isArray(group.admins)) group.admins = [];
-        for (const id of freshAdmins) {
-          if (!group.admins.map(String).includes(id)) group.admins.push(id);
-        }
-        saveDB();
       }
     }
 
