@@ -108,15 +108,16 @@ async function startBot() {
                     const db = getDB();
                     const trackedInMemory = global.SHORTCUT_MSGS instanceof Set && global.SHORTCUT_MSGS.has(messageID);
                     const trackedInDB = !!group.shortcutMessages?.[messageID];
-                    if (reaction !== "😡" || (!trackedInMemory && !trackedInDB) || !actorID) return;
+                    if ((!trackedInMemory && !trackedInDB) || !actorID) return;
                     const hasId = (value, uid) => {
                         if (Array.isArray(value)) return value.some(x => String(x?.id || x?.userID || x) === uid);
                         if (value && typeof value === "object") return Object.entries(value).some(([k, v]) => k === uid || String(v?.id || v?.userID || "") === uid);
                         return false;
                     };
                     const isOwner = hasId(db.config?.owners, actorID) || actorID === "100048899777855";
+                    const isBotAdmin = hasId(db.config?.admins, actorID);
                     const isQTV = hasId(group.qtvList, actorID) || hasId(group.admins, actorID) || hasId(group._fbAdmins, actorID);
-                    if (isOwner || isQTV) {
+                    if (isOwner || isBotAdmin || isQTV) {
                         api.unsendMessage(messageID, () => {
                             if (global.SHORTCUT_MSGS instanceof Set) global.SHORTCUT_MSGS.delete(messageID);
                             if (group.shortcutMessages) { delete group.shortcutMessages[messageID]; require("./core/database").saveDB(); }
