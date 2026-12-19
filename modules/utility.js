@@ -30,7 +30,7 @@ async function translateTxt({ api, event, args }) {
     const lang = (args[0] || "").toLowerCase(), txt = args.slice(1).join(" ");
     if (!lang || !txt) return api.sendSafe("⚠️ Dùng: !dich <vi/en/ja/ko/zh> <văn bản>", event.threadID, event.messageID);
     try {
-        const r = await axios.get(`https://googleapis.com{encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(txt)}`, { timeout: 10000 });
+        const r = await axios.get(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(txt)}`, { timeout: 10000 });
         return api.sendSafe(`🌐 DỊCH (${lang.toUpperCase()}):\n${r.data[0].map(i => i[0]).join("")}`, event.threadID, event.messageID);
     } catch (_) { return api.sendSafe("❌ Lỗi dịch thuật!", event.threadID, event.messageID); }
 }
@@ -57,7 +57,7 @@ async function wikiSearch({ api, event, args }) {
     const q = args.join(" ");
     if (!q) return api.sendSafe("⚠️ Nhập từ khóa cần tìm!", event.threadID, event.messageID);
     try {
-        const r = await axios.get(`https://wikipedia.org{encodeURIComponent(q)}`, { timeout: 10000 });
+        const r = await axios.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`, { timeout: 10000 });
         if (r.data?.extract) return api.sendSafe(`📚 ${r.data.title}:\n${r.data.extract}`, event.threadID, event.messageID);
     } catch (_) {}
     return api.sendSafe("❌ Không tìm thấy thông tin!", event.threadID, event.messageID);
@@ -92,7 +92,7 @@ module.exports.commands.random = ({ api, event, args }) => {
 module.exports.commands.weather = async ({ api, event, args }) => {
   const city = args.join(" ") || "Ho Chi Minh";
   try {
-    const res = await axios.get(`https://wttr.in{encodeURIComponent(city)}?format=j1`, { timeout: 10000 });
+    const res = await axios.get(`https://wttr.in/${encodeURIComponent(city)}?format=j1`, { timeout: 10000 });
     const cur = res.data?.current_condition?.[0];
     if (!cur) return api.sendSafe("❌ Không tìm thấy địa điểm này!", event.threadID, event.messageID);
     const desc = cur.lang_vi?.[0]?.value || cur.weatherDesc?.[0]?.value || "";
