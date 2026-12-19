@@ -30,25 +30,29 @@ function renderMain(isOwner, prefix, db) {
     const id = String(cat.id).padStart(2, "0");
     const label = cat.id === 12 && !isOwner ? "THUÊ BOT (CHỦ BOT)" : cat.name;
     const suffix = cat.isUpdate && latest?.ver ? "  ·  " + latest.ver : "";
-    return icons[cat.id] + "  " + id + "  " + label + suffix;
+    return "┃ " + icons[cat.id] + "  " + id + "  " + label + suffix;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return "✦ CIBO BOT VIP  /  PEAK SUPREME ✦\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "       [ " + commandCount + " LỆNH ]  ·  MESSENGER BOT\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+  return "╭━━━━━━━━━━ ✦ ━━━━━━━━━━╮\n" +
+    "       C I B O  B O T  V I P\n" +
+    "          P E A K  S U P R E M E\n" +
+    "     PRIVATE MESSENGER CONTROL\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  ◈  " + commandCount + " LỆNH  ·  " + list.length + " DANH MỤC\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
     rows + "\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "⌁ MENU      Gửi 01–13 để mở · 0 về đầu\n" +
-    "⌕ SEARCH    " + prefix + "menu tim <từ khóa>\n" +
-    "↻ UPDATE    " + prefix + "update xem\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "♛ OWNER  ·  BẢO TRẦN\n" +
-    "UID: " + ownerUid + "\n" +
-    "☎ 0943 157 274\n" +
-    "FB: facebook.com/share/1LFQh4kQmx\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "THUÊ BOT  ·  HỢP TÁC  ·  HỖ TRỢ";
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃ ⌕  MENU  ·  Gửi 01–13 để mở\n" +
+    "┃ ⌕  TÌM  ·  " + prefix + "menu tim <từ khóa>\n" +
+    "┃ ↻  UPDATE  ·  " + prefix + "update xem\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  ♛  OWNER  ·  BẢO TRẦN\n" +
+    "┃  UID: " + ownerUid + "\n" +
+    "┃  ☎  0943 157 274\n" +
+    "┃  FB: facebook.com/share/1LFQh4kQmx\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  THUÊ BOT  ·  HỢP TÁC  ·  HỖ TRỢ\n" +
+    "╰━━━━━━━━━━ ✦ PEAK SUPREME ✦ ━╯";
 }
 
 const COMMAND_GUIDES = {
@@ -168,31 +172,33 @@ function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
     const ups = loadAutoUpdates(db).map((u, i) =>
       "┃ ✧ " + String(i + 1).padStart(2, "0") + "  [" + (u.time || "Mới") + "] " + (u.title || u.feat || "Cập nhật hệ thống") + "\n" +
-      "┃    └─ Kiểm tra: " + String(u.test || "!menu").replace(/^!/, prefix)
+      "┃    ↳ Kiểm tra: " + String(u.test || "!menu").replace(/^!/, prefix)
     ).join("\n");
-    return "╭━━ ✦ CIBO BOT VIP • UPDATE CENTER ━━╮\n" +
-      "┃  NHẬT KÝ PHIÊN BẢN\n" +
-      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    return "╭━━━━━━ ✦ CIBO BOT VIP ✦ ━━━━━━╮\n" +
+      "┃          UPDATE CENTER\n" +
+      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
       (ups || "┃ Chưa có bản cập nhật mới.") + "\n" +
-      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
       "┃ Owner: " + prefix + "update add <tính năng> | <sửa lỗi> | <lệnh thử>\n" +
       "┃ Gửi 0 để quay lại trang chủ\n" +
-      "╰━━━━━━ PEAK SUPREME ━━━━━━╯";
+      "╰━━━━━━━━━━ PEAK SUPREME ━━━━━╯";
   }
   const cmds = cat.cmds.map((command, i) => {
     const root = command.replace(/^!/, "").split(/[ <]/)[0].toLowerCase();
     const hint = COMMAND_GUIDES[root];
-    return "┃ ✦ " + String(i + 1).padStart(2, "0") + "  " + command.replace(/^!/, prefix) + (hint ? "  •  " + hint : "");
+    const shown = command.replace(/^!/, prefix);
+    return "┃ " + String(i + 1).padStart(2, "0") + "  " + shown + (hint ? "\n┃     ↳ " + hint : "");
   }).join("\n");
-  const note = cat.note ? "\n┃ ✧ GHI CHÚ: " + cat.note.replace(/!([a-z])/gi, prefix + "$1") : "";
-  return "╭─ CIBO VIP  /  " + String(cat.id).padStart(2, "0") + " ───────╮\n" +
-    "│  " + cat.name + "\n" +
-    "├─────────────────────────────────┤\n" +
-    cmds.split("\n").map(line => "│ " + line).join("\n") + note.replace(/\n/g, "\n│ ") + "\n" +
-    "├─────────────────────────────────┤\n" +
-    "│  0  ·  Trang chủ\n" +
-    "│  " + prefix + "menu tim <từ khóa>\n" +
-    "╰─ PEAK SUPREME ──────────────────╯";
+  const note = cat.note ? "\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n┃ ✧ GHI CHÚ: " + cat.note.replace(/!([a-z])/gi, prefix + "$1") : "";
+  return "╭━━━━━━ ✦ CIBO BOT VIP ✦ ━━━━━━╮\n" +
+    "┃  DANH MỤC " + String(cat.id).padStart(2, "0") + "\n" +
+    "┃  " + cat.name + "\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    cmds + note + "\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  0  ·  Trang chủ\n" +
+    "┃  " + prefix + "menu tim <từ khóa>\n" +
+    "╰━━━━━━━━━━ PEAK SUPREME ━━━━━╯";
 }
 function makeMenuPoster(isOwner, prefix, db) {
   const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
