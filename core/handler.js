@@ -4,7 +4,7 @@ const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
 
 function idsFrom(value) {
-  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
+  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x?.userFbId || x?.uid || x?.taggedUserID || x || "").trim()).filter(x => /^\d+$/.test(x));
   if (value && typeof value === "object") return Object.entries(value)
     .filter(([, v]) => v !== false && v != null)
     .map(([k, v]) => /^\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
@@ -32,6 +32,23 @@ function ensureBotNickname(api, threadID) {
     if (ret && typeof ret.then === "function") ret.then(() => done()).catch(done);
   } catch (err) { done(err); }
 }
+function extractThreadAdminIds(info) {
+  if (!info) return [];
+  const out = [];
+  const add = value => {
+    const id = String(value?.id || value?.userID || value?.userFbId || value || "").trim();
+    if (/^\d{6,}$/.test(id)) out.push(id);
+  };
+  if (Array.isArray(info.adminIDs)) info.adminIDs.forEach(add);
+  else if (info.adminIDs && typeof info.adminIDs === "object") Object.keys(info.adminIDs).forEach(add);
+  if (Array.isArray(info.admin_ids)) info.admin_ids.forEach(add);
+  if (Array.isArray(info.threadAdmins)) info.threadAdmins.forEach(add);
+  for (const user of (info.userInfo || [])) {
+    if (user?.isAdmin || user?.admin || user?.type === "ADMIN") add(user);
+  }
+  return [...new Set(out)];
+}
+
 function loadModules() {
   const modules = {};
   const modDir = path.join(__dirname, "../modules");
@@ -135,16 +152,47 @@ async function handleMessage(api, event, modules) {
   const incomingText = String(event.body ?? body ?? "").trim();
   // A mention can arrive with an empty body; do not require visible text to run shortcuts.
   if (isGroup && !incomingText.startsWith(prefix) && modules.shortcut?.triggerTag) {
-    const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
-    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
     let mentioned = modules.shortcut.collectMentionIds
       ? modules.shortcut.collectMentionIds(event)
       : [...new Set(idsFrom(event.mentions))];
-    // Shortcut Tag must use Messenger's real mention metadata only.
-    // Never infer a target from visible @name text: that can trigger the wrong person's shortcut.
+
+    // Refresh the box's actual Messenger admins before classifying a tagged UID.
+    // Previously _fbAdmins was populated only later while checking the sender's role,
+    // so the first tag of a real Facebook admin could be ignored.
+    if (mentioned.length) {
+      const threadInfo = await getInfoSafe(api, threadID);
+      const freshAdmins = extractThreadAdminIds(threadInfo);
+      if (freshAdmins.length) {
+        group._fbAdmins = freshAdmins;
+        group._fbAdminsTime = Date.now();
+        if (!Array.isArray(group.admins)) group.admins = [];
+        for (const id of freshAdmins) {
+          if (!group.admins.map(String).includes(id)) group.admins.push(id);
+        }
+        saveDB();
+      }
+    }
+
+    const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
+    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
+    if (process.env.DEBUG_SHORTCUT_TAG === "1") {
+      console.log("[SHORTCUT TAG]", JSON.stringify({
+        threadID: String(threadID),
+        hasMentionMetadata: !!event.mentions,
+        mentionFieldType: Array.isArray(event.mentions) ? "array" : typeof event.mentions,
+        mentionedUIDs: mentioned,
+        recognizedOwnerOrQTV: mentioned.filter(uid => ownerIds.has(uid) || qtvIds.has(uid))
+      }));
+    }
+    // Only use Messenger's actual mention UID metadata; never guess from visible @name text.
     for (const uid of [...new Set(mentioned)]) {
       const isOwnerTag = ownerIds.has(uid);
-      if (isOwnerTag || qtvIds.has(uid)) await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
+      if (isOwnerTag || qtvIds.has(uid)) {
+        const sent = await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
+        if (process.env.DEBUG_SHORTCUT_TAG === "1") {
+          console.log("[SHORTCUT TAG RESULT]", uid, sent ? "sent" : "no-shortcut-or-send-failed");
+        }
+      }
     }
   }
 
