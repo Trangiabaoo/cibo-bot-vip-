@@ -49,7 +49,7 @@ function renderMain(isOwner, prefix, db) {
     return `✦ ${String(c.id).padStart(2, "0")}  ›  ${label}`;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  const ownerContact = `♛ OWNER: Bảo Trần • UID: ${ownerUid}\n☎️ 0943157274 • FB: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr`;
+  const ownerContact = `╭────── ♛ OWNER CONTACT ♛ ──────╮\n👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n☎️ PHONE: 0943157274\n🔗 FACEBOOK: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr\n╰────── CONTACT FOR RENTAL ──────╯`;
   return `╔══════════════════════════╗
 ║       ♛ C I B O ♛        ║
 ║       B O T  V I P       ║
