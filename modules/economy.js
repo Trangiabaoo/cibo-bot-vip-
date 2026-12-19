@@ -80,8 +80,8 @@ async function handleBank({ api, event, args, user }) {
     return api.sendSafe(`🏦 Đã rút ${fmt(amt)} 💎 về ví!`, event.threadID, event.messageID);
 }
 
-async function topRich({ api, event, db }) {
-  const arr = Object.entries(db.users || {}).map(([id, u]) => ({ id, bal: Number(u.balance || 0), name: u.name })).sort((a, b) => b.bal - a.bal).slice(0, 10);
+async function topRich({ api, event, group }) {
+  const arr = Object.entries(group.users || {}).map(([id, u]) => ({ id, bal: Number(u.balance || 0), name: u.name })).sort((a, b) => b.bal - a.bal).slice(0, 10);
   const lines = [];
   for (let i = 0; i < arr.length; i++) {
     const x = arr[i];
@@ -105,7 +105,7 @@ async function setBalAdmin({ api, event, args, isBotAdmin }) {
     if (!isBotAdmin) return api.sendSafe("⛔ Chỉ Owner/Admin Bot!", event.threadID, event.messageID);
     const m = Object.keys(event.mentions || {}), amt = parseInt(args.find(a => /^\d+$/.test(a)), 10);
     if (!m.length || isNaN(amt)) return api.sendSafe("⚠️ Dùng: !setbal @tag <số tiền>", event.threadID, event.messageID);
-    const t = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""));
+    const t = getUser(m[0], (event.mentions[m[0]] || "Thành viên").replace(/^@/, ""), event.threadID);
     t.balance = amt; saveDB();
     return api.sendSafe(`✅ Đã đặt số dư của ${t.name} thành ${fmt(amt)} 💎!`, event.threadID, event.messageID);
 }
