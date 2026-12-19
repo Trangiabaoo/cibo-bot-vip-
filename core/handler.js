@@ -176,8 +176,9 @@ async function handleMessage(api, event, modules) {
       const rows = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
         : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
       const names = new Map();
-      const normName = value => String(value || "").normalize("NFKC").normalize("NFD")
-        .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+      const normName = value => String(value || "").normalize("NFKD")
+        .replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+        .split(" ").filter(Boolean).join(" ");
       for (const row of rows) {
         const uid = String(row.id || row.userID || row.userFbId || "");
         if (!/^\\d{6,}$/.test(uid)) continue;
