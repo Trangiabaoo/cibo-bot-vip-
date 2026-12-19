@@ -278,9 +278,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function getCachedAvatar(member) {
   const cacheKey = member.id + "|" + member.thumb;
   const old = AVATAR_CACHE.get(cacheKey);
-  if (old && Date.now() - old.ts < AVATAR_CACHE_TTL) return old.image;
+  if (old && Date.now() - old.ts < AVATAR_CACHE_TTL && old.image) return old.image;
   const image = await downloadAvatar(member.thumb, member.id);
-  AVATAR_CACHE.set(cacheKey, { ts: Date.now(), image });
+  // Cache only successful images. Failed downloads must be eligible for refresh/retry.
+  if (image) AVATAR_CACHE.set(cacheKey, { ts: Date.now(), image });
   if (AVATAR_CACHE.size > 2000) {
     const cutoff = Date.now() - AVATAR_CACHE_TTL;
     for (const [key, value] of AVATAR_CACHE) if (value.ts < cutoff) AVATAR_CACHE.delete(key);
@@ -291,12 +292,51 @@ async function getCachedAvatar(member) {
 
 async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang", themeKey = "neon" }) {
   const th = THEMES[themeKey] || THEMES.neon;
-  // Always refresh the participant roster; cache only avatar downloads to keep box membership current.
+  // Refresh the current participant roster; avatar requests are limited to members
+  // whose first image download failed, avoiding unnecessary account/API activity.
   const { all, boxTitle } = await buildBoxData({ api, ti, threadID, group, botID });
+  if (!all.length) throw new Error("Không tìm thấy thành viên trong box.");
   const avMap = new Map();
   for (let i = 0; i < all.length; i += 6) {
-    await Promise.all(all.slice(i, i + 6).map(async m => avMap.set(m.id, await getCachedAvatar(m))));
+    await Promise.all(all.slice(i, i + 6).map(async m => {
+      const avatar = await getCachedAvatar(m);
+      if (avatar) avMap.set(m.id, avatar);
+    }));
     if (i + 6 < all.length) await sleep(300);
+  }
+
+  // Retry only missing avatars using the Messenger profile endpoint, in small batches.
+  const missing = all.filter(m => !avMap.has(m.id));
+  if (missing.length && api?.getUserInfo) {
+    for (let i = 0; i < missing.length; i += 10) {
+      const batch = missing.slice(i, i + 10);
+      try {
+        const info = await Promise.race([
+          new Promise(resolve => {
+            const ret = api.getUserInfo(batch.map(m => m.id), (err, data) => resolve(err ? {} : (data || {})));
+            if (ret && typeof ret.then === "function") ret.then(data => resolve(data || {})).catch(() => resolve({}));
+          }),
+          new Promise(resolve => setTimeout(() => resolve({}), 6000))
+        ]);
+        for (const member of batch) {
+          const profile = info?.[member.id] || {};
+          const fresh = [profile.thumbSrc, profile.profilePicture, profile.imageSrc, profile.avatar, profile.thumb, profile.uri]
+            .find(url => typeof url === "string" && /^https?:\\/\\//.test(url));
+          if (fresh) member.thumb = fresh;
+          const avatar = await downloadAvatar(member.thumb, member.id);
+          if (avatar) {
+            avMap.set(member.id, avatar);
+            AVATAR_CACHE.set(member.id + "|" + member.thumb, { ts: Date.now(), image: avatar });
+          }
+        }
+      } catch (_) {}
+      if (i + 10 < missing.length) await sleep(800);
+    }
+  }
+
+  const stillMissing = all.filter(m => !avMap.has(m.id));
+  if (stillMissing.length) {
+    throw new Error(`Tải được ${all.length - stillMissing.length}/${all.length} avatar; còn ${stillMissing.length} avatar không truy cập được. Không xuất ảnh thiếu thành viên.`);
   }
   return mode === "doc" ? renderVertical(boxTitle, all, avMap, th) : mode === "vuong" ? renderSquare(boxTitle, all, avMap, th) : renderHorizontal(boxTitle, all, avMap, th);
 }
