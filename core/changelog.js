@@ -138,43 +138,52 @@ function addNewUpdate(db, saveDB, { feat, fix, test }) {
 async function broadcastRentUpdate(api, db, saveDB, force = false) {
   const list = readUps(), top = list[0];
   if (!top || (!force && (top.sent === true || !top.id || db.config?.lastBroadcastId === top.id))) return 0;
-  const rentalIds = Object.keys(db.rentals || {}).filter(id => Number(db.rentals[id]?.expireAt || 0) > Date.now());
-  const ids = [...new Set(rentalIds)];
-  if (typeof api.getThreadList === "function") {
-    try {
-      const rows = await new Promise(resolve => {
-        let settled = false;
-        const done = value => { if (!settled) { settled = true; resolve(value || []); } };
-        const ret = api.getThreadList(100, null, [], (err, list) => done(err ? [] : list));
-        if (ret && typeof ret.then === "function") ret.then(done).catch(() => done([]));
-        setTimeout(() => done([]), 6000);
-      });
-      for (const row of rows) {
-        const count = Array.isArray(row.participantIDs) ? row.participantIDs.length : Number(row.participantCount || 0);
-        if (row.isGroup === true || row.threadType === "GROUP" || count > 2) {
-          const tid = String(row.threadID || row.threadId || "");
-          if (/^\d+$/.test(tid) && !ids.includes(tid)) ids.push(tid);
-        }
-      }
-    } catch {}
+
+  // Chỉ gửi tới các box có hợp đồng thuê còn hiệu lực; tuyệt đối không quét toàn bộ nhóm trong tài khoản.
+  const now = Date.now();
+  const ids = [...new Set(Object.entries(db.rentals || {})
+    .filter(([, rental]) => {
+      const exp = Number(rental?.expireAt || 0);
+      return exp > now || exp > 8640000000000000;
+    })
+    .map(([threadID]) => String(threadID))
+    .filter(id => /^\\d+$/.test(id)))];
+
+  if (!ids.length) {
+    top.sent = true;
+    top.sentTo = [];
+    saveUps(list);
+    if (!db.config) db.config = {};
+    db.config.lastBroadcastId = top.id;
+    saveDB();
+    return 0;
   }
-  if (!ids.length) return 0;
+
   const p = db.config?.prefix || "!", img = await renderUpdatePoster(top, db, api).catch(() => null);
-  const body = `👑 CẬP NHẬT CIBO BOT VIP (${top.ver})\n✨ Mới: ${top.feat || top.title}\n🛠️ Fix: ${top.fix}\n👉 Thử: ${(top.test || "!menu").replace(/^!/, p)}`;
+  const body = `👑 CIBO BOT VIP • THÔNG BÁO CẬP NHẬT (${top.ver})
+✨ Tính năng mới: ${top.feat || top.title}
+🛠️ Sửa lỗi: ${top.fix || "Tối ưu hệ thống"}
+👉 Lệnh kiểm tra: ${(top.test || "!menu").replace(/^!/, p)}`;
   top.sentTo = Array.isArray(top.sentTo) ? top.sentTo : [];
   let sent = 0;
   for (const tid of ids) {
-    if (top.sentTo.includes(String(tid))) continue;
+    if (top.sentTo.includes(tid)) continue;
     try {
       const info = await api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, tid, null);
-      if (info?.messageID) { top.sentTo.push(String(tid)); sent++; saveUps(list); }
+      if (info?.messageID) {
+        top.sentTo.push(tid);
+        sent++;
+        saveUps(list);
+      }
     } catch {}
-    await new Promise(r => setTimeout(r, 1200));
+    await new Promise(resolve => setTimeout(resolve, 1200));
   }
-  if (ids.every(id => top.sentTo.includes(String(id)))) {
-    top.sent = true; saveUps(list);
+  if (ids.every(id => top.sentTo.includes(id))) {
+    top.sent = true;
+    saveUps(list);
     if (!db.config) db.config = {};
-    db.config.lastBroadcastId = top.id; saveDB();
+    db.config.lastBroadcastId = top.id;
+    saveDB();
   }
   return sent;
 }
@@ -187,18 +196,28 @@ async function broadcastDeploymentUpdate(api, db, saveDB) {
     const entry = {
       id, ver: "DEPLOY-" + commit.slice(0, 7),
       time: new Date().toLocaleDateString("vi-VN"),
-      title: "CIBO BOT VIP • SUPREME STABILITY UPDATE",
-      feat: "Menu Messenger được thiết kế lại gọn và phân mục rõ ràng; nhận diện tag Owner/QTV được sửa; poster box tổng hợp roster thành viên, QTV và avatar từ nhiều nguồn dữ liệu.",
-      fix: "Sửa bộ lọc UID mention; mở rộng đọc participantIDs, participants, members, userInfo và danh sách tương tác; thẻ ảnh cập nhật mô tả rõ các thay đổi.",
+      title: "CIBO BOT VIP • BẢN CẬP NHẬT HỆ THỐNG",
+      feat: "Cải tiến giao diện menu tiếng Việt, sắp xếp danh mục và hướng dẫn sử dụng rõ ràng hơn.",
+      fix: "Khôi phục thông báo cập nhật tự động, chỉ gửi đến các nhóm có hợp đồng thuê còn hiệu lực và tránh gửi trùng.",
       test: "!menu", sent: false, sentTo: []
     };
     list = [entry, ...list].slice(0, 15);
     saveUps(list);
   }
   if (!db.config) db.config = {};
-  db.config.lastNotifiedDeploy = commit;
+  db.config.updates = [list[0]];
   saveDB();
-  return 0;
+  const sent = await broadcastRentUpdate(api, db, saveDB, false);
+  const activeIds = Object.entries(db.rentals || {}).filter(([, rental]) => {
+    const exp = Number(rental?.expireAt || 0);
+    return exp > Date.now() || exp > 8640000000000000;
+  }).map(([threadID]) => String(threadID)).filter(id => /^\\d+$/.test(id));
+  const current = readUps()[0];
+  if (!activeIds.length || (current?.sentTo || []).length >= new Set(activeIds).size) {
+    db.config.lastNotifiedDeploy = commit;
+    saveDB();
+  }
+  return sent;
 }
 
 module.exports = { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, broadcastDeploymentUpdate, renderUpdatePoster };
