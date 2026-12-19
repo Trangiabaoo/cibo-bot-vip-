@@ -59,18 +59,26 @@ async function initDatabase() {
     }
 }
 
+let isSaving = false;
 setInterval(async () => {
-    if (!isDirty) return;
+    if (!isDirty || isSaving) return;
+    isSaving = true;
     isDirty = false;
+    const tempFile = DB_FILE + ".tmp";
     try {
-        fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+        const snapshot = JSON.stringify(db, null, 2);
+        fs.writeFileSync(tempFile, snapshot, "utf8");
+        fs.renameSync(tempFile, DB_FILE);
         if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
-            await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, db, {
+            await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, JSON.parse(snapshot), {
                 headers: { "Content-Type": "application/json", "X-Master-Key": process.env.JSONBIN_KEY }
             });
         }
     } catch (err) {
-        console.error("[DATABASE] Lỗi lưu tự động:", err.message);
+        isDirty = true;
+        console.error("[DATABASE] Lỗi lưu tự động; sẽ thử lại:", err.message);
+    } finally {
+        isSaving = false;
     }
 }, 5000);
 
