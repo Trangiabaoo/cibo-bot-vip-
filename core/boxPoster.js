@@ -88,34 +88,37 @@ const idsOf = value => {
 const cleanTxt = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E\u00C0-\u1EF9]/g, "").replace(/\s+/g, " ").trim();
 
 async function buildBoxData({ api, ti, threadID, group, botID }) {
-  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {}, OWNER_IDS = new Set([...(Array.isArray(db.config?.owners) ? db.config.owners.map(String) : Object.keys(db.config?.owners || {})), "100048899777855"]);
+  const db = getDB(), g = group || db.groups?.[threadID] || {}, base = ti || {};
+  const OWNER_IDS = new Set([...(Array.isArray(db.config?.owners) ? db.config.owners.map(String) : Object.keys(db.config?.owners || {})), "100048899777855"]);
   if (!db.users) db.users = {};
+
+  // The live roster returned for this exact thread is the only source of members.
+  // Global user caches and other boxes may enrich a matching UID, never add a UID.
+  const infoRows = Array.isArray(base.userInfo) ? base.userInfo
+    : (base.userInfo && typeof base.userInfo === "object"
+      ? Object.entries(base.userInfo).map(([id, u]) => ({ id, ...(u || {}) })) : []);
+  const rosterIDs = [...new Set([
+    ...idsOf(base.participantIDs), ...idsOf(base.participants), ...idsOf(base.members),
+    ...idsOf(base.userInfo), ...idsOf(base.participantInfo), ...idsOf(base.participantList)
+  ].map(String))].filter(id => /^\\d{6,}$/.test(id) && id !== String(botID || ""));
+  if (!rosterIDs.length) throw new Error("Roster của box hiện tại không có dữ liệu xác thực; từ chối ghép thành viên từ box khác.");
+
+  const rosterSet = new Set(rosterIDs);
   const idOf = a => String(a?.id || a?.userID || a || "").trim();
   const admins = new Set([
     ...toArr(g.qtvList), ...toArr(g.admins), ...toArr(g.adminIDs),
-    ...idsOf(base.adminIDs), ...idsOf(base.admin_ids), ...idsOf(base.threadAdmins), ...OWNER_IDS
-  ].map(idOf).filter(id => /^\d+$/.test(id)));
+    ...idsOf(base.adminIDs), ...idsOf(base.admin_ids), ...idsOf(base.threadAdmins)
+  ].map(idOf).filter(id => rosterSet.has(id)));
   const uMap = {};
-  const infoRows = Array.isArray(base.userInfo) ? base.userInfo : (base.userInfo && typeof base.userInfo === "object" ? Object.entries(base.userInfo).map(([id, u]) => ({ id, ...(u || {}) })) : []);
   for (const u of infoRows) {
-    if (u?.isAdmin || u?.admin || u?.type === "ADMIN") {
-      const adminId = String(u.id || u.userID || u.userFbId || "");
-      if (/^\d{6,}$/.test(adminId)) admins.add(adminId);
-    }
-    const id = String(u.id || u.userID || ""); if (!/^\d+$/.test(id)) continue;
-    const t = [u.thumbSrc, u.profilePicture, u.imageSrc, u.avatar, u.thumb, u.uri].find(x => typeof x === "string" && /^https?:\/\//.test(x)) || "";
+    const id = String(u.id || u.userID || u.userFbId || "");
+    if (!rosterSet.has(id)) continue;
+    if (u?.isAdmin || u?.admin || u?.type === "ADMIN") admins.add(id);
+    const t = [u.thumbSrc, u.profilePicture, u.imageSrc, u.avatar, u.thumb, u.uri].find(x => typeof x === "string" && /^https?:\\/\\//.test(x)) || "";
     uMap[id] = { name: u.name || u.fullName || u.firstName, thumb: t };
     if (t) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
-  const rosterSources = [base.participantIDs, base.participants, base.members, base.userInfo,
-    base.nicknames, base.participantInfo, base.participantList, g.participantIDs,
-    g.participants, g.members, g.interact?.users, g.interact?.names];
-  const rosterIDs = rosterSources.flatMap(idsOf);
-  const rawSet = new Set([...rosterIDs, ...Object.keys(uMap), ...Object.keys(g.interact?.users || {}),
-    ...Object.keys(g.members || {}), ...admins, ...OWNER_IDS].map(String));
-  if (botID) rawSet.delete(String(botID));
-  rawSet.delete("");
-  const rawIDs = [...rawSet];
+  const rawIDs = rosterIDs;
 
   // Refresh profile data for every participant with a missing/known-bad avatar URL.
   // Existing valid URLs are retained to avoid unnecessary Messenger API calls.
@@ -169,14 +172,14 @@ function renderHorizontal(boxTitle, all, avMap, th) {
   const owners = all.filter(m => m.isOwner);
   const admins = all.filter(m => !m.isOwner && m.isAdmin);
   const members = all.filter(m => !m.isOwner && !m.isAdmin);
-  const W = 2400, headerH = 295, ownerRows = Math.ceil(owners.length / 6), ownerH = owners.length ? 95 + ownerRows * 145 : 80;
+  const headerH = 295, ownerRows = Math.ceil(owners.length / 6), ownerH = owners.length ? 95 + ownerRows * 145 : 80;
   const adminCols = Math.min(Math.max(admins.length, 1), 8);
   const adminRows = admins.length ? Math.ceil(admins.length / adminCols) : 0;
   const adminH = admins.length ? (95 + adminRows * 225) : 0;
-  const memCols = members.length <= 36 ? 12 : (members.length <= 84 ? 14 : 16);
+  const memCols = Math.max(12, Math.ceil(Math.max(1, members.length) / 8));
   const memRows = members.length ? Math.ceil(members.length / memCols) : 1;
   const memRowH = 172, memH = 110 + memRows * memRowH + 40, footerH = 95;
-  const H = Math.max(1350, headerH + ownerH + adminH + memH + footerH);
+  const H = Math.max(1350, headerH + ownerH + adminH + memH + footerH);\n  // Keep the requested horizontal format horizontal even for large boxes.\n  const W = Math.max(2400, H + 240);
   const cv = createCanvas(W, H), ctx = cv.getContext("2d");
   const bg = ctx.createRadialGradient(W / 2, 240, 120, W / 2, H / 2, Math.max(W, H) * 0.85);
   bg.addColorStop(0, th.bg2); bg.addColorStop(1, th.bg1); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
