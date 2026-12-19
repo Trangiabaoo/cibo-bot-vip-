@@ -1,6 +1,6 @@
 const axios = require("axios");
 async function askAI(p) {
-  const r = await axios.get(`https://pollinations.ai{encodeURIComponent(p)}?model=openai`, { timeout: 25000 });
+  const r = await axios.get(`https://text.pollinations.ai/${encodeURIComponent(p)}?model=openai`, { timeout: 25000 });
   return typeof r.data === "string" ? r.data.trim() : JSON.stringify(r.data);
 }
 module.exports = {
