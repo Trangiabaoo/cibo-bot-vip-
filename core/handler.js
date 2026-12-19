@@ -181,7 +181,7 @@ async function handleMessage(api, event, modules) {
         .split(" ").filter(Boolean).join(" ");
       for (const row of rows) {
         const uid = String(row.id || row.userID || row.userFbId || "");
-        if (!/^\\d{6,}$/.test(uid)) continue;
+        if (uid.length < 6 || !/^[0-9]+$/.test(uid)) continue;
         for (const name of [row.name, row.fullName, liveInfo?.nicknames?.[uid], group?.nicknames?.[uid]]) {
           const key = normName(name);
           if (key) { const list = names.get(key) || []; list.push(uid); names.set(key, list); }
