@@ -56,9 +56,21 @@ function collectMentionIds(event) {
   const sources = [
     event?.mentions, event?.mentionIDs, event?.mentionedIds, event?.mentioned_ids,
     event?.taggedUsers, event?.message?.mentions, event?.data?.mentions,
-    event?.messageReply?.mentions, event?.mention, event?.taggedUserIDs
+    event?.messageReply?.mentions, event?.mention, event?.taggedUserIDs,
+    event?.messageMetadata?.mentions, event?.messageMetadata?.mentionedIds,
+    event?.data?.message?.mentions, event?.data?.messageMetadata?.mentions
   ];
-  return [...new Set(sources.flatMap(idsFrom))];
+  const found = [];
+  for (const source of sources) {
+    found.push(...idsFrom(source));
+    if (source && typeof source === "object" && !Array.isArray(source)) {
+      for (const nested of Object.values(source)) if (nested && typeof nested === "object") {
+        found.push(...idsFrom(nested.userIDs), ...idsFrom(nested.userIds),
+          ...idsFrom(nested.participants), ...idsFrom(nested.mentionedUsers));
+      }
+    }
+  }
+  return [...new Set(found)];
 }
 function trackShortcutMessage(threadID, messageID) {
   const id = String(messageID || "");

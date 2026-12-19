@@ -126,6 +126,56 @@ async function handleMessage(api, event, modules) {
     return api.sendSafe("⚠️ Tên “" + event.mentionAmbiguous.query + "” trùng nhiều thành viên. Hãy tag trực tiếp hoặc dùng UID để tránh nhầm người.\n" + choices, threadID, event.messageID);
   }
 
+  // Auto-reply tagged Owner/QTV before member anti-spam gates.
+  const incomingText = String(event.body ?? body ?? "").trim();
+  if (isGroup && incomingText && !incomingText.startsWith(prefix) && modules.shortcut?.triggerTag) {
+    const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
+    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
+    let mentioned = modules.shortcut.collectMentionIds
+      ? modules.shortcut.collectMentionIds(event)
+      : [...new Set(idsFrom(event.mentions))];
+    if (!mentioned.length && incomingText.includes("@")) {
+      const liveInfo = await getInfoSafe(api, threadID);
+      const rows = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
+        : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
+      const normName = value => String(value || "").normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+        .replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).join(" ");
+      const byName = new Map();
+      for (const row of rows) {
+        const uid = String(row.id || row.userID || row.userFbId || "");
+        if (!/^\d{6,}$/.test(uid)) continue;
+        for (const name of [row.name, row.fullName, liveInfo?.nicknames?.[uid], group?.nicknames?.[uid]]) {
+          const normalized = normName(name);
+          if (normalized) { const bucket = byName.get(normalized) || new Set(); bucket.add(uid); byName.set(normalized, bucket); }
+        }
+      }
+      for (const raw of incomingText.split("@").slice(1)) {
+        const fragment = normName(raw);
+        const hits = [...byName.entries()].filter(([name]) => fragment === name || fragment.startsWith(name + " "));
+        const longest = Math.max(0, ...hits.map(([name]) => name.length));
+        const ids = [...new Set(hits.filter(([name]) => name.length === longest).flatMap(([, values]) => [...values]))];
+        if (ids.length === 1) mentioned.push(ids[0]);
+      }
+      mentioned = [...new Set(mentioned)];
+    }
+    if (mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
+      const liveInfo = await getInfoSafe(api, threadID);
+      const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids), ...idsFrom(liveInfo?.threadAdmins)];
+      const users = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
+        : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
+      for (const u of users) if (u?.isAdmin || u?.admin || u?.type === "ADMIN") {
+        liveAdmins.push(...idsFrom([u.id || u.userID || u.userFbId]));
+      }
+      for (const uid of liveAdmins) qtvIds.add(uid);
+      if (liveAdmins.length) { group._fbAdmins = [...new Set(liveAdmins)]; group._fbAdminsTime = Date.now(); saveDB(); }
+    }
+    for (const uid of [...new Set(mentioned)]) {
+      const isOwnerTag = ownerIds.has(uid);
+      if (isOwnerTag || qtvIds.has(uid)) await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
+    }
+  }
+
   const user = getUser(senderID);
   if (!user.name || user.name === "Thành viên" || user.name === "Thành viên") {
     api.getUserInfo(senderID, (e, u) => { if (!e && u?.[senderID]?.name) { user.name = u[senderID].name; saveDB(); } });
@@ -160,60 +210,6 @@ async function handleMessage(api, event, modules) {
     const p = group.prefix || db.config?.prefix || "!";
     const isOwnerMenu = [...idsFrom(db.config?.owners), "100048899777855"].includes(String(senderID));
     if (await modules.menu.handleMenuReply(api, event, isOwnerMenu, p, db)) return;
-  }
-
-  if (isGroup && !text.startsWith(prefix) && modules.shortcut?.triggerTag) {
-    const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
-    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
-    let mentioned = modules.shortcut?.collectMentionIds
-      ? modules.shortcut.collectMentionIds(event)
-      : [...new Set(idsFrom(event.mentions))];
-
-    // Some Messenger event variants omit the structured mentions map but retain @name text.
-    // Resolve only a unique exact member name/nickname from this thread; never guess collisions.
-    if (!mentioned.length && /@/.test(text)) {
-      const liveInfo = await getInfoSafe(api, threadID);
-      const rows = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
-        : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
-      const names = new Map();
-      const normName = value => String(value || "").normalize("NFKD")
-        .replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
-        .split(" ").filter(Boolean).join(" ");
-      for (const row of rows) {
-        const uid = String(row.id || row.userID || row.userFbId || "");
-        if (uid.length < 6 || !/^[0-9]+$/.test(uid)) continue;
-        for (const name of [row.name, row.fullName, liveInfo?.nicknames?.[uid], group?.nicknames?.[uid]]) {
-          const key = normName(name);
-          if (key) { const list = names.get(key) || []; list.push(uid); names.set(key, list); }
-        }
-      }
-      for (const raw of text.split("@").slice(1)) {
-        const fragment = normName(raw);
-        const matches = [...names.entries()].filter(([name]) => fragment === name || fragment.startsWith(name + " "));
-        const longest = Math.max(0, ...matches.map(([name]) => name.length));
-        const ids = [...new Set(matches.filter(([name]) => name.length === longest).flatMap(([, values]) => values))];
-        if (ids.length === 1) mentioned.push(ids[0]);
-      }
-      mentioned = [...new Set(mentioned)];
-    }
-    if (mentioned.length && mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
-      const liveInfo = await getInfoSafe(api, threadID);
-      const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids), ...idsFrom(liveInfo?.threadAdmins)];
-      const liveUsers = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
-        : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
-      for (const u of liveUsers) {
-        if (u?.isAdmin || u?.admin || u?.type === "ADMIN") {
-          liveAdmins.push(...idsFrom([u.id || u.userID || u.userFbId]));
-        }
-      }
-      for (const uid of liveAdmins) qtvIds.add(uid);
-      if (liveAdmins.length) { group._fbAdmins = [...new Set(liveAdmins)]; group._fbAdminsTime = Date.now(); saveDB(); }
-    }
-    for (const uid of mentioned) {
-      const isOwnerTag = ownerIds.has(uid);
-      if (!isOwnerTag && !qtvIds.has(uid)) continue;
-      await modules.shortcut.triggerTag(api, event, group, db, uid, isOwnerTag);
-    }
   }
 
   if (isGroup && text && !text.startsWith(prefix)) {
