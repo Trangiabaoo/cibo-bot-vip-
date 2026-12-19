@@ -100,7 +100,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
   const rosterIDs = [...new Set([
     ...idsOf(base.participantIDs), ...idsOf(base.participants), ...idsOf(base.members),
     ...idsOf(base.userInfo), ...idsOf(base.participantInfo), ...idsOf(base.participantList)
-  ].map(String))].filter(id => /^\\d{6,}$/.test(id) && id !== String(botID || ""));
+  ].map(String))].filter(id => id.length >= 6 && /^[0-9]+$/.test(id) && id !== String(botID || ""));
   if (!rosterIDs.length) throw new Error("Roster của box hiện tại không có dữ liệu xác thực; từ chối ghép thành viên từ box khác.");
 
   const rosterSet = new Set(rosterIDs);
@@ -114,7 +114,7 @@ async function buildBoxData({ api, ti, threadID, group, botID }) {
     const id = String(u.id || u.userID || u.userFbId || "");
     if (!rosterSet.has(id)) continue;
     if (u?.isAdmin || u?.admin || u?.type === "ADMIN") admins.add(id);
-    const t = [u.thumbSrc, u.profilePicture, u.imageSrc, u.avatar, u.thumb, u.uri].find(x => typeof x === "string" && /^https?:\\/\\//.test(x)) || "";
+    const t = [u.thumbSrc, u.profilePicture, u.imageSrc, u.avatar, u.thumb, u.uri].find(x => typeof x === "string" && (x.startsWith("https://") || x.startsWith("http://"))) || "";
     uMap[id] = { name: u.name || u.fullName || u.firstName, thumb: t };
     if (t) { if (!db.users[id]) db.users[id] = {}; db.users[id].thumb = t; }
   }
