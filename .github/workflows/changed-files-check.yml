@@ -17,3 +17,13 @@ jobs:
           node --check modules/menu.js
           node --check modules/shortcut.js
           node --check core/handler.js
+          node --check core/database.js
+          node --check modules/economy.js
+          node --check modules/tutien.js
+          node --check modules/game.js
+          node --check modules/casino_fun.js
+          node --check core/mentions.js
+          node --check modules/poll.js
+          node --check modules/warnings.js
+          node --check scripts/test-data-isolation.js
+          node scripts/test-data-isolation.js
