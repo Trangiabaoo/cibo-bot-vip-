@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
+const { getClientIP } = require("../core/clientIp");
 const { getDB, saveDB } = require("../core/database");
 const { getAnalytics } = require("../core/boxInsights");
 
@@ -23,9 +24,10 @@ function startDashboard() {
   const AUTH_MAX_FAILURES = 10;
   const auth = (req, res, next) => {
     if (!PIN) return res.status(503).json({ error: "Dashboard chưa được cấu hình DASHBOARD_PIN." });
-    // Use the direct socket peer address. Forwarded-IP headers are client-controlled
-    // unless the complete trusted-proxy chain is explicitly configured and verified.
-    const key = String(req.socket?.remoteAddress || "unknown");
+    // Render routes public traffic through its edge. Prefer the Cloudflare visitor IP
+    // only when the edge trace header is present and the address is valid; otherwise
+    // fall back to the socket peer rather than parsing arbitrary X-Forwarded-For values.
+    const key = getClientIP(req);
     const now = Date.now();
     const recent = (authFailures.get(key) || []).filter(at => now - at < AUTH_WINDOW_MS);
     if (authFailures.size > 5000) {
@@ -143,6 +145,7 @@ function startDashboard() {
 
   // Restore is deliberately scoped to one existing box; no whole-database replacement.
   app.post("/api/admin/boxes/:id/restore", auth, (req, res) => {
+    res.set("Cache-Control", "no-store");
     const threadID = String(req.params.id || "");
     if (!validId(threadID) || !isRecord(db.groups?.[threadID])) {
       return res.status(404).json({ error: "Không tìm thấy box đích." });
