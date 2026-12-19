@@ -15,10 +15,10 @@ function extractThreadAdminIds(info) {
     for (const candidate of [
       value.id, value.userID, value.userId, value.userFbId, value.uid,
       value.user_id, value.fbid, value.messaging_actor?.id,
-      value.node?.id, value.admin?.id, value.user?.id
+      value.node?.id, value.node?.messaging_actor?.id, value.admin?.id, value.user?.id
     ]) {
       if (candidate != null && (typeof candidate === "string" || typeof candidate === "number")) {
-        const id = String(candidate).trim();
+        const id = String(candidate).trim().replace(/^(?:fb)?id[:.]/i, "");
         if (/^\\d{6,}$/.test(id)) out.add(id);
       }
     }
