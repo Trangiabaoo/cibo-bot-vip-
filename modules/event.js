@@ -39,10 +39,13 @@ async function startGame({ api, event, group, isStaff }) {
   const mentions = [];
   for (const uid of ids) {
     const p = ev.participants[uid], label = "@" + clean(p.name || uid, 48);
-    body += "\n" + label + (Number.isInteger(p.number) ? " • Số của bạn: " + p.number : "");
+    body += "\n" + label;
     mentions.push({ tag: label, id: String(uid), fromIndex: body.lastIndexOf(label) });
   }
-  body += "\n\nChỉ những thành viên được tag đã đăng ký. Hãy làm theo thể lệ của ban tổ chức.";
+  const range = numberRange(ev);
+  body += range
+    ? "\n\n🎲 Mỗi người chọn một số từ " + range.min + " đến " + range.max + " bằng lệnh !event chon <số>. Không được trùng số."
+    : "\n\nChỉ những thành viên được tag đã đăng ký. Hãy làm theo thể lệ của ban tổ chức.";
   return api.sendSafe({ body, mentions }, threadID, messageID, true);
 }
 function clean(value, max = 160) {
@@ -295,15 +298,26 @@ async function handleEvent({ api, event, args, prefix, group, isStaff }) {
     const inferredCap = range ? range.max - range.min + 1 : MAX_PARTICIPANTS;
     const cap = Math.min(MAX_PARTICIPANTS, Number(open.maxParticipants) || inferredCap);
     if (participantCount(open) >= cap) { open.registrationClosed = true; saveDB(); return api.sendSafe("⚠️ Event đã đủ số lượng và tự khóa đăng ký.", threadID, messageID); }
-    const assignedNumber = chooseUniqueNumber(open);
-    if (numberRange(open) && assignedNumber == null) { open.registrationClosed = true; saveDB(); return api.sendSafe("⚠️ Đã hết số trong phạm vi event. Đăng ký tự động đóng.", threadID, messageID); }
-    open.participants[uid] = { uid, name: clean(group.users?.[uid]?.name || uid, 70), joinedAt: Date.now(), ...(assignedNumber == null ? {} : { number: assignedNumber }) };
+    open.participants[uid] = { uid, name: clean(group.users?.[uid]?.name || uid, 70), joinedAt: Date.now(), number: null };
     if (participantCount(open) >= cap) open.registrationClosed = true;
     saveDB(); reactRegistered(api, messageID);
     return api.sendSafe("🎉 Đăng ký thành công: " + open.title +
-      (assignedNumber == null ? "" : "\n🎲 Số được cấp riêng: " + assignedNumber) +
       (open.registrationClosed ? "\n🔒 Đã đủ số lượng, đăng ký tự động khóa." : "\nThể lệ: " + open.rules) +
       "\nBot đã xác nhận bằng dấu ✅ trên tin nhắn đăng ký của bạn.", threadID, messageID);
+  }
+  if (["chon", "choose", "pick"].includes(sub)) {
+    if (!current || current.status !== "playing") return api.sendSafe("⏳ Trò chơi chưa bắt đầu.", threadID, messageID);
+    const uid = String(senderID), player = current.participants?.[uid], range = numberRange(current);
+    if (!player) return api.sendSafe("⛔ Bạn chưa đăng ký event này nên không thể chọn số.", threadID, messageID);
+    if (!range) return api.sendSafe("ℹ️ Event này không sử dụng cơ chế chọn số.", threadID, messageID);
+    const chosen = Number(args[1]);
+    if (!Number.isInteger(chosen) || chosen < range.min || chosen > range.max) return api.sendSafe("⚠️ Hãy chọn một số từ " + range.min + " đến " + range.max + ". Ví dụ: " + prefix + "event chon 7", threadID, messageID);
+    const duplicate = Object.entries(current.participants || {}).some(([id, p]) => id !== uid && Number(p.number) === chosen);
+    if (duplicate) return api.sendSafe("❌ Số " + chosen + " đã có người chọn. Hãy chọn số khác.", threadID, messageID);
+    player.number = chosen; player.numberChosenAt = Date.now(); saveDB();
+    const selected = Object.values(current.participants || {}).filter(p => Number.isInteger(p.number)).length;
+    const total = range.max - range.min + 1;
+    return api.sendSafe("✅ Bạn đã chọn số " + chosen + " thành công.\n🎯 Đã có " + selected + "/" + total + " số được chọn.", threadID, messageID);
   }
   if (["xem", "info", "thongtin"].includes(sub)) {
     if (!current) return api.sendSafe("📭 Box chưa có event. QTV dùng " + prefix + "event batdau.", threadID, messageID);

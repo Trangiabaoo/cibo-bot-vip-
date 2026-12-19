@@ -318,7 +318,7 @@ async function handleMessage(api, event, modules) {
   }
 
   const selfCmds = ["bal", "money", "sodu", "profile", "info", "myinfo", "uid", "id", "owner"];
-  const eventParticipationAllowed = commandName === "event" && group.event?.status === "open";
+  const eventParticipationAllowed = commandName === "event" && ["open", "playing"].includes(group.event?.status);
   if (group.botEnabled === false && !isStaff && !selfCmds.includes(commandName) && !eventParticipationAllowed) {
     return api.sendSafe(`🔒 Bot đang TẠM KHÓA với thành viên. QTV mở lại bằng: ${prefix}bot on`, threadID, event.messageID);
   }
