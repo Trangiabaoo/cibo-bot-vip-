@@ -85,6 +85,7 @@ async function boxStats({ api, event, group, isStaff }) {
     "📈 Lượt dùng lệnh hôm nay: " + data.commandsToday + "\n" +
     "🧩 Số lệnh đã dùng: " + data.uniqueCommands + "\n" +
     "🧾 Nhật ký quản trị: " + data.auditEntries + "\n" +
+    "🔐 Toàn vẹn nhật ký: " + (data.auditIntegrity?.valid ? "HỢP LỆ" : "CẦN KIỂM TRA") + "\n" +
     "━━━━━━━━━━━━━━━━━━\n🔥 LỆNH PHỔ BIẾN\n" + top,
     event.threadID, event.messageID
   );
