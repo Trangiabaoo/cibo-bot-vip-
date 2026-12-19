@@ -64,14 +64,14 @@ function collectMentionIds(event, threadInfo, group) {
   const seen = new Set();
   const addId = value => {
     const id = String(value || "").trim();
-    if (/^\\d{6,}$/.test(id)) out.add(id);
+    if (/^\d{6,}$/.test(id)) out.add(id);
   };
   const walk = (value, depth = 0) => {
     if (value == null || depth > 5) return;
     if (Array.isArray(value)) { for (const item of value) walk(item, depth + 1); return; }
     if (typeof value !== "object") { addId(value); return; }
     for (const [key, item] of Object.entries(value)) {
-      if (/^\\d{6,}$/.test(key) && item !== false && item != null) addId(key);
+      if (/^\d{6,}$/.test(key) && item !== false && item != null) addId(key);
       if (["id","uid","userID","userId","userFbId","taggedUserID","participantID","targetID"].includes(key)) addId(item);
       if (item && typeof item === "object" && !seen.has(item)) { seen.add(item); walk(item, depth + 1); }
     }
@@ -90,7 +90,7 @@ function collectMentionIds(event, threadInfo, group) {
     const add = (id, name) => {
       id = String(id || "").trim(); name = String(name || "").trim();
       const normalized = normalizeName(name);
-      if (/^\\d{6,}$/.test(id) && normalized) {
+      if (/^\d{6,}$/.test(id) && normalized) {
         if (!candidates.has(normalized)) candidates.set(normalized, new Set());
         candidates.get(normalized).add(id);
       }
@@ -101,7 +101,7 @@ function collectMentionIds(event, threadInfo, group) {
     for (const [id, name] of Object.entries(threadInfo.nicknames || {})) add(id, name);
     for (const [id, name] of Object.entries(group?.nicknames || {})) add(id, name);
     const names = [...candidates.keys()].sort((x, y) => y.length - x.length);
-    for (const match of body.matchAll(/@([^\\n\\r]+)/g)) {
+    for (const match of body.matchAll(/@([^\n\r]+)/g)) {
       const tail = normalizeName(match[1]);
       for (const name of names) {
         if (tail !== name && !tail.startsWith(name + " ")) continue;
@@ -188,12 +188,12 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
     const liveAdminIds = [];
     const addAdmin = value => {
       const id = String(value?.id || value?.userID || value?.userFbId || value?.uid || value || "").trim();
-      if (/^\\d{6,}$/.test(id)) liveAdminIds.push(id);
+      if (/^\d{6,}$/.test(id)) liveAdminIds.push(id);
     };
     const addAdminField = value => {
       if (Array.isArray(value)) value.forEach(addAdmin);
       else if (value && typeof value === "object") for (const [id, item] of Object.entries(value)) {
-        if (/^\\d{6,}$/.test(id) && item !== false && item != null) liveAdminIds.push(id);
+        if (/^\d{6,}$/.test(id) && item !== false && item != null) liveAdminIds.push(id);
         else addAdmin(item);
       }
     };
