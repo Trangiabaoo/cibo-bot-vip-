@@ -24,27 +24,29 @@ function getList(isOwner) {
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
   const latest = loadAutoUpdates(db)[0];
-  const icons = {1:"⚙️",2:"⚔️",3:"💎",4:"🎮",5:"👥",6:"🛡️",7:"👑",8:"🧩",9:"🎨",10:"🤖",11:"🎛️",12:"♛"};
+  const icons = {1:"◈",2:"⚔",3:"◇",4:"✧",5:"♙",6:"⬡",7:"♛",8:"⌘",9:"▧",10:"✺",11:"⚙",12:"♜"};
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    if (cat.isUpdate) return "✧ " + id + "  TRUNG TÂM CẬP NHẬT" + (latest?.ver ? "  •  " + latest.ver : "");
-    if (cat.id === 12 && !isOwner) return "♛ " + id + "  THUÊ BOT  [OWNER]";
-    return (icons[cat.id] || "✦") + " " + id + "  " + cat.name;
+    const label = cat.id === 12 && !isOwner ? "THUÊ BOT · OWNER" : cat.name;
+    const mark = cat.isUpdate ? "✦" : (icons[cat.id] || "·");
+    const suffix = cat.isUpdate && latest?.ver ? "  /  " + latest.ver : "";
+    return mark + "  " + id + "   " + label + suffix;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return "✦━━━━━━━━ C I B O  B O T  V I P ━━━━━━━✦\n" +
-    "          P E A K  S U P R E M E\n" +
-    "       PRIVATE MESSENGER CONTROL\n" +
-    "━━━━━━━━━━  D A N H  M Ụ C  ━━━━━━━━━━\n" + rows + "\n" +
-    "━━━━━━━━━━  H Ư Ớ N G  D Ẫ N  ━━━━━━━━━━\n" +
-    "› Gửi số 01–13 để mở danh mục  •  0: Trang chủ\n" +
-    "› " + prefix + "menu tim <từ khóa>  •  Tìm lệnh\n" +
-    "› " + prefix + "update xem  •  Nhật ký cập nhật\n" +
-    "━━━━━━━━━━  O W N E R  C O N T A C T  ━━━━━━━━━━\n" +
-    "♛ BẢO TRẦN  •  UID: " + ownerUid + "\n" +
-    "☎ 0943 157 274\n" +
-    "FB: facebook.com/share/1LFQh4kQmx\n" +
-    "━━━━━━━━  THUÊ BOT  •  HỢP TÁC  •  HỖ TRỢ  ━━━━━━━━";
+  return "╭─ C I B O  B O T  V I P ─────────╮\n" +
+    "│  PEAK SUPREME  /  MESSENGER BOT  │\n" +
+    "├─────────────────────────────────┤\n" +
+    rows.split("\n").map(line => "│ " + line).join("\n") + "\n" +
+    "├─────────────────────────────────┤\n" +
+    "│  MENU       Gửi 01–13 · 0 về đầu │\n" +
+    "│  SEARCH     " + prefix + "menu tim <từ khóa>\n" +
+    "│  UPDATES    " + prefix + "update xem\n" +
+    "├─────────────────────────────────┤\n" +
+    "│  OWNER  /  BẢO TRẦN\n" +
+    "│  UID  " + ownerUid + "\n" +
+    "│  0943 157 274\n" +
+    "│  facebook.com/share/1LFQh4kQmx\n" +
+    "╰─ THUÊ BOT · HỢP TÁC · HỖ TRỢ ───╯";
 }
 
 const COMMAND_GUIDES = {
@@ -181,14 +183,14 @@ function renderSub(cat, prefix, db) {
     return "┃ ✦ " + String(i + 1).padStart(2, "0") + "  " + command.replace(/^!/, prefix) + (hint ? "  •  " + hint : "");
   }).join("\n");
   const note = cat.note ? "\n┃ ✧ GHI CHÚ: " + cat.note.replace(/!([a-z])/gi, prefix + "$1") : "";
-  return "✦ C I B O  B O T  V I P  •  C O M M A N D S ✦\n" +
-    "  " + String(cat.id).padStart(2, "0") + "  /  " + cat.name + "\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    cmds + note + "\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "› 0  •  Quay lại trang chủ\n" +
-    "› " + prefix + "menu tim <từ khóa>  •  Tìm lệnh\n" +
-    "✧ P E A K  S U P R E M E ✧";
+  return "╭─ CIBO VIP  /  " + String(cat.id).padStart(2, "0") + " ───────╮\n" +
+    "│  " + cat.name + "\n" +
+    "├─────────────────────────────────┤\n" +
+    cmds.split("\n").map(line => "│ " + line).join("\n") + note.replace(/\n/g, "\n│ ") + "\n" +
+    "├─────────────────────────────────┤\n" +
+    "│  0  ·  Trang chủ\n" +
+    "│  " + prefix + "menu tim <từ khóa>\n" +
+    "╰─ PEAK SUPREME ──────────────────╯";
 }
 function makeMenuPoster(isOwner, prefix, db) {
   const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
