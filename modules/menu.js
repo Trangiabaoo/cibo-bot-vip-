@@ -23,36 +23,28 @@ function getList(isOwner) {
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
+  const latest = loadAutoUpdates(db)[0];
+  const icons = {1:"⚙️",2:"⚔️",3:"💎",4:"🎮",5:"👥",6:"🛡️",7:"👑",8:"🧩",9:"🎨",10:"🤖",11:"🎛️",12:"♛"};
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    if (cat.isUpdate) return "  13  ✧  TRUNG TÂM CẬP NHẬT";
-    if (cat.id === 12 && !isOwner) return "  12  ♛  QUẢN LÝ THUÊ BOT  [CHỈ CHỦ BOT]";
-    const icons = {1:"◈",2:"⚔",3:"◆",4:"✧",5:"◉",6:"⛨",7:"♛",8:"⚙",9:"◈",10:"✦",11:"⌘",12:"♛"};
-    return `  ${id}  ${icons[cat.id] || "◈"}  ${cat.name}`;
+    if (cat.isUpdate) return "┃ ✧ 13  TRUNG TÂM CẬP NHẬT" + (latest?.ver ? "  •  " + latest.ver : "");
+    if (cat.id === 12 && !isOwner) return "┃ ♛ 12  QUẢN LÝ THUÊ BOT  [OWNER]";
+    return "┃ " + (icons[cat.id] || "◈") + " " + id + "  " + cat.name;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return `       ✦ C I B O   B O T ✦
-          VIP • SUPREME
-
-   ━━━━ COMMAND CENTER ━━━━
-
-${rows}
-
-   ━━━━━━━ HƯỚNG DẪN ━━━━━━━
-
-  › Gửi số để mở danh mục
-  › 0 để quay lại trang chủ
-  › ${prefix}menu tim <từ khóa>
-  › ${prefix}update để xem cập nhật
-
-   ━━━━━━━ OWNER CONTACT ━━━━━━━
-
-  ♛ BẢO TRẦN
-  UID: ${ownerUid}
-  ☎ 0943157274
-  FB: facebook.com/share/1LFQh4kQmx
-
-       CIBO BOT VIP © 2026`;
+  return "╭━━━ ✦ CIBO BOT VIP ✦ ━━━╮\n" +
+    "┃  PEAK SUPREME • CONTROL\n" +
+    "┣━━━━ DANH MỤC CHỨC NĂNG ━━━\n" + rows + "\n" +
+    "┣━━━━━━ CÁCH SỬ DỤNG ━━━━━━\n" +
+    "┃ › Gửi số để mở danh mục\n" +
+    "┃ › 0 để quay lại trang chủ\n" +
+    "┃ › " + prefix + "menu tim <từ khóa>\n" +
+    "┃ › " + prefix + "update xem bản cập nhật\n" +
+    "┣━━━━━━ OWNER CONTACT ━━━━━━\n" +
+    "┃ ♛ BẢO TRẦN  •  UID: " + ownerUid + "\n" +
+    "┃ ☎ 0943157274\n" +
+    "┃ FB: facebook.com/share/1LFQh4kQmx\n" +
+    "╰━━ THUÊ BOT • HỢP TÁC • HỖ TRỢ ━╯";
 }
 
 const COMMAND_GUIDES = {
