@@ -53,11 +53,24 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
 function collectMentionIds(event) {
-  // ws3-fca represents Messenger tags as { UID: visibleName }.
-  // Accept object and array variants, but never infer a UID from plain "@name" text.
-  const mentions = event?.mentions;
-  if (!mentions || (typeof mentions !== "object" && !Array.isArray(mentions))) return [];
-  return idsFrom(mentions);
+  // ws3-fca / Messenger versions may expose the real tag map on different
+  // message metadata containers. Read only explicit mention metadata; never
+  // parse a UID from visible "@name" text or from arbitrary message content.
+  const sources = [
+    event?.mentions,
+    event?.messageMetadata?.mentions,
+    event?.metadata?.mentions,
+    event?.message?.mentions,
+    event?.message?.messageMetadata?.mentions,
+    event?.data?.messageMetadata?.mentions
+  ];
+  const out = [];
+  for (const source of sources) {
+    if (source && (typeof source === "object" || Array.isArray(source))) {
+      out.push(...idsFrom(source));
+    }
+  }
+  return [...new Set(out)];
 }
 function trackShortcutMessage(threadID, messageID) {
   const id = String(messageID || "");
