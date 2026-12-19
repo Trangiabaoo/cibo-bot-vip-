@@ -5,21 +5,22 @@ const { saveDB } = require("../core/database");
 const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster } = require("../core/changelog");
 const sessions = new Map();
 const CATS = [
-  { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!prefix", "!time", "!date", "!calc", "!translate", "!weather", "!random", "!qr", "!dich", "!wiki", "!userinfo", "!id", "!boxid"] },
-  { id: 2, name: "THẾ GIỚI TU TIÊN", cmds: ["!tuvi", "!exp", "!breakthrough", "!cultivation", "!addtuvi", "!settuvi", "!canhgioitutien", "!canhgioi", "!sanboss", "!tudo", "!deotrangbi", "!stat", "!nangstat"] },
-  { id: 3, name: "KINH TẾ & LINH THẠCH", cmds: ["!bal", "!money", "!sodu", "!balance", "!daily", "!work", "!pay", "!bank", "!topbal", "!topcoin", "!lichsu", "!setbal", "!transfer", "!rich", "!coin", "!shop", "!buy"] },
+  { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!prefix", "!time", "!date", "!calc", "!translate", "!qr", "!dich", "!wiki", "!userinfo", "!id", "!boxid"] },
+  { id: 2, name: "THẾ GIỚI TU TIÊN", cmds: ["!tutien create <Chính|Ma>", "!tutien info", "!tuluyen", "!dotpha", "!pk @tag", "!boss", "!trangbi [mua <ID>]", "!toptutien"] },
+  { id: 3, name: "KINH TẾ & LINH THẠCH", cmds: ["!bal [@tag]", "!money", "!sodu", "!daily", "!work", "!pay @tag <tiền>", "!bank <gui|rut> <tiền>", "!topbal", "!topcoin", "!lichsu", "!setbal @tag <tiền>"] },
   { id: 4, name: "TƯƠNG TÁC & GIẢI TRÍ", cmds: ["!check", "!checkall", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck", "!xacnhan", "!huyreset", "!doanchu", "!hoidap", "!traloi", "!topdiem"] },
-  { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add", "!kick", "!setname", "!setnick", "!members", "!boxinfo", "!boxid", "!id", "!qtvset", "!addqtv", "!delqtv", "!listqtv", "!ban", "!unban", "!mute", "!unmute", "!tagall"] },
-  { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!antispam", "!security", "!rule", "!welcome", "!setwelcome", "!goodbye", "!setgoodbye"] },
-  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!owner", "!admin", "!bot on/off", "!botontv", "!unsend", "!shortcut", "!sc xem", "!sc xoa", "!setaction"] },
-  { id: 8, name: "TIỆN ÍCH & PHÍM TẮT", cmds: ["!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction"] },
+  { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add <UID>", "!kick @tag", "!setname <tên>", "!setnick @tag <tên>", "!members", "!boxinfo", "!boxid", "!id [@tag]", "!qtvset @tag"] },
+  { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag on/off", "!antilink on/off", "!antisticker on/off", "!antiimage on/off", "!antivideo on/off", "!antispam <loại> <on/off>", "!security", "!rule", "!welcome on/off", "!setwelcome <nội dung>", "!goodbye <on/off|nội dung>", "!ban @tag", "!unban @tag", "!mute @tag", "!unmute @tag", "!tagall"] },
+  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!admin list", "!admin add @tag", "!admin remove @tag", "!unsend on/off", "!unsend time <giây>"] },
+  { id: 8, name: "SHORTCUT & TƯƠNG TÁC", cmds: ["!shortcut", "!sc msg <nội dung>", "!sc video", "!sc xem", "!sc xoa", "!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction <lệnh> <nội dung>"] },
   { id: 9, name: "THIẾT KẾ & ẢNH BOX", cmds: ["!design", "!ve", "!boximg ngang", "!boxmap ngang", "!taoanhbox ngang", "!taoanhbox doc", "!taoanhbox vuong"], note: "🖼️ Lệnh boximg, boxmap và taoanhbox dùng chung bộ dựng poster: lấy danh sách thành viên, phân tầng Owner/QTV và tải avatar từng UID. Có thể chọn hiệu ứng neon, hoangkim, galaxy, huyetma hoặc ngocbich." },
   { id: 10, name: "TRỢ LÝ AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
-  { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv", "!prefix", "!unsend", "!admin list", "!admin add", "!admin remove"] }
+  { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv <thời gian>", "!prefix <ký tự>"] }
 ];
 const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
-  return [...CATS, RENT_CAT, { id: 13, name: "TRUNG TÂM CẬP NHẬT", isUpdate: true, cmds: [] }];
+  const updateId = isOwner ? 13 : 12;
+  return [...CATS, ...(isOwner ? [RENT_CAT] : []), { id: updateId, name: "TRUNG TÂM CẬP NHẬT", isUpdate: true, cmds: [] }];
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
@@ -28,27 +29,31 @@ function renderMain(isOwner, prefix, db) {
   const icons = {1:"◈",2:"⚔",3:"◇",4:"✧",5:"♙",6:"⬡",7:"♛",8:"⌘",9:"▧",10:"✺",11:"⚙",12:"♜",13:"✦"};
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    const label = cat.id === 12 && !isOwner ? "THUÊ BOT (CHỦ BOT)" : cat.name;
+    const label = cat.name;
     const suffix = cat.isUpdate && latest?.ver ? "  ·  " + latest.ver : "";
-    return icons[cat.id] + "  " + id + "  " + label + suffix;
+    return "┃ " + (cat.isUpdate ? "✦" : icons[cat.id]) + "  " + id + "  " + label + suffix;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return "✦ CIBO BOT VIP  /  PEAK SUPREME ✦\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "       [ " + commandCount + " LỆNH ]  ·  MESSENGER BOT\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+  return "╭━━━━━━━━━━ ✦ ━━━━━━━━━━╮\n" +
+    "       C I B O  B O T  V I P\n" +
+    "          P E A K  S U P R E M E\n" +
+    "     PRIVATE MESSENGER CONTROL\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  ◈  " + commandCount + " LỆNH  ·  " + list.length + " DANH MỤC\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
     rows + "\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "⌁ MENU      Gửi 01–13 để mở · 0 về đầu\n" +
-    "⌕ SEARCH    " + prefix + "menu tim <từ khóa>\n" +
-    "↻ UPDATE    " + prefix + "update xem\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "♛ OWNER  ·  BẢO TRẦN\n" +
-    "UID: " + ownerUid + "\n" +
-    "☎ 0943 157 274\n" +
-    "FB: facebook.com/share/1LFQh4kQmx\n" +
-    "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
-    "THUÊ BOT  ·  HỢP TÁC  ·  HỖ TRỢ";
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃ ⌕  MENU  ·  Gửi 01–" + String(list.length).padStart(2, "0") + " để mở\n" +
+    "┃ ⌕  TÌM  ·  " + prefix + "menu tim <từ khóa>\n" +
+    "┃ ↻  UPDATE  ·  " + prefix + "update xem\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  ♛  OWNER  ·  BẢO TRẦN\n" +
+    "┃  UID: " + ownerUid + "\n" +
+    "┃  ☎  0943 157 274\n" +
+    "┃  FB: facebook.com/share/1LFQh4kQmx\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  THUÊ BOT  ·  HỢP TÁC  ·  HỖ TRỢ\n" +
+    "╰━━━━━━━━━━ ✦ PEAK SUPREME ✦ ━╯";
 }
 
 const COMMAND_GUIDES = {
@@ -70,6 +75,13 @@ const COMMAND_GUIDES = {
   userinfo: "Xem hồ sơ thành viên.",
   id: "Xem UID người dùng.",
   boxid: "Xem ID nhóm Messenger.",
+  tutien: "Tạo nhân vật hoặc xem hồ sơ tu tiên.",
+  tuluyen: "Tu luyện để tích lũy tu vi.",
+  dotpha: "Đột phá khi đạt điều kiện tu vi.",
+  pk: "Thách đấu nhân vật khác trong hệ thống tu tiên.",
+  boss: "Tham gia hoạt động Boss trong game tu tiên.",
+  trangbi: "Xem hoặc mua trang bị tu tiên.",
+  toptutien: "Xem bảng xếp hạng tu tiên.",
   tuvi: "Xem cảnh giới và tiến độ tu tiên.",
   exp: "Xem kinh nghiệm tu luyện.",
   breakthrough: "Thử đột phá khi đủ điều kiện.",
@@ -129,6 +141,12 @@ const COMMAND_GUIDES = {
   unmute: "Mở lại quyền nhắn tin.",
   tagall: "Gửi thông báo gắn thẻ theo quyền QTV.",
   antitag: "Bật/tắt bảo vệ chống tag hàng loạt.",
+  unban: "Gỡ lệnh cấm thành viên.",
+  mute: "Tạm khóa quyền nhắn tin của thành viên.",
+  unmute: "Mở lại quyền nhắn tin của thành viên.",
+  tagall: "Gắn thẻ thành viên theo quyền QTV.",
+  groupinfo: "Xem thông tin nhóm.",
+  nickname: "Đổi biệt danh thành viên.",
   antilink: "Bật/tắt kiểm soát liên kết.",
   antisticker: "Bật/tắt kiểm soát sticker.",
   antiimage: "Bật/tắt kiểm soát hình ảnh.",
@@ -137,9 +155,10 @@ const COMMAND_GUIDES = {
   security: "Xem trạng thái bảo mật nhóm.",
   rule: "Xem hoặc cấu hình nội quy nhóm.",
   welcome: "Bật/tắt lời chào thành viên mới.",
+  antispam: "Cấu hình chống spam theo loại nội dung.",
   setwelcome: "Thiết lập nội dung lời chào.",
   goodbye: "Bật/tắt hoặc đổi lời tạm biệt.",
-  setgoodbye: "Thiết lập nội dung lời tạm biệt.",
+  goodbye: "Bật/tắt hoặc tùy chỉnh lời tạm biệt riêng của box.",
   admin: "Quản lý Admin Bot theo quyền Owner.",
   bot: "Bật, tắt hoặc xem trạng thái bot.",
   botontv: "Mở quyền thành viên dùng bot trong thời hạn.",
@@ -168,31 +187,33 @@ function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
     const ups = loadAutoUpdates(db).map((u, i) =>
       "┃ ✧ " + String(i + 1).padStart(2, "0") + "  [" + (u.time || "Mới") + "] " + (u.title || u.feat || "Cập nhật hệ thống") + "\n" +
-      "┃    └─ Kiểm tra: " + String(u.test || "!menu").replace(/^!/, prefix)
+      "┃    ↳ Kiểm tra: " + String(u.test || "!menu").replace(/^!/, prefix)
     ).join("\n");
-    return "╭━━ ✦ CIBO BOT VIP • UPDATE CENTER ━━╮\n" +
-      "┃  NHẬT KÝ PHIÊN BẢN\n" +
-      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+    return "╭━━━━━━ ✦ CIBO BOT VIP ✦ ━━━━━━╮\n" +
+      "┃          UPDATE CENTER\n" +
+      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
       (ups || "┃ Chưa có bản cập nhật mới.") + "\n" +
-      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+      "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
       "┃ Owner: " + prefix + "update add <tính năng> | <sửa lỗi> | <lệnh thử>\n" +
       "┃ Gửi 0 để quay lại trang chủ\n" +
-      "╰━━━━━━ PEAK SUPREME ━━━━━━╯";
+      "╰━━━━━━━━━━ PEAK SUPREME ━━━━━╯";
   }
   const cmds = cat.cmds.map((command, i) => {
     const root = command.replace(/^!/, "").split(/[ <]/)[0].toLowerCase();
     const hint = COMMAND_GUIDES[root];
-    return "┃ ✦ " + String(i + 1).padStart(2, "0") + "  " + command.replace(/^!/, prefix) + (hint ? "  •  " + hint : "");
+    const shown = command.replace(/^!/, prefix);
+    return "┃ " + String(i + 1).padStart(2, "0") + "  " + shown + (hint ? "\n┃     ↳ " + hint : "");
   }).join("\n");
-  const note = cat.note ? "\n┃ ✧ GHI CHÚ: " + cat.note.replace(/!([a-z])/gi, prefix + "$1") : "";
-  return "╭─ CIBO VIP  /  " + String(cat.id).padStart(2, "0") + " ───────╮\n" +
-    "│  " + cat.name + "\n" +
-    "├─────────────────────────────────┤\n" +
-    cmds.split("\n").map(line => "│ " + line).join("\n") + note.replace(/\n/g, "\n│ ") + "\n" +
-    "├─────────────────────────────────┤\n" +
-    "│  0  ·  Trang chủ\n" +
-    "│  " + prefix + "menu tim <từ khóa>\n" +
-    "╰─ PEAK SUPREME ──────────────────╯";
+  const note = cat.note ? "\n┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n┃ ✧ GHI CHÚ: " + cat.note.replace(/!([a-z])/gi, prefix + "$1") : "";
+  return "╭━━━━━━ ✦ CIBO BOT VIP ✦ ━━━━━━╮\n" +
+    "┃  DANH MỤC " + String(cat.id).padStart(2, "0") + "\n" +
+    "┃  " + cat.name + "\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    cmds + note + "\n" +
+    "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫\n" +
+    "┃  0  ·  Trang chủ\n" +
+    "┃  " + prefix + "menu tim <từ khóa>\n" +
+    "╰━━━━━━━━━━ PEAK SUPREME ━━━━━╯";
 }
 function makeMenuPoster(isOwner, prefix, db) {
   const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
@@ -245,7 +266,6 @@ async function openMenu(ctx) {
   }
   if (!isNaN(num) && num >= 1 && num <= list.length) {
     const found = list.find(c => c.id === num);
-    if (found?.id === 12 && !isOwner) return sendMenu(api, event, "♛ Danh mục này chỉ dành cho Chủ Bot.");
     return sendMenu(api, event, renderSub(found, prefix, db));
   }
   return sendMenu(api, event, renderMain(isOwner, prefix, db), false, isOwner, prefix, db);
@@ -262,8 +282,7 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
   if (!text) {
     const found = list.find(c => c.id === choice);
     if (!found) return false;
-    if (found.id === 12 && !isOwner) text = "♛ Danh mục này chỉ dành cho Chủ Bot.";
-    else text = renderSub(found, prefix, db);
+    text = renderSub(found, prefix, db);
   }
   sessions.set(key, { ...sess, time: Date.now() });
   await sendMenu(api, event, text, false, isOwner, prefix, db);

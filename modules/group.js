@@ -101,8 +101,7 @@ async function toggleWelcome({ api, event, args, isStaff, group }) {
     const opt = (args[0] || "").toLowerCase();
     if (opt !== "on" && opt !== "off") return api.sendSafe("⚠️ Dùng: !welcome on/off", event.threadID, event.messageID);
     group.welcomeEnabled = opt === "on";
-    group.sec = group.sec || {};
-    group.sec.goodbyeOn = group.welcomeEnabled;
+    // Welcome and goodbye are independent per-box settings.
     saveDB();
     return api.sendSafe(`✅ Đã ${group.welcomeEnabled ? "BẬT" : "TẮT"} chào mừng & tạm biệt!`, event.threadID, event.messageID);
 }
@@ -125,7 +124,12 @@ async function setGoodbyeMsg({ api, event, args, isStaff, group }) {
 
 async function configAntiSpam({ api, event, args, isStaff, group }) {
     if (!isStaff) return api.sendSafe("⛔ Chỉ QTV mới chỉnh được!", event.threadID, event.messageID);
-    const type = (args[0] || "").toLowerCase(), state = (args[1] || "").toLowerCase();
+    const defaults = { msg: false, char: false, link: false, ad: false, tagAll: false, sticker: false, image: false };
+  if (!group.antispam || typeof group.antispam !== "object" || Array.isArray(group.antispam)) group.antispam = {};
+  for (const [key, value] of Object.entries(defaults)) {
+    if (group.antispam[key] === undefined || group.antispam[key] === null) group.antispam[key] = value;
+  }
+  const type = (args[0] || "").toLowerCase(), state = (args[1] || "").toLowerCase();
     const map = { msg: "msg", char: "char", link: "link", ad: "ad", tagall: "tagAll", sticker: "sticker", image: "image" };
     if (!type || (state !== "on" && state !== "off")) {
         const s = group.antispam;
