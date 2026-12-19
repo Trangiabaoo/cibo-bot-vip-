@@ -14,7 +14,7 @@ function verifyAuditChain(group) {
   for (let i = 0; i < chain.length; i += 1) {
     const item = chain[i];
     if (!item || !Number.isSafeInteger(item.seq) || !Number.isFinite(item.at) ||
-        !/^\\d{5,30}$/.test(String(item.actorId || "")) ||
+        !/^\d{5,30}$/.test(String(item.actorId || "")) ||
         !AUDIT_ROLES.has(String(item.role)) || !/^[a-z0-9_-]{1,40}$/.test(String(item.command || "")) ||
         (item.prevHash !== null && !/^[a-f0-9]{64}$/.test(String(item.prevHash || "")))) {
       return { valid: false, checked: i, reason: "invalid_record", entries: chain.length };
@@ -101,7 +101,7 @@ function recordCommand(group, { command, actorId, role, isStaff } = {}, now = Da
   }
   if (isStaff) {
     if (!Array.isArray(group.auditLog)) group.auditLog = [];
-    const safeActor = /^\\d{5,30}$/.test(String(actorId || "")) ? String(actorId) : "00000";
+    const safeActor = /^\d{5,30}$/.test(String(actorId || "")) ? String(actorId) : "00000";
     const safeRole = AUDIT_ROLES.has(String(role)) ? String(role) : "STAFF";
     group.auditLog.unshift({ at: Number(now), actorId: safeActor, role: safeRole, command: name });
     group.auditLog = group.auditLog.slice(0, AUDIT_LIMIT);
