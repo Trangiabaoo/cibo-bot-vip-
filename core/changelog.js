@@ -166,13 +166,17 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   const list = loadAutoUpdates(db), top = list[0];
   if (!top || !top.id) return 0;
   const ids = activeRentalIds(db);
-  if (!ids.length) return 0;
+  if (!ids.length) {
+    if (top.broadcastRequested === true) { top.broadcastRequested = false; persistUpdates(list, db, saveDB); }
+    return 0;
+  }
   top.sentTo = Array.isArray(top.sentTo) ? top.sentTo.map(String) : [];
   if (force) { top.sentTo = []; top.sent = false; top.broadcastRequested = true; persistUpdates(list, db, saveDB); }
   if (top.broadcastRequested !== true) return 0;
   const pending = ids.filter(id => !top.sentTo.includes(id));
   if (!pending.length) {
     top.sent = true;
+    top.broadcastRequested = false;
     if (!db.config) db.config = {};
     db.config.lastBroadcastId = top.id;
     persistUpdates(list, db, saveDB);
@@ -243,8 +247,10 @@ async function broadcastDeploymentUpdate(api, db, saveDB) {
   } else {
     entry.sentTo = Array.isArray(entry.sentTo) ? entry.sentTo.map(String) : [];
     entry.broadcastRequested = true;
-    persistUpdates(list, db, saveDB);
   }
+  // Keep this deploy at the head so retries cannot accidentally broadcast an older manual update.
+  list = [entry, ...list.filter(item => item && item.id !== id)].slice(0, 15);
+  persistUpdates(list, db, saveDB);
 
   const sent = await broadcastRentUpdate(api, db, saveDB, false);
   const active = activeRentalIds(db);
