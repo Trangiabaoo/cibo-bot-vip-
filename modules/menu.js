@@ -8,17 +8,16 @@ const CATS = [
   { id: 1, name: "CƠ BẢN", cmds: ["!help", "!ping", "!info", "!uptime", "!prefix", "!admin", "!owner", "!permission", "!time", "!date", "!calc", "!translate", "!weather", "!coin", "!random"] },
   { id: 2, name: "TU TIÊN", cmds: ["!tuvi", "!exp", "!tuluyen", "!breakthrough", "!top tuvi", "!cultivation", "!addtuvi", "!canhgioitutien", "!sanboss", "!tudo", "!deotrangbi", "!stat"] },
   { id: 3, name: "KINH TẾ", cmds: ["!balance", "!sodu", "!daily", "!work", "!coin", "!transfer", "!shop", "!buy", "!top coin", "!rich"] },
-  { id: 4, name: "CASINO", cmds: ["!casino", "!taixiu", "!dice", "!flip", "!guess", "!spin", "!jackpot", "!casinorule"] },
-  { id: 5, name: "TƯƠNG TÁC", cmds: ["!check", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck day/week/month/all", "!xacnhan", "!huyreset", "!love", "!ship", "!rank", "!top", "!quote", "!joke", "!random"], note: "📊 Check ngày/tuần/tháng/tổng và xem hồ sơ thành viên. 🔐 Reset chỉ Owner hoặc QTV thực hiện: dùng !resetcheck, sau đó !xacnhan để xác nhận hoặc !huyreset để hủy." },
-  { id: 6, name: "QUẢN LÝ NHÓM", cmds: ["!kick", "!ban", "!unban", "!mute", "!unmute", "!groupinfo", "!members", "!nickname", "!tagall", "!loc", "!boximg ngang", "!boximg doc"] },
-  { id: 7, name: "BẢO MẬT", cmds: ["!antitag", "!antispam", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!security"] },
-  { id: 8, name: "QTV & OWNER", cmds: ["!addqtv", "!delqtv", "!listqtv", "!owner", "!owner video", "!owner msg", "!owner set"] },
-  { id: 9, name: "TỰ ĐỘNG HÓA", cmds: ["!welcome", "!goodbye", "!rule", "!rule set", "!rule edit", "!rule on", "!rule off", "!shortcut"] },
-  { id: 10, name: "THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox ngang/doc/vuong"], note: "🖼️ Tạo poster thành viên box theo khung ngang, dọc hoặc vuông; hỗ trợ các giao diện màu VIP." },
-  { id: 11, name: "AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
-  { id: 12, name: "QUẢN TRỊ", cmds: ["!bot on", "!bot off", "!botontv", "!bot status", "!admin add", "!admin remove", "!admin list", "!permission", "!update"] }
+  { id: 4, name: "TƯƠNG TÁC", cmds: ["!check", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck day/week/month/all", "!xacnhan", "!huyreset", "!love", "!ship", "!rank", "!top", "!quote", "!joke", "!random"], note: "📊 Check ngày/tuần/tháng/tổng và xem hồ sơ thành viên. 🔐 Reset chỉ Owner hoặc QTV thực hiện: dùng !resetcheck, sau đó !xacnhan để xác nhận hoặc !huyreset để hủy." },
+  { id: 5, name: "QUẢN LÝ NHÓM", cmds: ["!kick", "!ban", "!unban", "!mute", "!unmute", "!groupinfo", "!members", "!nickname", "!tagall", "!loc", "!boximg ngang", "!boximg doc"] },
+  { id: 6, name: "BẢO MẬT", cmds: ["!antitag", "!antispam", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!security"] },
+  { id: 7, name: "QTV & OWNER", cmds: ["!addqtv", "!delqtv", "!listqtv", "!owner", "!owner video", "!owner msg", "!owner set"] },
+  { id: 8, name: "TỰ ĐỘNG HÓA", cmds: ["!welcome", "!goodbye", "!rule", "!rule set", "!rule edit", "!rule on", "!rule off", "!shortcut"] },
+  { id: 9, name: "THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox ngang/doc/vuong"], note: "🖼️ Tạo poster thành viên box theo khung ngang, dọc hoặc vuông; hỗ trợ các giao diện màu VIP." },
+  { id: 10, name: "AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
+  { id: 11, name: "QUẢN TRỊ", cmds: ["!bot on", "!bot off", "!botontv", "!bot status", "!admin add", "!admin remove", "!admin list", "!permission", "!update"] }
 ];
-const RENT_CAT = { id: 13, name: "THUÊ BOT (OWNER)", cmds: ["!rent", "!rent add", "!rent remove", "!rent list", "!rent check", "!rent giahan", "!rent set", "!rent info", "!rent price", "!rent stats", "!rent data", "!rent backup", "!rent restore", "!rent history", "!rent storage"] };
+const RENT_CAT = { id: 12, name: "THUÊ BOT (OWNER)", cmds: ["!rent", "!rent add", "!rent remove", "!rent list", "!rent check", "!rent giahan", "!rent set", "!rent info", "!rent price", "!rent stats", "!rent data", "!rent backup", "!rent restore", "!rent history", "!rent storage"] };
 function getList(isOwner) {
   const base = isOwner ? [...CATS, RENT_CAT] : [...CATS];
   base.push({ id: base.length + 1, name: "CẬP NHẬT MỚI", isUpdate: true, cmds: [] });
@@ -26,35 +25,36 @@ function getList(isOwner) {
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
-  const labels = {
-    1: "HỆ THỐNG CƠ BẢN", 2: "THẾ GIỚI TU TIÊN", 3: "KINH TẾ & TÀI SẢN",
-    4: "CASINO & GIẢI TRÍ", 5: "TƯƠNG TÁC THÀNH VIÊN", 6: "QUẢN TRỊ NHÓM",
-    7: "AN NINH & BẢO MẬT", 8: "HỘI ĐỒNG QTV & OWNER", 9: "HỆ THỐNG TỰ ĐỘNG",
-    10: "CREATIVE STUDIO", 11: "ARTIFICIAL INTELLIGENCE",
-    12: "SYSTEM ADMINISTRATION", 13: "RENTAL MANAGEMENT", 14: "SUPREME UPDATE LOG"
-  };
-  const lines = list.map(c => {
-    if (c.isUpdate) return `♛  ${String(c.id).padStart(2, "0")}  ◈  SUPREME UPDATE LOG`;
-    const label = labels[c.id] || c.name;
-    if (c.id === 13) return `♛  13  ◈  ${label}  [OWNER]\n    └─ OWNER EXCLUSIVE`;
-    return `✦  ${String(c.id).padStart(2, "0")}  ◈  ${label}`;
+  const latest = loadAutoUpdates(db)[0];
+  const rows = list.map(cat => {
+    const id = String(cat.id).padStart(2, "0");
+    if (cat.isUpdate) return `║ ✧ ${id}  UPDATE CENTER  •  ${latest?.ver || "LATEST"}`;
+    if (cat.id === 12) return `║ ♛ ${id}  RENTAL CONTROL  [OWNER ONLY]`;
+    const names = {
+      1: "CORE SYSTEM", 2: "CULTIVATION WORLD", 3: "ECONOMY & PROFILE",
+      4: "MEMBER ACTIVITY", 5: "GROUP MANAGEMENT", 6: "SECURITY CENTER",
+      7: "OWNER & MODERATOR", 8: "AUTOMATION & SHORTCUT",
+      9: "VIP DESIGN STUDIO", 10: "AI ASSISTANT", 11: "BOT ADMINISTRATION"
+    };
+    return `║ ✦ ${id}  ${names[cat.id] || cat.name}`;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  const ownerContact = `╭────── ♛ OWNER CONTACT ♛ ──────╮\n👑 OWNER: Bảo Trần  •  UID: ${ownerUid}\n☎️ PHONE: 0943157274\n🔗 FACEBOOK: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr\n╰────── RENTAL • PARTNERSHIP ──────╯`;
-  return `╔═♛══════════ C I B O ══════════♛═╗
-║       C I B O   B O T   V I P       ║
-╚═✦══════ PEAK SUPREME EDITION ══════✦═╝
-╭────────── ◈ COMMAND CENTER ◈ ──────────╮
-${lines}
-╰───────────────────────────────────────╯
-◆ QUICK NAV  •  Gửi số danh mục để mở lệnh
-◆ 0: Trang chủ  •  ${prefix}menu tim <từ khóa>: Tìm lệnh
-╭────────────── ♛ OWNER ♛ ──────────────╮
-║ BẢO TRẦN  •  UID: ${ownerUid}
+  return `╔═══════════ ✦ CIBO BOT VIP ✦ ═══════════╗
+║          PEAK SUPREME • MESSENGER       ║
+╠════════════ COMMAND DIRECTORY ══════════╣
+${rows}
+╠════════════════ QUICK ACCESS ═══════════╣
+║ ➤ Gửi số danh mục để mở lệnh chi tiết
+║ ➤ 0: Quay lại trang chủ
+║ ➤ ${prefix}menu tim <từ khóa>: Tìm lệnh
+║ ➤ ${prefix}update: Xem bản cập nhật bằng ảnh
+╠════════════ OWNER CONTACT ══════════════╣
+║ 👑 BẢO TRẦN  •  UID: ${ownerUid}
 ║ ☎ 0943157274
-║ FB: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr
-╰────── RENTAL • PARTNERSHIP • SUPPORT ─╯`;
+║ FB: facebook.com/share/1LFQh4kQmx
+╚════════ RENTAL • PARTNERSHIP • SUPPORT ═╝`;
 }
+
 const COMMAND_GUIDES = {
   ping: "Kiểm tra bot có phản hồi và độ trễ.",
   help: "Mở bảng hướng dẫn lệnh.",
