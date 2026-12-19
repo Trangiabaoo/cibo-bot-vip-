@@ -321,7 +321,7 @@ async function renderBoxPoster({ api, ti, threadID, group, botID, mode = "ngang"
         for (const member of batch) {
           const profile = info?.[member.id] || {};
           const fresh = [profile.thumbSrc, profile.profilePicture, profile.imageSrc, profile.avatar, profile.thumb, profile.uri]
-            .find(url => typeof url === "string" && /^https?:\\/\\//.test(url));
+            .find(url => typeof url === "string" && (url.startsWith("https://") || url.startsWith("http://")));
           if (fresh) member.thumb = fresh;
           const avatar = await downloadAvatar(member.thumb, member.id);
           if (avatar) {
