@@ -162,10 +162,10 @@ function chamferBox(ctx, x, y, w, h, cut, fill, stroke, lw = 2) {
 }
 
 function renderHorizontal(boxTitle, all, avMap, th) {
-  const owner = all.find(m => m.isOwner);
-  const admins = all.filter(m => m.id !== owner?.id && m.isAdmin);
-  const members = all.filter(m => m.id !== owner?.id && !m.isAdmin);
-  const W = 2400, headerH = 295, ownerH = 350;
+  const owners = all.filter(m => m.isOwner);
+  const admins = all.filter(m => !m.isOwner && m.isAdmin);
+  const members = all.filter(m => !m.isOwner && !m.isAdmin);
+  const W = 2400, headerH = 295, ownerH = owners.length ? 350 : 80;
   const adminCols = Math.min(Math.max(admins.length, 1), 8);
   const adminRows = admins.length ? Math.ceil(admins.length / adminCols) : 0;
   const adminH = admins.length ? (95 + adminRows * 225) : 0;
@@ -181,7 +181,7 @@ function renderHorizontal(boxTitle, all, avMap, th) {
   ctx.save(); ctx.textAlign = "center"; ctx.shadowColor = th.p1; ctx.shadowBlur = 32;
   ctx.fillStyle = "#ffffff"; ctx.font = "bold 76px sans-serif";
   ctx.fillText(fitStr(ctx, boxTitle.toUpperCase(), W - 260), W / 2, 138); ctx.restore();
-  const pills = [`TỔNG THÀNH VIÊN: ${all.length}`, `OWNER & QTV: ${(owner ? 1 : 0) + admins.length}`, `THÀNH VIÊN: ${members.length}`, `STYLE: ${th.name}`];
+  const pills = [`TỔNG THÀNH VIÊN: ${all.length}`, `OWNER & QTV: ${owners.length + admins.length}`, `THÀNH VIÊN: ${members.length}`, `STYLE: ${th.name}`];
   const pw = 440, pg = 26, spx = (W - (pw * 4 + pg * 3)) / 2;
   pills.forEach((txt, i) => {
     const px = spx + i * (pw + pg);
@@ -190,14 +190,24 @@ function renderHorizontal(boxTitle, all, avMap, th) {
     ctx.fillText(txt, px + pw / 2, 215);
   });
   let curY = headerH;
-  if (owner) {
-    chamferBox(ctx, 560, curY, W - 1120, 305, 28, th.card, th.gold, 3.5);
+  if (owners.length) {
+    chamferBox(ctx, 90, curY, W - 180, 305, 28, th.card, th.gold, 3.5);
     ctx.fillStyle = th.gold; ctx.font = "bold 26px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("★ TẦNG 1 • OWNER ★", W / 2, curY + 42);
-    drawAvatar(ctx, avMap.get(owner.id), W / 2, curY + 150, 86, th.gold, "#ff9900", owner.name);
-    chamferBox(ctx, W / 2 - 100, curY + 220, 200, 34, 8, th.gold, "#ffffff", 1.5);
-    ctx.fillStyle = "#0b0f19"; ctx.font = "bold 20px sans-serif"; ctx.fillText("OWNER", W / 2, curY + 244);
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold 31px sans-serif"; ctx.fillText(fitStr(ctx, owner.name, 820), W / 2, curY + 286);
+    ctx.fillText(`★ TẦNG 1 • OWNER (${owners.length}) ★`, W / 2, curY + 42);
+    const ownerCols = Math.min(owners.length, 6), ownerCardW = Math.min(360, (W - 260) / ownerCols);
+    const ownerGap = 24, totalOwnerW = owners.length <= 6 ? owners.length * ownerCardW + (owners.length - 1) * ownerGap : 0;
+    owners.forEach((item, i) => {
+      const row = Math.floor(i / ownerCols), col = i % ownerCols;
+      const rowCount = Math.min(ownerCols, owners.length - row * ownerCols);
+      const rowW = rowCount * ownerCardW + (rowCount - 1) * ownerGap;
+      const x = (W - rowW) / 2 + col * (ownerCardW + ownerGap);
+      const cx = x + ownerCardW / 2, cy = curY + 100 + row * 145;
+      drawAvatar(ctx, avMap.get(item.id), cx, cy, 58, th.gold, "#ff9900", item.name);
+      ctx.fillStyle = "#0b0f19"; ctx.font = "bold 17px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("OWNER", cx, cy + 82);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 22px sans-serif";
+      ctx.fillText(fitStr(ctx, item.name, ownerCardW - 20), cx, cy + 111);
+    });
   }
   curY += ownerH;
   if (admins.length > 0) {
