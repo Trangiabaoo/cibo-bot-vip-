@@ -165,7 +165,7 @@ function renderHorizontal(boxTitle, all, avMap, th) {
   const owners = all.filter(m => m.isOwner);
   const admins = all.filter(m => !m.isOwner && m.isAdmin);
   const members = all.filter(m => !m.isOwner && !m.isAdmin);
-  const W = 2400, headerH = 295, ownerH = owners.length ? 350 : 80;
+  const W = 2400, headerH = 295, ownerRows = Math.ceil(owners.length / 6), ownerH = owners.length ? 95 + ownerRows * 145 : 80;
   const adminCols = Math.min(Math.max(admins.length, 1), 8);
   const adminRows = admins.length ? Math.ceil(admins.length / adminCols) : 0;
   const adminH = admins.length ? (95 + adminRows * 225) : 0;
@@ -191,11 +191,11 @@ function renderHorizontal(boxTitle, all, avMap, th) {
   });
   let curY = headerH;
   if (owners.length) {
-    chamferBox(ctx, 90, curY, W - 180, 305, 28, th.card, th.gold, 3.5);
+    chamferBox(ctx, 90, curY, W - 180, ownerH - 20, 28, th.card, th.gold, 3.5);
     ctx.fillStyle = th.gold; ctx.font = "bold 26px sans-serif"; ctx.textAlign = "center";
     ctx.fillText(`★ TẦNG 1 • OWNER (${owners.length}) ★`, W / 2, curY + 42);
     const ownerCols = Math.min(owners.length, 6), ownerCardW = Math.min(360, (W - 260) / ownerCols);
-    const ownerGap = 24, totalOwnerW = owners.length <= 6 ? owners.length * ownerCardW + (owners.length - 1) * ownerGap : 0;
+    const ownerGap = 24;
     owners.forEach((item, i) => {
       const row = Math.floor(i / ownerCols), col = i % ownerCols;
       const rowCount = Math.min(ownerCols, owners.length - row * ownerCols);
