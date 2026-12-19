@@ -257,7 +257,8 @@ async function handleMessage(api, event, modules) {
     }
   }
 
-  if (modules.event?.handleWizardReply && await modules.event.handleWizardReply({ api, event, group, db })) return;
+  const wizardStaff = ["OWNER", "ADMIN_BOT", "QTV_BOX"].includes(role);
+  if (modules.event?.handleWizardReply && await modules.event.handleWizardReply({ api, event, group, db, isStaff: wizardStaff })) return;
   if (!text.startsWith(prefix)) return;
   if (global.LAST_MENU_MSG?.[threadID]) { api.unsendMessage(global.LAST_MENU_MSG[threadID], () => {}); delete global.LAST_MENU_MSG[threadID]; }
   const args = text.slice(prefix.length).trim().split(/\s+/);
