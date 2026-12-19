@@ -179,7 +179,9 @@ function renderHorizontal(boxTitle, all, avMap, th) {
   const memCols = Math.min(24, Math.max(12, Math.ceil(Math.max(1, members.length) / 8)));
   const memRows = members.length ? Math.ceil(members.length / memCols) : 1;
   const memRowH = 172, memH = 110 + memRows * memRowH + 40, footerH = 95;
-  const H = Math.max(1350, headerH + ownerH + adminH + memH + footerH);\n  // Keep the requested horizontal format horizontal even for large boxes.\n  const W = Math.max(2400, H + 240);
+  const H = Math.max(1350, headerH + ownerH + adminH + memH + footerH);
+  // Keep the requested horizontal format horizontal even for large boxes.
+  const W = Math.max(2400, H + 240);
   const cv = createCanvas(W, H), ctx = cv.getContext("2d");
   const bg = ctx.createRadialGradient(W / 2, 240, 120, W / 2, H / 2, Math.max(W, H) * 0.85);
   bg.addColorStop(0, th.bg2); bg.addColorStop(1, th.bg1); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
