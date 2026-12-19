@@ -266,14 +266,16 @@ async function handleMenuReply(api, event, isOwner, prefix, db) {
   return true;
 }
 async function updateCmd(ctx) {
-  const { api, event, args, isOwner, prefix, db, saveDB } = ctx, ups = loadAutoUpdates(db), sub = (args[0] || "").toLowerCase();
-  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, saveDB, true); return api.sendSafe(`📢 Đã gửi Thiệp Update VIP tới ${n} box!`, event.threadID, event.messageID); }
+  const { api, event, args, isOwner, prefix, db } = ctx;
+  const persist = ctx.saveDB || saveDB;
+  const ups = loadAutoUpdates(db), sub = (args[0] || "").toLowerCase();
+  if ((sub === "tb" || sub === "broadcast") && isOwner) { const n = await broadcastRentUpdate(api, db, persist, true); return api.sendSafe(`📢 Đã gửi Thiệp Update VIP tới ${n} box!`, event.threadID, event.messageID); }
   if ((sub === "add" || sub === "fix") && isOwner) {
     const r = args.slice(1).join(" ").split("|").map(x => (x || "").trim());
     const feat = sub === "fix" ? "Nâng cấp & Vá lỗi hệ thống VIP" : r[0], fix = sub === "fix" ? r[0] : (r[1] || "Tối ưu hệ thống"), test = sub === "fix" ? (r[1] || "!menu") : (r[2] || "!menu");
     if (!feat && !fix) return api.sendSafe(`⚠️ Dùng: ${prefix}update add <tính năng> | <fix lỗi> | <lệnh test>`, event.threadID, event.messageID);
-    const en = addNewUpdate(db, saveDB, { feat, fix, test });
-    const sent = await broadcastRentUpdate(api, db, saveDB, false);
+    const en = addNewUpdate(db, persist, { feat, fix, test });
+    const sent = await broadcastRentUpdate(api, db, persist, false);
     const img = await renderUpdatePoster(en, db, api).catch(() => null);
     const body = `✅ ĐÃ TẠO BẢN CẬP NHẬT ${en.ver}
 ✨ Nội dung mới: ${en.feat}
