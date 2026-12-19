@@ -11,13 +11,13 @@ const CATS = [
   { id: 4, name: "TƯƠNG TÁC & GIẢI TRÍ", cmds: ["!check", "!checkall", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck", "!xacnhan", "!huyreset", "!doanchu", "!hoidap", "!traloi", "!topdiem"] },
   { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add", "!kick", "!setname", "!setnick", "!members", "!boxinfo", "!boxid", "!id", "!qtvset", "!addqtv", "!delqtv", "!listqtv", "!ban", "!unban", "!mute", "!unmute", "!tagall"] },
   { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!antispam", "!security", "!rule", "!welcome", "!setwelcome", "!goodbye", "!setgoodbye"] },
-  { id: 7, name: "OWNER & QUẢN TRỊ", cmds: ["!owner", "!admin", "!bot on/off", "!botontv", "!unsend", "!shortcut", "!sc xem", "!sc xoa", "!setaction"] },
-  { id: 8, name: "TƯƠNG TÁC VIP", cmds: ["!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction"] },
+  { id: 7, name: "CHỦ BOT & QUẢN TRỊ", cmds: ["!owner", "!admin", "!bot on/off", "!botontv", "!unsend", "!shortcut", "!sc xem", "!sc xoa", "!setaction"] },
+  { id: 8, name: "TIỆN ÍCH & PHÍM TẮT", cmds: ["!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction"] },
   { id: 9, name: "THIẾT KẾ & ẢNH BOX", cmds: ["!design", "!ve", "!boximg ngang", "!boxmap ngang", "!taoanhbox ngang", "!taoanhbox doc", "!taoanhbox vuong"], note: "🖼️ Lệnh boximg, boxmap và taoanhbox dùng chung bộ dựng poster: lấy danh sách thành viên, phân tầng Owner/QTV và tải avatar từng UID. Có thể chọn hiệu ứng neon, hoangkim, galaxy, huyetma hoặc ngocbich." },
   { id: 10, name: "TRỢ LÝ AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
   { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv", "!prefix", "!unsend", "!admin list", "!admin add", "!admin remove"] }
 ];
-const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ OWNER)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
+const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
   const base = isOwner ? [...CATS, RENT_CAT] : [...CATS];
   base.push({ id: base.length + 1, name: "CẬP NHẬT MỚI", isUpdate: true, cmds: [] });
@@ -26,40 +26,27 @@ function getList(isOwner) {
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
   const latest = loadAutoUpdates(db)[0];
-  const names = {
-    1: "CORE SYSTEM",
-    2: "CULTIVATION WORLD",
-    3: "ECONOMY & PROFILE",
-    4: "MEMBER INTELLIGENCE",
-    5: "GROUP MANAGEMENT",
-    6: "SECURITY CENTER",
-    7: "OWNER & MODERATOR",
-    8: "AUTOMATION & SHORTCUT",
-    9: "VIP DESIGN STUDIO",
-    10: "AI ASSISTANT",
-    11: "BOT ADMINISTRATION"
-  };
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    if (cat.isUpdate) return `│ ✧ ${id}  UPDATE CENTER  •  ${latest?.ver || "LATEST"}`;
-    if (cat.id === 12) return `│ ♛ ${id}  RENTAL CONTROL  [OWNER ONLY]`;
-    return `│ ✦ ${id}  ${names[cat.id] || cat.name}`;
-  }).join("\n");
+    if (cat.isUpdate) return `│ ✧ ${id}  TRUNG TÂM CẬP NHẬT  •  ${latest?.ver || "MỚI NHẤT"}`;
+    if (cat.id === 12) return `│ ♛ ${id}  QUẢN LÝ THUÊ BOT  •  CHỈ CHỦ BOT`;
+    return `│ ◈ ${id}  ${cat.name}`;
+  }).join("\\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return `╭──────── ✦ CIBO BOT VIP ✦ ────────╮
-│          PEAK SUPREME EDITION
-├────────── COMMAND DIRECTORY ────────
+  return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
+│       PEAK SUPREME EDITION
+├──────── DANH MỤC CHỨC NĂNG ────────
 ${rows}
-├────────── QUICK NAVIGATION ─────────
-│ Gửi số danh mục để xem lệnh chi tiết
-│ 0  •  Quay lại trang chủ
+├────────── CÁCH SỬ DỤNG ────────────
+│ Gửi số thứ tự để mở danh mục lệnh
+│ 0  •  Trở về trang chủ
 │ ${prefix}menu tim <từ khóa>  •  Tìm lệnh
-│ ${prefix}update  •  Xem bản cập nhật
-├────────── OWNER CONTACT ────────────
+│ ${prefix}update  •  Xem tin cập nhật
+├────────── LIÊN HỆ CHỦ BOT ─────────
 │ ♛ BẢO TRẦN  •  UID: ${ownerUid}
 │ ☎ 0943157274
 │ FB: facebook.com/share/1LFQh4kQmx
-╰────── RENTAL • PARTNERSHIP • SUPPORT ─╯`;
+╰────── THUÊ BOT • HỢP TÁC • HỖ TRỢ ─╯`;
 }
 
 const COMMAND_GUIDES = {
@@ -85,7 +72,7 @@ const COMMAND_GUIDES = {
   exp: "Xem kinh nghiệm tu luyện.",
   breakthrough: "Thử đột phá khi đủ điều kiện.",
   cultivation: "Mở thông tin hệ thống tu tiên.",
-  addtuvi: "Owner/QTV điều chỉnh dữ liệu tu tiên.",
+  addtuvi: "Chủ bot/QTV điều chỉnh dữ liệu tu tiên.",
   settuvi: "Thiết lập cảnh giới theo quyền được cấp.",
   canhgioitutien: "Xem danh sách cảnh giới.",
   canhgioi: "Xem cảnh giới hiện tại.",
@@ -117,7 +104,7 @@ const COMMAND_GUIDES = {
   checktuan: "Xem thống kê tuần.",
   checkthang: "Xem thống kê tháng.",
   profile: "Xem hồ sơ thành viên.",
-  resetcheck: "Owner/QTV tạo yêu cầu reset; cần xác nhận.",
+  resetcheck: "Chủ bot/QTV tạo yêu cầu đặt lại; cần xác nhận.",
   xacnhan: "Xác nhận thao tác reset đang chờ.",
   huyreset: "Hủy thao tác reset đang chờ.",
   doanchu: "Mở trò đoán chữ.",
@@ -177,16 +164,32 @@ const COMMAND_GUIDES = {
 };
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
-    const ups = loadAutoUpdates(db).map((u, i) => `✧ #${i + 1} [${u.time}] ${u.title}\n   └─ Test: ${String(u.test || "!menu").replace(/^!/, prefix)}`).join("\n");
-    return `╔══════ ✦ CIBO SUPREME ✦ ══════╗\n◈ SUPREME UPDATE LOG\n╠══════════════════════════════╣\n${ups || "Chưa có bản cập nhật mới."}\n╠══════════════════════════════╣\n♛ Owner: ${prefix}update add <tên> | <lệnh test>\n↩ Gửi 0 để quay lại menu\n╚══════════════════════════════╝`;
+    const ups = loadAutoUpdates(db).map((u, i) =>
+      `✧ ${i + 1}. [${u.time}] ${u.title || u.feat || "Cập nhật hệ thống"}\\n   └─ Lệnh kiểm tra: ${String(u.test || "!menu").replace(/^!/, prefix)}`
+    ).join("\\n");
+    return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
+│          NHẬT KÝ CẬP NHẬT
+├──────────────────────────────
+${ups || "Chưa có bản cập nhật mới."}
+├──────────────────────────────
+│ Owner: ${prefix}update add <tính năng> | <sửa lỗi> | <lệnh thử>
+│ Gửi 0 để quay lại danh mục chính
+╰──────── PEAK SUPREME ─────────╯`;
   }
   const cmds = cat.cmds.map((c, i) => {
     const root = c.replace(/^!/, "").split(/[ <]/)[0].toLowerCase();
     const hint = COMMAND_GUIDES[root];
-    return `✦ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `  › ${hint}` : ""}`;
-  }).join("\n");
-  const note = cat.note ? `\n◈ NOTE: ${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
-  return `╔══════ ✦ CIBO VIP ✦ ══════╗\n◈ ${cat.name}\n╠══════════════════════════╣\n${cmds}${note}\n╠══════════════════════════╣\n➤ Gửi 0 để quay lại menu chính\n➤ ${prefix}menu tim <từ khóa> để tìm lệnh\n╚════ DARK LUXURY COMMANDS ════╝`;
+    return `◈ ${String(i + 1).padStart(2, "0")}  ${c.replace(/^!/, prefix)}${hint ? `\\n   └─ ${hint}` : ""}`;
+  }).join("\\n");
+  const note = cat.note ? `\\n✧ GHI CHÚ: ${cat.note.replace(/!([a-z])/gi, `${prefix}$1`)}` : "";
+  return `╭────── ✦ CIBO BOT VIP ✦ ──────╮
+│ ${String(cat.id).padStart(2, "0")}  •  ${cat.name}
+├──────────────────────────────
+${cmds}${note}
+├──────────────────────────────
+│ Gửi 0 để quay lại danh mục chính
+│ ${prefix}menu tim <từ khóa>  •  Tìm lệnh
+╰──────── PEAK SUPREME ─────────╯`;
 }
 function makeMenuPoster(isOwner, prefix, db) {
   const list = getList(isOwner), W = 1200, H = 1640, cv = createCanvas(W, H), ctx = cv.getContext("2d");
@@ -233,9 +236,9 @@ async function openMenu(ctx) {
   sessions.set(key, { isOwner, prefix, time: Date.now() });
   if (["tim", "search", "find"].includes(String(args?.[0] || "").toLowerCase())) {
     const q = args.slice(1).join(" ").trim().toLowerCase();
-    if (!q) return sendMenu(api, event, `🔎 TÌM LỆNH\nDùng: ${prefix}menu tim <từ khóa>\nVí dụ: ${prefix}menu tim check`);
+    if (!q) return sendMenu(api, event, `🔎 TÌM KIẾM LỆNH\nCách dùng: ${prefix}menu tim <từ khóa>\nVí dụ: ${prefix}menu tim check`);
     const hits = list.flatMap(cat => cat.cmds.filter(cmd => cmd.toLowerCase().includes(q)).map(cmd => `• ${cmd.replace(/^!/, prefix)} — ${cat.name}`));
-    return sendMenu(api, event, hits.length ? `🔎 KẾT QUẢ TÌM “${q}”\n${hits.slice(0, 30).join("\n")}` : `Không tìm thấy lệnh “${q}”.`);
+    return sendMenu(api, event, hits.length ? `🔎 KẾT QUẢ CHO “${q}”\n${hits.slice(0, 30).join("\n")}` : `Không tìm thấy lệnh “${q}”.`);
   }
   if (!isNaN(num) && num >= 1 && num <= list.length) {
     const found = list.find(c => c.id === num);
@@ -268,11 +271,14 @@ async function updateCmd(ctx) {
     const r = args.slice(1).join(" ").split("|").map(x => (x || "").trim());
     const feat = sub === "fix" ? "Nâng cấp & Vá lỗi hệ thống VIP" : r[0], fix = sub === "fix" ? r[0] : (r[1] || "Tối ưu hệ thống"), test = sub === "fix" ? (r[1] || "!menu") : (r[2] || "!menu");
     if (!feat && !fix) return api.sendSafe(`⚠️ Dùng: ${prefix}update add <tính năng> | <fix lỗi> | <lệnh test>`, event.threadID, event.messageID);
-    const en = addNewUpdate(db, saveDB, { feat, fix, test }), img = await renderUpdatePoster(en, db, api).catch(() => null);
-    const body = `✅ ĐÃ TẠO UPDATE MỚI & RESET TRẠNG THÁI!
-🔖 ${en.ver} | ✨ ${en.feat}
-🛠️ Fix: ${en.fix}
-👉 Gõ ${prefix}update tb để phát toàn bộ box!`;
+    const en = addNewUpdate(db, saveDB, { feat, fix, test });
+    const sent = await broadcastRentUpdate(api, db, saveDB, false);
+    const img = await renderUpdatePoster(en, db, api).catch(() => null);
+    const body = `✅ ĐÃ TẠO BẢN CẬP NHẬT ${en.ver}
+✨ Nội dung mới: ${en.feat}
+🛠️ Sửa lỗi: ${en.fix}
+📢 Đã tự động gửi tới ${sent} nhóm đang thuê bot.
+👉 Dùng ${prefix}update tb nếu Owner muốn gửi lại.`;
     return api.sendSafe(img ? { body, attachment: fs.createReadStream(img) } : body, event.threadID, event.messageID);
   }
   const latest = ups[0], img = latest ? await renderUpdatePoster(latest, db, api).catch(() => null) : null, txt = renderSub(getList(isOwner).find(c => c.isUpdate), prefix, db);
