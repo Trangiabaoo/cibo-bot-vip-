@@ -81,7 +81,7 @@ async function pkPlayer({ api, event, user }) {
     if (!hasChar(api, event, user)) return;
     const m = Object.keys(event.mentions || {});
     if (!m.length || m[0] === event.senderID) return api.sendSafe("⚠️ Hãy @tag đối thủ hợp lệ!", event.threadID, event.messageID);
-    const enemy = getUser(m[0], (event.mentions[m[0]] || "Đối thủ").replace(/^@/, ""));
+    const enemy = getUser(m[0], (event.mentions[m[0]] || "Đối thủ").replace(/^@/, ""), event.threadID);
     if (!enemy.tutien?.created) return api.sendSafe(`❌ ${enemy.name} chưa nhập môn Tu Tiên!`, event.threadID, event.messageID);
     const win = (user.tutien.atk * 2 + user.tutien.def + Math.random() * 50) >= (enemy.tutien.atk * 2 + enemy.tutien.def + Math.random() * 50);
     if (win) { user.tutien.exp += 120; user.balance += 500; } else { enemy.tutien.exp += 120; enemy.balance += 500; }
@@ -143,7 +143,7 @@ async function addTuVi({ api, event, args, isOwner, db }) {
   const mIds = Object.keys(mentions || {});
   const uidArg = args.find(a => /^\d{6,}$/.test(a) && String(a) !== String(amount));
   const hasTag = (event.body || "").includes("@") || args.some(a => !/^-?\d+$/.test(a)); if (hasTag && !messageReply?.senderID && !mIds.length && !uidArg) return api.sendSafe("⚠️ Không tìm thấy thành viên khớp với @tag! Hãy kiểm tra lại tên/biệt danh hoặc Reply tin nhắn người đó.", threadID, messageID); const targetID = String(messageReply?.senderID || mIds[0] || uidArg || senderID);
-  const targetUser = getUser(targetID);
+  const targetUser = getUser(targetID, "Thành viên", threadID);
   if (!targetUser.tutien || !targetUser.tutien.created) {
     targetUser.tutien = { created: true, dao: "Chính Đạo", realmIndex: 0, level: 1, exp: 0, hp: 100, maxHp: 100, atk: 15, def: 10 };
   }
@@ -170,18 +170,18 @@ async function canhGioiTuTien({ api, event, group }) {
   const botID = String(api.getCurrentUserID());
   const pIDs = (ti?.participantIDs || Object.keys(group?.interact?.users || {})).map(String).filter(id => id && id !== botID);
   const uMap = Object.fromEntries((ti?.userInfo || []).map(u => [String(u.id), u.name]));
-  const need = pIDs.filter(id => badN(getUser(id)?.name, id) && badN(group?.interact?.names?.[id], id) && badN(uMap[id], id));
+  const need = pIDs.filter(id => badN(getUser(id, "Thành viên", threadID)?.name, id) && badN(group?.interact?.names?.[id], id) && badN(uMap[id], id));
   for (let i = 0; i < need.length; i += 40) {
     try {
       const info = await new Promise(r => api.getUserInfo(need.slice(i, i + 40), (e, d) => r(e ? {} : (d || {}))));
-      for (const [id, v] of Object.entries(info)) if (v?.name && !badN(v.name, id)) { uMap[id] = v.name; getUser(id).name = v.name; if (group?.interact?.names) group.interact.names[id] = v.name; }
+      for (const [id, v] of Object.entries(info)) if (v?.name && !badN(v.name, id)) { uMap[id] = v.name; getUser(id, v.name, threadID).name = v.name; if (group?.interact?.names) group.interact.names[id] = v.name; }
     } catch {}
   }
   const board = REALMS.map((r, i) => `🔸 ${i + 1}. ${r.name}: ${MSG_MILESTONES[i]} tin nhắn`).join("\n");
   const members = [];
   for (const uid of pIDs) {
     const msgs = Number(group?.interact?.users?.[uid]?.all || 0);
-    const u = getUser(uid);
+    const u = getUser(uid, "Thành viên", threadID);
     const name = (!badN(u?.name, uid) ? u.name : null) || (!badN(group?.interact?.names?.[uid], uid) ? group.interact.names[uid] : null) || (!badN(uMap[uid], uid) ? uMap[uid] : null) || ti?.nicknames?.[uid] || uid;
     let mIdx = -1;
     for (let i = 0; i < MSG_MILESTONES.length; i++) if (msgs >= MSG_MILESTONES[i]) mIdx = i;
