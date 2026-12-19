@@ -1,0 +1,57 @@
+name: Dependency lockfile and audit check
+
+on:
+  pull_request:
+    branches: [main, feature/cibo-menu-and-group-hardening]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+          package-manager-cache: false
+      - name: Generate initial lockfile without lifecycle scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Apply non-breaking audit remediations only
+        shell: bash
+        run: |
+          set +e
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          status=$?
+          echo "npm audit fix exit code: $status"
+          echo "Only semver-compatible changes are permitted; no --force is used."
+          exit 0
+      - name: Verify clean install without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Rebuild canvas only (skip the root Messenger postinstall)
+        run: npm rebuild canvas --no-audit --no-fund
+      - name: Smoke-test canvas rendering and CIBO image modules
+        run: node scripts/test-canvas-smoke.js
+      - name: Save complete production audit report
+        shell: bash
+        run: |
+          set +e
+          npm audit --omit=dev --json > npm-audit-report.json
+          status=$?
+          echo "npm audit exit code: $status"
+          node -e "const r=require('./npm-audit-report.json'); console.log(JSON.stringify(r.metadata?.vulnerabilities || {}, null, 2))"
+          exit 0
+      - name: Enforce no high or critical production advisories
+        run: npm audit --omit=dev --audit-level=high
+      - name: Preserve candidate lockfile and audit report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cibo-security-remediation-candidate
+          path: |
+            package-lock.json
+            npm-audit-report.json
+          if-no-files-found: error
+          retention-days: 7
