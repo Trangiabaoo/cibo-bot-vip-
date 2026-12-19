@@ -2,7 +2,7 @@ name: Dependency lockfile and audit check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/cibo-menu-and-group-hardening]
 
 permissions:
   contents: read
