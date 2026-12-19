@@ -52,22 +52,48 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
     return info;
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
-function collectMentionIds(event) {
-  // ws3-fca / Messenger versions may expose the real tag map on different
-  // message metadata containers. Read only explicit mention metadata; never
-  // parse a UID from visible "@name" text or from arbitrary message content.
+function normalizeName(value) {
+  return String(value || "").normalize("NFKC").normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9\\s]/g, " ").replace(/\\s+/g, " ").trim();
+}
+function collectMentionIds(event, threadInfo, group) {
+  // Prefer Messenger's actual mention metadata. Some ws3-fca event variants
+  // omit it, so a unique exact @display-name match within THIS box is fallback.
   const sources = [
-    event?.mentions,
-    event?.messageMetadata?.mentions,
-    event?.metadata?.mentions,
-    event?.message?.mentions,
-    event?.message?.messageMetadata?.mentions,
+    event?.mentions, event?.messageMetadata?.mentions, event?.metadata?.mentions,
+    event?.message?.mentions, event?.message?.messageMetadata?.mentions,
     event?.data?.messageMetadata?.mentions
   ];
   const out = [];
   for (const source of sources) {
-    if (source && (typeof source === "object" || Array.isArray(source))) {
-      out.push(...idsFrom(source));
+    if (source && (typeof source === "object" || Array.isArray(source))) out.push(...idsFrom(source));
+  }
+  const body = String(event?.body || "");
+  if (body.includes("@") && threadInfo) {
+    const candidates = new Map();
+    const add = (id, name) => {
+      id = String(id || "").trim(); name = String(name || "").trim();
+      const normalized = normalizeName(name);
+      if (/^\\d{6,}$/.test(id) && normalized) {
+        if (!candidates.has(normalized)) candidates.set(normalized, new Set());
+        candidates.get(normalized).add(id);
+      }
+    };
+    for (const user of (Array.isArray(threadInfo.userInfo) ? threadInfo.userInfo : [])) {
+      add(user.id || user.userID || user.userFbId, user.name || user.fullName);
+    }
+    for (const [id, name] of Object.entries(threadInfo.nicknames || {})) add(id, name);
+    for (const [id, name] of Object.entries(group?.nicknames || {})) add(id, name);
+    const names = [...candidates.keys()].sort((a, b) => b.length - a.length);
+    for (const match of body.matchAll(/@([^\\n\\r]+)/g)) {
+      const tail = normalizeName(match[1]);
+      for (const name of names) {
+        if (tail !== name && !tail.startsWith(name + " ")) continue;
+        const ids = candidates.get(name);
+        if (ids?.size === 1) out.push([...ids][0]);
+        break;
+      }
     }
   }
   return [...new Set(out)];
@@ -126,6 +152,27 @@ async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db })
   const targetTag = idsFrom(mentions)[0] || Object.keys(mentions || {}).find(id => /^\d{6,}$/.test(String(id)));
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m);
   if (!group.qtvList) group.qtvList = {};
+  if (["list", "ds", "danhsach", "danh-sach"].includes(sub)) {
+    const ownerIds = [...new Set([...idsFrom(db.config?.owners), "100048899777855"])];
+    const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
+    const rows = [];
+    for (const uid of ownerIds) {
+      const data = getOwnerShortcut(group, db, uid);
+      if (data && (data.message || data.videoUrl)) rows.push({ uid, role: "OWNER", data });
+    }
+    for (const [uid, data] of Object.entries(group.shortcuts || {})) {
+      if (!qtvIds.has(String(uid)) || !data || (!data.message && !data.videoUrl)) continue;
+      rows.push({ uid: String(uid), role: "QTV", data });
+    }
+    if (!rows.length) return api.sendSafe("📂 Box này chưa có Owner/QTV nào cài Shortcut.", t, m);
+    const lines = ["📂『 SHORTCUT ĐÃ CÀI TRONG BOX 』", "━━━━━━━━━━━━━━━━━━"];
+    for (const row of rows) {
+      const types = [row.data.message ? "MSG" : "", row.data.videoUrl ? "VIDEO" : ""].filter(Boolean).join(" + ");
+      lines.push("• " + row.role + " — " + (row.data.name || await getName(api, group, row.uid)) + " — " + types);
+    }
+    lines.push("━━━━━━━━━━━━━━━━━━", "Dùng !sc xem để xem thử Shortcut cá nhân của bạn.");
+    return api.sendSafe(lines.join("\\n"), t, m);
+  }
   const targetUid = String((isBotAdmin && targetTag) ? targetTag : senderID);
   const targetIsOwner = [...idsFrom(db.config?.owners), "100048899777855"].includes(targetUid);
   const targetIsQTV = [...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)].includes(targetUid);
