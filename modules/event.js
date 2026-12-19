@@ -176,9 +176,12 @@ function renderEvent(ev, prefix) {
     "┃ 🥈 TOP 2: " + clean(ev.prizes?.top2 || "Chưa thiết lập", 100),
     "┃ 🥉 TOP 3: " + clean(ev.prizes?.top3 || "Chưa thiết lập", 100),
     "┃ 👥 Đã tham gia: " + participants.length,
-    "┃ 📍 Trạng thái: " + (ev.status === "open" ? "ĐANG MỞ" : ev.status === "closed" ? "ĐÃ KẾT THÚC" : "ĐÃ HỦY"),
+    "┃ 👥 Giới hạn: " + (ev.maxParticipants || (numberRange(ev) ? numberRange(ev).max - numberRange(ev).min + 1 : "Không giới hạn")) + (ev.registrationClosed ? " • ĐÃ KHÓA ĐĂNG KÝ" : ""),
+    "┃ 📍 Trạng thái: " + (ev.status === "draft" ? "CHỜ MỞ ĐĂNG KÝ" : ev.status === "open" ? "ĐANG ĐĂNG KÝ" : ev.status === "playing" ? "ĐANG CHƠI" : ev.status === "closed" ? "ĐÃ KẾT THÚC" : "ĐÃ HỦY"),
     "┣━━━━━━━━━━━━━━━━━━━━━━━━━━┫",
-    "┃ Tham gia: " + prefix + "event thamgia",
+    "┃ Đăng ký: " + prefix + "event thamgia",
+    "┃ Mở đăng ký: " + prefix + "event mo",
+    "┃ Bắt đầu chơi: " + prefix + "batdau",
     "┃ Xem sự kiện: " + prefix + "event xem",
     "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯"
   ].join("\n");
@@ -288,7 +291,9 @@ async function handleEvent({ api, event, args, prefix, group, isStaff }) {
     if (!open || open.status !== "open" || open.registrationClosed) return api.sendSafe("⏳ Box hiện không nhận đăng ký mới.", threadID, messageID);
     const uid = String(senderID);
     if (open.participants[uid]) return api.sendSafe("✅ Bạn đã đăng ký event này rồi.", threadID, messageID);
-    const cap = Math.min(MAX_PARTICIPANTS, Number(open.maxParticipants) || MAX_PARTICIPANTS);
+    const range = numberRange(open);
+    const inferredCap = range ? range.max - range.min + 1 : MAX_PARTICIPANTS;
+    const cap = Math.min(MAX_PARTICIPANTS, Number(open.maxParticipants) || inferredCap);
     if (participantCount(open) >= cap) { open.registrationClosed = true; saveDB(); return api.sendSafe("⚠️ Event đã đủ số lượng và tự khóa đăng ký.", threadID, messageID); }
     const assignedNumber = chooseUniqueNumber(open);
     if (numberRange(open) && assignedNumber == null) { open.registrationClosed = true; saveDB(); return api.sendSafe("⚠️ Đã hết số trong phạm vi event. Đăng ký tự động đóng.", threadID, messageID); }
@@ -342,7 +347,7 @@ module.exports = {
   name: "event",
   title: "Sự Kiện Riêng Từng Box",
   description: "Tạo event theo hội thoại reply bot, tự đề xuất thể lệ theo loại sự kiện, đăng ký và công bố TOP 1–3.",
-  usage: ["!event batdau", "!event thamgia", "!event xem", "!event top", "!event ketthuc", "!event huy", "!event setthuong top1 | giải nhất | top2 | giải nhì | top3 | giải ba"],
+  usage: ["!event batdau", "!event mo", "!event thamgia", "!batdau", "!event xem", "!event top", "!event ketthuc", "!event huy", "!event setthuong top1 | giải nhất | top2 | giải nhì | top3 | giải ba"],
   commands: { event: handleEvent, batdau: startGame },
   activeEvent,
   handleWizardReply
