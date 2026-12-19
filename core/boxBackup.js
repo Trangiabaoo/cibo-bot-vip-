@@ -32,7 +32,8 @@ function createBoxBackup(threadID, group) {
   return { ...payload, createdAt: new Date().toISOString(), sha256: digestPayload(payload) };
 }
 
-// SHA-256 here detects accidental corruption; it is not a signature or proof of origin.\nfunction validateBoxBackup(backup, expectedThreadID) {
+// SHA-256 here detects accidental corruption; it is not a signature or proof of origin.
+function validateBoxBackup(backup, expectedThreadID) {
   const id = String(expectedThreadID || "");
   if (!/^\d{5,30}$/.test(id)) return { valid: false, reason: "invalid_target" };
   if (!backup || typeof backup !== "object" || Array.isArray(backup)) return { valid: false, reason: "invalid_envelope" };
