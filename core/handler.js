@@ -139,12 +139,12 @@ async function handleMessage(api, event, modules) {
       const rows = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
         : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
       const normName = value => String(value || "").normalize("NFKD")
-        .replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
-        .replace(/[^a-z0-9 ]/g, " ").split(/\\s+/).filter(Boolean).join(" ");
+        .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+        .replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).join(" ");
       const byName = new Map();
       for (const row of rows) {
         const uid = String(row.id || row.userID || row.userFbId || "");
-        if (!/^\\d{6,}$/.test(uid)) continue;
+        if (!/^\d{6,}$/.test(uid)) continue;
         for (const name of [row.name, row.fullName, liveInfo?.nicknames?.[uid], group?.nicknames?.[uid]]) {
           const normalized = normName(name);
           if (normalized) { const bucket = byName.get(normalized) || new Set(); bucket.add(uid); byName.set(normalized, bucket); }
