@@ -43,12 +43,12 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
     if (!r.data || !r.data.length) throw new Error("Media rỗng");
     fs.writeFileSync(f, Buffer.from(r.data));
     const info = await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid, true);
-    if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(String(info.messageID)); }
+    if (info?.messageID) { trackShortcutMessage(tid, info.messageID); }
     return info;
   } catch (err) {
     console.error("[SHORTCUT] Gửi media lỗi:", err.message);
     const info = await api.sendSafe(`${txt}\n⚠️ Không tải được video gốc; đây là liên kết dự phòng: ${url}`, tid, mid, true);
-    if (info?.messageID) { global.SHORTCUT_MSGS = global.SHORTCUT_MSGS || new Set(); global.SHORTCUT_MSGS.add(String(info.messageID)); }
+    if (info?.messageID) { trackShortcutMessage(tid, info.messageID); }
     return info;
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
