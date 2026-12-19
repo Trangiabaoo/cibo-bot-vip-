@@ -8,25 +8,25 @@ const CATS = [
   { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!uptime", "!prefix", "!admin", "!owner", "!permission", "!time", "!date", "!calc", "!translate", "!weather", "!coin", "!random"] },
   { id: 2, name: "HỆ THỐNG TU TIÊN", cmds: ["!tuvi", "!exp", "!tuluyen", "!breakthrough", "!top tuvi", "!cultivation", "!addtuvi", "!canhgioitutien", "!sanboss", "!tudo", "!deotrangbi", "!stat"] },
   { id: 3, name: "KINH TẾ & TIỀN TỆ", cmds: ["!balance", "!sodu", "!daily", "!work", "!coin", "!transfer", "!shop", "!buy", "!top coin", "!rich"] },
-  { id: 4, name: "SÒNG BẠC CASINO", cmds: ["!casino", "!taixiu", "!dice", "!flip", "!guess", "!spin", "!jackpot", "!casinorule"] },
+  { id: 4, name: "CASINO & TRÒ CHƠI", cmds: ["!casino", "!taixiu", "!dice", "!flip", "!guess", "!spin", "!jackpot", "!casinorule"] },
   { id: 5, name: "TƯƠNG TÁC & THỐNG KÊ", cmds: ["!check", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck day/week/month/all", "!xacnhan", "!huyreset", "!love", "!ship", "!rank", "!top", "!quote", "!joke", "!random"], note: "📊 Check ngày/tuần/tháng/tổng và xem hồ sơ thành viên. 🔐 Reset chỉ Owner hoặc QTV thực hiện: dùng !resetcheck, sau đó !xacnhan để xác nhận hoặc !huyreset để hủy." },
   { id: 6, name: "QUẢN LÝ NHÓM", cmds: ["!kick", "!ban", "!unban", "!mute", "!unmute", "!groupinfo", "!members", "!nickname", "!tagall", "!loc", "!boximg ngang", "!boximg doc"] },
-  { id: 7, name: "TRUNG TÂM BẢO MẬT", cmds: ["!antitag", "!antispam", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!security"] },
-  { id: 8, name: "QUẢN TRỊ VIÊN & OWNER", cmds: ["!addqtv", "!delqtv", "!listqtv", "!owner", "!owner video", "!owner msg", "!owner set"] },
+  { id: 7, name: "BẢO MẬT HỆ THỐNG", cmds: ["!antitag", "!antispam", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!security"] },
+  { id: 8, name: "QTV & OWNER", cmds: ["!addqtv", "!delqtv", "!listqtv", "!owner", "!owner video", "!owner msg", "!owner set"] },
   { id: 9, name: "TỰ ĐỘNG HÓA", cmds: ["!welcome", "!goodbye", "!rule", "!rule set", "!rule edit", "!rule on", "!rule off", "!shortcut"] },
-  { id: 10, name: "XƯỞNG THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox ngang/doc/vuong"], note: "🖼️ Tạo poster thành viên box theo khung ngang, dọc hoặc vuông; hỗ trợ các giao diện màu VIP." },
-  { id: 11, name: "TRÍ TUỆ NHÂN TẠO AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
+  { id: 10, name: "THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox ngang/doc/vuong"], note: "🖼️ Tạo poster thành viên box theo khung ngang, dọc hoặc vuông; hỗ trợ các giao diện màu VIP." },
+  { id: 11, name: "TRÍ TUỆ NHÂN TẠO", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
   { id: 12, name: "QUẢN TRỊ HỆ THỐNG", cmds: ["!bot on", "!bot off", "!botontv", "!bot status", "!admin add", "!admin remove", "!admin list", "!permission", "!update"] }
 ];
-const RENT_CAT = { id: 13, name: "QUẢN LÝ THUÊ BOT (OWNER)", cmds: ["!rent", "!rent add", "!rent remove", "!rent list", "!rent check", "!rent giahan", "!rent set", "!rent info", "!rent price", "!rent stats", "!rent data", "!rent backup", "!rent restore", "!rent history", "!rent storage"] };
+const RENT_CAT = { id: 13, name: "THUÊ BOT (OWNER)", cmds: ["!rent", "!rent add", "!rent remove", "!rent list", "!rent check", "!rent giahan", "!rent set", "!rent info", "!rent price", "!rent stats", "!rent data", "!rent backup", "!rent restore", "!rent history", "!rent storage"] };
 function getList(isOwner) {
   const base = isOwner ? [...CATS, RENT_CAT] : [...CATS];
-  base.push({ id: base.length + 1, name: "🆕 UPDATE NEW (CẬP NHẬT MỚI)", isUpdate: true, cmds: [] });
+  base.push({ id: base.length + 1, name: "🆕 CẬP NHẬT MỚI", isUpdate: true, cmds: [] });
   return base;
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
-  const lines = list.map(c => `🔸 [${c.id}] ${c.name}`).join("\n");
+  const lines = list.map(c => `🔸 [${String(c.id).padStart(2, "0")}] ${c.name}`).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
   const fbLink = `https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr`;
   const footer = `👑 OWNER: Bảo Trần\n🆔 UID: ${ownerUid}\n📱 Zalo/SĐT: 0943157274\n🔗 Link FB: ${fbLink}\n💳 Thuê Bot & Gia Hạn: Liên hệ trực tiếp Owner qua link Facebook trên (hoặc gõ ${prefix}owner)!`;
