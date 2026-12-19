@@ -44,7 +44,7 @@ function renderMain(isOwner, prefix, db) {
     if (cat.isUpdate) return `│ ✧ ${id}  UPDATE CENTER  •  ${latest?.ver || "LATEST"}`;
     if (cat.id === 12) return `│ ♛ ${id}  RENTAL CONTROL  [OWNER ONLY]`;
     return `│ ✦ ${id}  ${names[cat.id] || cat.name}`;
-  }).join("\\n");
+  }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
   return `╭──────── ✦ CIBO BOT VIP ✦ ────────╮
 │          PEAK SUPREME EDITION
