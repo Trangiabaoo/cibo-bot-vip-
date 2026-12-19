@@ -60,7 +60,7 @@ async function handleWarning(ctx) {
   if (command !== "warn") return api.sendSafe("⚠️ Lệnh cảnh cáo không hợp lệ.", threadID, messageID);
   const hasMention = Object.keys(event.mentions || {}).length > 0;
   const hasReply = !!event.messageReply?.senderID;
-  const reason = (hasMention || hasReply ? args : args.slice(1)).join(" ").trim() || "Chưa ghi rõ lý do";
+  const reason = (hasMention || (!hasReply && /^\\d{6,}$/.test(String(args[0] || "").replace(/^@/, ""))) ? args.slice(1) : args).join(" ").trim() || "Chưa ghi rõ lý do";
   if (reason.length > 180) return api.sendSafe("⚠️ Lý do tối đa 180 ký tự.", threadID, messageID);
   if (!Array.isArray(warns[uid])) warns[uid] = [];
   warns[uid].push({ at: Date.now(), by: String(senderID), reason });
