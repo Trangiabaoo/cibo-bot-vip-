@@ -4,12 +4,19 @@ const { getDB, getGroup, getUser, addLog, saveDB } = require("./database");
 const { checkAntiSpam } = require("./antispam");
 
 function idsFrom(value) {
-  if (Array.isArray(value)) return value.map(x => String(x?.id || x?.userID || x || "").trim()).filter(x => /^\d+$/.test(x));
-  if (value && typeof value === "object") return Object.entries(value)
-    .filter(([, v]) => v !== false && v != null)
-    .map(([k, v]) => /^\d+$/.test(k) ? k : String(v?.id || v?.userID || "").trim())
-    .filter(x => /^\d+$/.test(x));
-  return [];
+  const out = [];
+  const add = item => {
+    const id = String(item?.id || item?.userID || item?.userFbId || item?.uid || item || "").trim();
+    if (/^\d{6,}$/.test(id)) out.push(id);
+  };
+  if (Array.isArray(value)) value.forEach(add);
+  else if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (/^\d{6,}$/.test(key)) add(key);
+      if (item !== false && item != null) add(item);
+    }
+  } else add(value);
+  return [...new Set(out)];
 }
 
 const nicknameAttempts = new Map();
@@ -82,7 +89,10 @@ async function getUserRole(api, threadID, senderID, isGroup, group) {
     else if (t.adminIDs && typeof t.adminIDs === "object") raw.push(...Object.keys(t.adminIDs));
     if (Array.isArray(t.admin_ids)) raw.push(...t.admin_ids);
     if (Array.isArray(t.threadAdmins)) raw.push(...t.threadAdmins);
-    const uAdmin = (t.userInfo || []).filter(u => u?.isAdmin || u?.admin || u?.type === "ADMIN").map(u => String(u.id || u.userID));
+    const userRows = Array.isArray(t.userInfo) ? t.userInfo
+      : Object.entries(t.userInfo || {}).map(([id, user]) => ({ id, ...(user || {}) }));
+    const uAdmin = userRows.filter(u => u?.isAdmin || u?.admin || u?.type === "ADMIN")
+      .map(u => String(u.id || u.userID || u.userFbId || ""));
     return [...new Set([...raw.map(a => String(a?.id || a?.userID || a)), ...uAdmin])].filter(x => x && x !== "undefined" && x !== "[object Object]");
   };
   const ti = await getInfoSafe(api, threadID);
@@ -177,7 +187,7 @@ async function handleMessage(api, event, modules) {
       const liveUsers = Array.isArray(liveInfo?.userInfo) ? liveInfo.userInfo
         : Object.entries(liveInfo?.userInfo || {}).map(([id, value]) => ({ id, ...(value || {}) }));
       for (const u of liveUsers) if (u?.isAdmin || u?.admin || u?.type === "ADMIN") liveAdmins.push(String(u.id || u.userID || u.userFbId || ""));
-      for (const uid of liveAdmins.filter(x => /^\\d+$/.test(x))) qtvIds.add(uid);
+      for (const uid of liveAdmins.map(String).filter(x => /^\d{6,}$/.test(x))) qtvIds.add(uid);
       if (liveAdmins.length) { group._fbAdmins = [...new Set(liveAdmins)]; group._fbAdminsTime = Date.now(); saveDB(); }
     }
     for (const uid of mentioned) {
