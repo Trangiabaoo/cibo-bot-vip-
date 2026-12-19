@@ -53,14 +53,11 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
 function collectMentionIds(event) {
-  // Shortcut Tag chỉ nhận mention thật do Messenger gửi trong event.mentions.
-  // Không đọc messageReply, nội dung text hoặc các trường suy đoán khác.
+  // Chỉ nhận UID từ metadata mention thật của Messenger.
+  // Hỗ trợ cả object { UID: name } lẫn array; không suy đoán từ chữ @name.
   const mentions = event?.mentions;
   if (!mentions || typeof mentions !== "object") return [];
-  if (Array.isArray(mentions)) return [...new Set(mentions.flatMap(item => idsFrom(item)))];
-  return [...new Set(Object.entries(mentions)
-    .filter(([id, value]) => /^\\d{6,}$/.test(String(id)) && value !== false && value != null)
-    .map(([id]) => String(id)) )];
+  return idsFrom(mentions);
 }
 function trackShortcutMessage(threadID, messageID) {
   const id = String(messageID || "");
