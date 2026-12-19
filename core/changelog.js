@@ -158,13 +158,17 @@ function addNewUpdate(db, saveDB, { feat, fix, test }) {
   if (typeof saveDB === "function") saveDB();
   return entry;
 }
+let broadcastRunning = false;
 async function broadcastRentUpdate(api, db, saveDB, force = false) {
+  if (broadcastRunning) return 0;
+  broadcastRunning = true;
+  try {
   const list = loadAutoUpdates(db), top = list[0];
   if (!top || !top.id) return 0;
   const ids = activeRentalIds(db);
   if (!ids.length) return 0;
   top.sentTo = Array.isArray(top.sentTo) ? top.sentTo.map(String) : [];
-  if (force) { top.sentTo = []; top.sent = false; }
+  if (force) { top.sentTo = []; top.sent = false; persistUpdates(list, db, saveDB); }
   const pending = ids.filter(id => !top.sentTo.includes(id));
   if (!pending.length) {
     top.sent = true;
@@ -203,6 +207,7 @@ async function broadcastRentUpdate(api, db, saveDB, force = false) {
   }
   persistUpdates(list, db, saveDB);
   return sent;
+  } finally { broadcastRunning = false; }
 }
 async function broadcastDeploymentUpdate(api, db, saveDB) {
   const commit = String(process.env.RENDER_GIT_COMMIT || process.env.CIBO_BUILD_ID || "CIBO-VIP-2.2.0").trim();
