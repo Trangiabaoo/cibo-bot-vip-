@@ -208,8 +208,8 @@ async function broadcastRentUpdate(api, db, saveDB, force = false, updateId = nu
   const body = [
     "✦ CIBO BOT VIP • THÔNG BÁO CẬP NHẬT " + (top.ver || ""),
     "◆ TÍNH NĂNG MỚI: " + (top.feat || top.title || "Cải tiến hệ thống"),
-    top.newCommands ? "✧ LỆNH MỚI: " + top.newCommands : "",
-    top.changedCommands ? "↻ LỆNH ĐƯỢC ĐIỀU CHỈNH: " + top.changedCommands : "",
+    top.newCommands ? "✧ MODULE / LỆNH MỚI: " + top.newCommands : "",
+    top.changedCommands ? "↻ MODULE / LỆNH ĐƯỢC ĐIỀU CHỈNH: " + top.changedCommands : "",
     "⚙ SỬA LỖI: " + (top.fix || "Tối ưu hệ thống"),
     "➜ KIỂM TRA: " + String(top.test || "!menu").replace(/^!/, prefix)
   ].filter(Boolean).join("\n");
@@ -310,8 +310,9 @@ function summarizeDeployChanges(compare, headCommit) {
   if (!featParts.length && changedModules.size) featParts.push("Cập nhật module: " + [...changedModules].slice(0, 12).join(", "));
   if (!featParts.length && coreFiles.size) featParts.push("Cập nhật thành phần hệ thống: " + [...coreFiles].slice(0, 8).join(", "));
   if (!featParts.length && otherFiles.size) featParts.push("Tệp được cập nhật: " + [...otherFiles].slice(0, 8).join(", "));
-  const newCommands = [...addedModules].map(name => "!" + name).join(", ");
-  const changedCommands = [...changedModules].filter(name => !addedModules.has(name)).map(name => "!" + name).join(", ");
+  const newCommands = addedModules.size ? "Module mới: " + [...addedModules].slice(0, 12).join(", ") : "";
+  const changedNames = [...changedModules].filter(name => !addedModules.has(name));
+  const changedCommands = changedNames.length ? "Module được cập nhật: " + changedNames.slice(0, 12).join(", ") : "";
   const fix = fixMessages.length
     ? fixMessages.slice(0, 6).join(" • ")
     : (coreFiles.size ? "Có thay đổi ở phần lõi: " + [...coreFiles].slice(0, 8).join(", ") : "Không phát hiện commit ghi rõ nội dung vá lỗi; xem danh sách thay đổi ở phần tính năng.");
