@@ -41,25 +41,19 @@ function renderMain(isOwner, prefix, db) {
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
   const ownerContact = `╭────── ♛ OWNER CONTACT ♛ ──────╮\n👑 OWNER: Bảo Trần  •  UID: ${ownerUid}\n☎️ PHONE: 0943157274\n🔗 FACEBOOK: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr\n╰────── RENTAL • PARTNERSHIP ──────╯`;
-  return `╔══════════════════════════════╗
-║       ♛  C I B O  ♛          ║
-║       B O T  V I P           ║
-║   ✧ PEAK SUPREME EDITION ✧   ║
-╚══════════════════════════════╝
-╭──────── ◈ COMMAND HUB ◈ ────────╮
-│  PEAK SUPREME  •  COMMAND DIRECTORY  │
-╰─────────────────────────────────╯
+  return `╔═♛══════════ C I B O ══════════♛═╗
+║       C I B O   B O T   V I P       ║
+╚═✦══════ PEAK SUPREME EDITION ══════✦═╝
+╭────────── ◈ COMMAND CENTER ◈ ──────────╮
 ${lines}
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-◈ QUICK ACCESS
-➤ Gửi số danh mục để mở lệnh
-➤ Gửi 0 để trở về trang chủ
-➤ ${prefix}menu tim <từ khóa> để tìm lệnh
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-       ✦ CIBO BOT VIP ✦
-      SUPREME • ELITE • LEGACY
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-${ownerContact}`;
+╰───────────────────────────────────────╯
+◆ QUICK NAV  •  Gửi số danh mục để mở lệnh
+◆ 0: Trang chủ  •  ${prefix}menu tim <từ khóa>: Tìm lệnh
+╭────────────── ♛ OWNER ♛ ──────────────╮
+║ BẢO TRẦN  •  UID: ${ownerUid}
+║ ☎ 0943157274
+║ FB: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr
+╰────── RENTAL • PARTNERSHIP • SUPPORT ─╯`;
 }
 const COMMAND_GUIDES = {
   ping: "Kiểm tra bot có phản hồi và độ trễ.",
