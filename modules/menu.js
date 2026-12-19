@@ -5,19 +5,19 @@ const { saveDB } = require("../core/database");
 const { loadAutoUpdates, addNewUpdate, broadcastRentUpdate, renderUpdatePoster } = require("../core/changelog");
 const sessions = new Map();
 const CATS = [
-  { id: 1, name: "CƠ BẢN", cmds: ["!help", "!ping", "!info", "!uptime", "!prefix", "!admin", "!owner", "!permission", "!time", "!date", "!calc", "!translate", "!weather", "!coin", "!random"] },
-  { id: 2, name: "TU TIÊN", cmds: ["!tuvi", "!exp", "!tuluyen", "!breakthrough", "!top tuvi", "!cultivation", "!addtuvi", "!canhgioitutien", "!sanboss", "!tudo", "!deotrangbi", "!stat"] },
-  { id: 3, name: "KINH TẾ", cmds: ["!balance", "!sodu", "!daily", "!work", "!coin", "!transfer", "!shop", "!buy", "!top coin", "!rich"] },
-  { id: 4, name: "TƯƠNG TÁC", cmds: ["!check", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck day/week/month/all", "!xacnhan", "!huyreset", "!love", "!ship", "!rank", "!top", "!quote", "!joke", "!random"], note: "📊 Check ngày/tuần/tháng/tổng và xem hồ sơ thành viên. 🔐 Reset chỉ Owner hoặc QTV thực hiện: dùng !resetcheck, sau đó !xacnhan để xác nhận hoặc !huyreset để hủy." },
-  { id: 5, name: "QUẢN LÝ NHÓM", cmds: ["!kick", "!ban", "!unban", "!mute", "!unmute", "!groupinfo", "!members", "!nickname", "!tagall", "!loc", "!boximg ngang", "!boximg doc"] },
-  { id: 6, name: "BẢO MẬT", cmds: ["!antitag", "!antispam", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!security"] },
-  { id: 7, name: "QTV & OWNER", cmds: ["!addqtv", "!delqtv", "!listqtv", "!owner", "!owner video", "!owner msg", "!owner set"] },
-  { id: 8, name: "TỰ ĐỘNG HÓA", cmds: ["!welcome", "!goodbye", "!rule", "!rule set", "!rule edit", "!rule on", "!rule off", "!shortcut"] },
-  { id: 9, name: "THIẾT KẾ ẢNH", cmds: ["!design", "!boxmap", "!taoanhbox ngang/doc/vuong"], note: "🖼️ Tạo poster thành viên box theo khung ngang, dọc hoặc vuông; hỗ trợ các giao diện màu VIP." },
-  { id: 10, name: "AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
-  { id: 11, name: "QUẢN TRỊ", cmds: ["!bot on", "!bot off", "!botontv", "!bot status", "!admin add", "!admin remove", "!admin list", "!permission", "!update"] }
+  { id: 1, name: "HỆ THỐNG CƠ BẢN", cmds: ["!help", "!ping", "!info", "!prefix", "!time", "!date", "!calc", "!translate", "!weather", "!random", "!qr", "!dich", "!wiki", "!userinfo", "!id", "!boxid"] },
+  { id: 2, name: "THẾ GIỚI TU TIÊN", cmds: ["!tuvi", "!exp", "!breakthrough", "!cultivation", "!addtuvi", "!settuvi", "!canhgioitutien", "!canhgioi", "!sanboss", "!tudo", "!deotrangbi", "!stat", "!nangstat"] },
+  { id: 3, name: "KINH TẾ & LINH THẠCH", cmds: ["!bal", "!money", "!sodu", "!balance", "!daily", "!work", "!pay", "!bank", "!topbal", "!topcoin", "!lichsu", "!setbal", "!transfer", "!rich", "!coin", "!shop", "!buy"] },
+  { id: 4, name: "TƯƠNG TÁC & GIẢI TRÍ", cmds: ["!check", "!checkall", "!checkngay", "!checktuan", "!checkthang", "!profile", "!resetcheck", "!xacnhan", "!huyreset", "!doanchu", "!hoidap", "!traloi", "!topdiem"] },
+  { id: 5, name: "QUẢN LÝ THÀNH VIÊN", cmds: ["!add", "!kick", "!setname", "!setnick", "!members", "!boxinfo", "!boxid", "!id", "!qtvset", "!addqtv", "!delqtv", "!listqtv", "!ban", "!unban", "!mute", "!unmute", "!tagall"] },
+  { id: 6, name: "BẢO MẬT & NỘI QUY", cmds: ["!antitag", "!antilink", "!antisticker", "!antiimage", "!antivideo", "!antispam", "!security", "!rule", "!welcome", "!setwelcome", "!goodbye", "!setgoodbye"] },
+  { id: 7, name: "OWNER & QUẢN TRỊ", cmds: ["!owner", "!admin", "!bot on/off", "!botontv", "!unsend", "!shortcut", "!sc xem", "!sc xoa", "!setaction"] },
+  { id: 8, name: "TƯƠNG TÁC VIP", cmds: ["!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction"] },
+  { id: 9, name: "THIẾT KẾ & ẢNH BOX", cmds: ["!design", "!ve", "!boximg ngang", "!boxmap ngang", "!taoanhbox ngang", "!taoanhbox doc", "!taoanhbox vuong"], note: "🖼️ Lệnh boximg, boxmap và taoanhbox dùng chung bộ dựng poster: lấy danh sách thành viên, phân tầng Owner/QTV và tải avatar từng UID. Có thể chọn hiệu ứng neon, hoangkim, galaxy, huyetma hoặc ngocbich." },
+  { id: 10, name: "TRỢ LÝ AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
+  { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv", "!prefix", "!unsend", "!admin list", "!admin add", "!admin remove"] }
 ];
-const RENT_CAT = { id: 12, name: "THUÊ BOT (OWNER)", cmds: ["!rent", "!rent add", "!rent remove", "!rent list", "!rent check", "!rent giahan", "!rent set", "!rent info", "!rent price", "!rent stats", "!rent data", "!rent backup", "!rent restore", "!rent history", "!rent storage"] };
+const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ OWNER)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
   const base = isOwner ? [...CATS, RENT_CAT] : [...CATS];
   base.push({ id: base.length + 1, name: "CẬP NHẬT MỚI", isUpdate: true, cmds: [] });
@@ -26,67 +26,158 @@ function getList(isOwner) {
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
   const latest = loadAutoUpdates(db)[0];
+  const names = {
+    1: "CORE SYSTEM",
+    2: "CULTIVATION WORLD",
+    3: "ECONOMY & PROFILE",
+    4: "MEMBER INTELLIGENCE",
+    5: "GROUP MANAGEMENT",
+    6: "SECURITY CENTER",
+    7: "OWNER & MODERATOR",
+    8: "AUTOMATION & SHORTCUT",
+    9: "VIP DESIGN STUDIO",
+    10: "AI ASSISTANT",
+    11: "BOT ADMINISTRATION"
+  };
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
-    if (cat.isUpdate) return `║ ✧ ${id}  UPDATE CENTER  •  ${latest?.ver || "LATEST"}`;
-    if (cat.id === 12) return `║ ♛ ${id}  RENTAL CONTROL  [OWNER ONLY]`;
-    const names = {
-      1: "CORE SYSTEM", 2: "CULTIVATION WORLD", 3: "ECONOMY & PROFILE",
-      4: "MEMBER ACTIVITY", 5: "GROUP MANAGEMENT", 6: "SECURITY CENTER",
-      7: "OWNER & MODERATOR", 8: "AUTOMATION & SHORTCUT",
-      9: "VIP DESIGN STUDIO", 10: "AI ASSISTANT", 11: "BOT ADMINISTRATION"
-    };
-    return `║ ✦ ${id}  ${names[cat.id] || cat.name}`;
+    if (cat.isUpdate) return `│ ✧ ${id}  UPDATE CENTER  •  ${latest?.ver || "LATEST"}`;
+    if (cat.id === 12) return `│ ♛ ${id}  RENTAL CONTROL  [OWNER ONLY]`;
+    return `│ ✦ ${id}  ${names[cat.id] || cat.name}`;
   }).join("\n");
   const ownerUid = db?.config?.owners?.[0] || "100048899777855";
-  return `╔═══════════ ✦ CIBO BOT VIP ✦ ═══════════╗
-║          PEAK SUPREME • MESSENGER       ║
-╠════════════ COMMAND DIRECTORY ══════════╣
+  return `╭──────── ✦ CIBO BOT VIP ✦ ────────╮
+│          PEAK SUPREME EDITION
+├────────── COMMAND DIRECTORY ────────
 ${rows}
-╠════════════════ QUICK ACCESS ═══════════╣
-║ ➤ Gửi số danh mục để mở lệnh chi tiết
-║ ➤ 0: Quay lại trang chủ
-║ ➤ ${prefix}menu tim <từ khóa>: Tìm lệnh
-║ ➤ ${prefix}update: Xem bản cập nhật bằng ảnh
-╠════════════ OWNER CONTACT ══════════════╣
-║ 👑 BẢO TRẦN  •  UID: ${ownerUid}
-║ ☎ 0943157274
-║ FB: facebook.com/share/1LFQh4kQmx
-╚════════ RENTAL • PARTNERSHIP • SUPPORT ═╝`;
+├────────── QUICK NAVIGATION ─────────
+│ Gửi số danh mục để xem lệnh chi tiết
+│ 0  •  Quay lại trang chủ
+│ ${prefix}menu tim <từ khóa>  •  Tìm lệnh
+│ ${prefix}update  •  Xem bản cập nhật
+├────────── OWNER CONTACT ────────────
+│ ♛ BẢO TRẦN  •  UID: ${ownerUid}
+│ ☎ 0943157274
+│ FB: facebook.com/share/1LFQh4kQmx
+╰────── RENTAL • PARTNERSHIP • SUPPORT ─╯`;
 }
 
 const COMMAND_GUIDES = {
-  ping: "Kiểm tra bot có phản hồi và độ trễ.",
-  help: "Mở bảng hướng dẫn lệnh.",
+  help: "Mở menu hướng dẫn; gửi số để xem danh mục.",
   menu: "Mở menu chính; gửi số để chọn danh mục.",
-  profile: "Xem hồ sơ và thông tin cá nhân.",
-  daily: "Nhận phần thưởng ngày.",
-  balance: "Xem số dư hiện tại.",
+  ping: "Kiểm tra bot có phản hồi và độ trễ.",
+  info: "Xem thông tin phiên bản và prefix.",
+  prefix: "Xem hoặc đổi prefix theo quyền được cấp.",
+  owner: "Xem thông tin liên hệ Owner.",
+  time: "Xem giờ hiện tại tại Việt Nam.",
+  date: "Xem ngày hiện tại.",
+  calc: "Tính biểu thức số học.",
+  translate: "Dịch văn bản.",
+  dich: "Dịch văn bản theo ngôn ngữ đích.",
+  weather: "Tra cứu thời tiết theo thành phố.",
+  random: "Tạo kết quả ngẫu nhiên.",
+  qr: "Tạo mã QR từ nội dung nhập vào.",
+  wiki: "Tìm thông tin tóm tắt trên Wikipedia.",
+  userinfo: "Xem hồ sơ thành viên.",
+  id: "Xem UID người dùng.",
+  boxid: "Xem ID nhóm Messenger.",
+  tuvi: "Xem cảnh giới và tiến độ tu tiên.",
+  exp: "Xem kinh nghiệm tu luyện.",
+  breakthrough: "Thử đột phá khi đủ điều kiện.",
+  cultivation: "Mở thông tin hệ thống tu tiên.",
+  addtuvi: "Owner/QTV điều chỉnh dữ liệu tu tiên.",
+  settuvi: "Thiết lập cảnh giới theo quyền được cấp.",
+  canhgioitutien: "Xem danh sách cảnh giới.",
+  canhgioi: "Xem cảnh giới hiện tại.",
+  sanboss: "Mở hoạt động săn Boss.",
+  tudo: "Xem thông tin tu đạo.",
+  deotrangbi: "Quản lý trang bị nhân vật.",
+  stat: "Xem chỉ số nhân vật.",
+  nangstat: "Nâng chỉ số theo hệ thống tu tiên.",
+  bal: "Xem số dư ví và ngân hàng.",
+  money: "Xem tài khoản tiền tệ.",
   sodu: "Xem số dư hiện tại.",
-  transfer: "Chuyển xu cho thành viên khác.",
-  shop: "Xem danh sách vật phẩm.",
-  buy: "Mua vật phẩm theo tên hoặc mã.",
+  balance: "Xem tài khoản thành viên.",
+  daily: "Điểm danh nhận xu theo thời gian chờ.",
+  work: "Làm nhiệm vụ nhận xu.",
+  pay: "Chuyển xu cho thành viên được tag.",
+  bank: "Gửi hoặc rút xu ngân hàng.",
+  topbal: "Xem bảng xếp hạng số dư.",
+  topcoin: "Xem bảng xếp hạng xu.",
+  lichsu: "Xem lịch sử giao dịch.",
+  setbal: "Admin Bot đặt số dư theo quyền.",
+  transfer: "Chuyển xu cho thành viên.",
+  rich: "Xem bảng xếp hạng tài sản.",
+  coin: "Xem thông tin ví và ngân hàng.",
+  shop: "Xem cửa hàng vật phẩm.",
+  buy: "Mua vật phẩm theo mã.",
   check: "Xem thống kê tương tác.",
-  checkngay: "Xem thống kê tin nhắn hôm nay.",
-  checktuan: "Xem thống kê tin nhắn tuần.",
-  checkthang: "Xem thống kê tin nhắn tháng.",
-  resetcheck: "Owner/QTV tạo yêu cầu reset; cần xác nhận bằng lệnh xác nhận.",
+  checkall: "Xem tổng tương tác.",
+  checkngay: "Xem thống kê hôm nay.",
+  checktuan: "Xem thống kê tuần.",
+  checkthang: "Xem thống kê tháng.",
+  profile: "Xem hồ sơ thành viên.",
+  resetcheck: "Owner/QTV tạo yêu cầu reset; cần xác nhận.",
   xacnhan: "Xác nhận thao tác reset đang chờ.",
   huyreset: "Hủy thao tác reset đang chờ.",
-  taoanhbox: "Tạo poster thành viên có avatar theo khung ngang/dọc/vuông.",
-  boximg: "Tạo sơ đồ thành viên dạng ngang hoặc dọc.",
-  shortcut: "Cài video và lời nhắn khi người khác tag bạn.",
-  sc: "Xem, cài hoặc xóa Shortcut cá nhân.",
-  update: "Xem lịch sử cập nhật; Owner có thể thêm và phát thông báo.",
-  owner: "Xem thông tin liên hệ Owner.",
-  addqtv: "Thêm QTV cho box bằng tag, reply hoặc UID.",
-  delqtv: "Gỡ quyền QTV khỏi box.",
-  listqtv: "Liệt kê QTV hiện tại của box.",
-  rent: "Mở chức năng quản lý thuê bot (Owner)."
+  doanchu: "Mở trò đoán chữ.",
+  hoidap: "Mở câu hỏi kiến thức.",
+  traloi: "Gửi đáp án cho câu hỏi đang mở.",
+  topdiem: "Xem bảng điểm minigame.",
+  add: "Thêm thành viên theo UID hoặc thao tác QTV.",
+  kick: "QTV mời thành viên rời nhóm.",
+  setname: "Đổi tên nhóm.",
+  setnick: "Đổi biệt danh thành viên.",
+  members: "Xem danh sách thành viên.",
+  boxinfo: "Xem thông tin nhóm.",
+  qtvset: "Cấp quyền quản trị nhóm.",
+  addqtv: "Thêm QTV bot cho box.",
+  delqtv: "Gỡ QTV bot khỏi box.",
+  listqtv: "Liệt kê QTV bot của box.",
+  ban: "QTV áp dụng lệnh cấm thành viên theo quy định nhóm.",
+  unban: "Gỡ trạng thái cấm theo quyền QTV.",
+  mute: "Tắt quyền nhắn tin của thành viên.",
+  unmute: "Mở lại quyền nhắn tin.",
+  tagall: "Gửi thông báo gắn thẻ theo quyền QTV.",
+  antitag: "Bật/tắt bảo vệ chống tag hàng loạt.",
+  antilink: "Bật/tắt kiểm soát liên kết.",
+  antisticker: "Bật/tắt kiểm soát sticker.",
+  antiimage: "Bật/tắt kiểm soát hình ảnh.",
+  antivideo: "Bật/tắt kiểm soát video.",
+  antispam: "Cấu hình chống spam nhóm.",
+  security: "Xem trạng thái bảo mật nhóm.",
+  rule: "Xem hoặc cấu hình nội quy nhóm.",
+  welcome: "Bật/tắt lời chào thành viên mới.",
+  setwelcome: "Thiết lập nội dung lời chào.",
+  goodbye: "Bật/tắt hoặc đổi lời tạm biệt.",
+  setgoodbye: "Thiết lập nội dung lời tạm biệt.",
+  admin: "Quản lý Admin Bot theo quyền Owner.",
+  bot: "Bật, tắt hoặc xem trạng thái bot.",
+  botontv: "Mở quyền thành viên dùng bot trong thời hạn.",
+  unsend: "Cấu hình tự thu hồi hoặc thu hồi tin nhắn được reply.",
+  shortcut: "Cài video và lời nhắn riêng khi bạn được tag.",
+  sc: "Xem hoặc xóa Shortcut cá nhân.",
+  setaction: "Tùy chỉnh nội dung hiệu ứng tương tác.",
+  da: "Hiệu ứng tương tác với thành viên được tag.",
+  dam: "Hiệu ứng tương tác với thành viên được tag.",
+  tat: "Hiệu ứng tương tác với thành viên được tag.",
+  om: "Hiệu ứng tương tác thân thiện với thành viên.",
+  hon: "Hiệu ứng tương tác vui nhộn với thành viên.",
+  design: "Tạo ảnh thiết kế theo mẫu Dark Luxury.",
+  ve: "Gửi mô tả để tạo ảnh AI.",
+  boximg: "Tạo poster box ngang/dọc có avatar thành viên.",
+  boxmap: "Tạo poster box có avatar thành viên.",
+  taoanhbox: "Tạo poster ngang/dọc/vuông, đầy đủ avatar.",
+  ai: "Đặt câu hỏi cho trợ lý AI.",
+  ask: "Đặt câu hỏi cho trợ lý AI.",
+  imagine: "Tạo yêu cầu hình ảnh từ mô tả.",
+  summarize: "Tóm tắt nội dung được cung cấp.",
+  thue: "Kiểm tra hoặc quản lý hợp đồng thuê bot (Owner).",
+  rent: "Lệnh tương thích cho hệ thống thuê bot."
 };
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {
-    const ups = loadAutoUpdates(db).map((u, i) => `✧ #${i + 1} [${u.time}] ${u.title}\n   └─ Test: ${u.test.replace(/^!/, prefix)}`).join("\n");
+    const ups = loadAutoUpdates(db).map((u, i) => `✧ #${i + 1} [${u.time}] ${u.title}\n   └─ Test: ${String(u.test || "!menu").replace(/^!/, prefix)}`).join("\n");
     return `╔══════ ✦ CIBO SUPREME ✦ ══════╗\n◈ SUPREME UPDATE LOG\n╠══════════════════════════════╣\n${ups || "Chưa có bản cập nhật mới."}\n╠══════════════════════════════╣\n♛ Owner: ${prefix}update add <tên> | <lệnh test>\n↩ Gửi 0 để quay lại menu\n╚══════════════════════════════╝`;
   }
   const cmds = cat.cmds.map((c, i) => {

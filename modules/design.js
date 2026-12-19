@@ -54,65 +54,62 @@ module.exports.commands.design = async ({ api, event, args, group }) => {
   return info;
 };
 
-module.exports.commands.boximg = async ({ api, event, args, group, db }) => {
-  const { createCanvas } = require("canvas");
-  const fs = require("fs"), path = require("path");
-  const isVert = (args[0] || "ngang").toLowerCase().startsWith("d");
-  let ti = null;
-  try { ti = await new Promise(r => api.getThreadInfo(event.threadID, (e, d) => r(e ? null : d))); } catch {}
-  const memMap = new Map();
-  for (const u of (ti?.userInfo || [])) if (u?.id) memMap.set(String(u.id), u.name || String(u.id));
-  for (const [id, n] of Object.entries(group?.interact?.names || {})) if (!memMap.has(String(id)) && /^\d+$/.test(id)) memMap.set(String(id), n);
-  const members = [...memMap.entries()].map(([id, name]) => ({ id, name }));
-  if (!members.length) return api.sendSafe("⚠️ Không lấy được danh sách thành viên box!", event.threadID, event.messageID);
-  const cols = isVert ? 2 : 4, rows = Math.ceil(members.length / cols);
-  const w = isVert ? 860 : 1440, h = 160 + rows * 72;
-  const cv = createCanvas(w, h), ctx = cv.getContext("2d");
-  ctx.fillStyle = "#0b0f19"; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 6; ctx.strokeRect(14, 14, w - 28, h - 28);
-  ctx.fillStyle = "#fbbf24"; ctx.font = "bold 30px Sans"; ctx.textAlign = "center";
-  ctx.fillText(`SƠ ĐỒ THÀNH VIÊN: ${(ti?.threadName || group?.name || "BOX VIP").toUpperCase()} (${members.length})`, w / 2, 70);
-  ctx.textAlign = "left";
-  const qtvs = new Set([...(group?.admins || []).map(String), ...Object.keys(group?.qtvList || {})]);
-  const cw = (w - 72) / cols;
-  members.forEach((m, i) => {
-    const r = Math.floor(i / cols), c = i % cols, x = 36 + c * cw, y = 110 + r * 72;
-    const isO = m.id === "100048899777855", isQ = qtvs.has(m.id);
-    ctx.fillStyle = isO ? "#422006" : isQ ? "#0c4a6e" : "#1e293b"; ctx.fillRect(x, y, cw - 14, 58);
-    ctx.fillStyle = isO ? "#facc15" : isQ ? "#38bdf8" : "#f8fafc"; ctx.font = "bold 18px Sans";
-    ctx.fillText(`${i + 1}. ${isO ? "[OWNER] " : isQ ? "[QTV] " : ""}${m.name.slice(0, 19)}`, x + 12, y + 26);
-    ctx.fillStyle = "#94a3b8"; ctx.font = "14px Sans"; ctx.fillText(`UID: ${m.id}`, x + 12, y + 48);
-  });
-  const dirCache = path.join(__dirname, "../data/cache");
-  if (!fs.existsSync(dirCache)) fs.mkdirSync(dirCache, { recursive: true });
-  const out = path.join(dirCache, `box_${Date.now()}.png`);
-  fs.writeFileSync(out, cv.toBuffer("image/png"));
-  const info = await api.sendSafe({ body: `🖼️ Sơ đồ thành viên box dạng ${isVert ? "DỌC" : "NGANG"} (${members.length} thành viên)`, attachment: fs.createReadStream(out) }, event.threadID, event.messageID);
-  if (fs.existsSync(out)) fs.unlinkSync(out);
-  return info;
-};
-module.exports.commands.boxmap = module.exports.commands.boximg;
-
 const { renderBoxPoster, THEMES } = require("../core/boxPoster");
-module.exports.commands.taoanhbox = async ({ api, event, args, group }) => {
+
+async function createBoxMemberPoster({ api, event, args, group }) {
   const { threadID, messageID } = event;
-  const mode = (args[0] || "").toLowerCase();
-  const eff = (args[1] || "neon").toLowerCase();
-  if (!["ngang", "doc", "vuong"].includes(mode) || !THEMES[eff]) {
-    return api.sendSafe(`🎨 TẠO ẢNH THÀNH VIÊN BOX SIÊU NÉT\n────────────────────\n👉 Cú pháp: !taoanhbox <ngang/doc/vuong> <hiệu ứng>\n✨ Các hiệu ứng có sẵn:\n  • neon (Cyberpunk Tím Xanh)\n  • hoangkim (Vàng Kim Đế Vương)\n  • galaxy (Vũ Trụ Huyền Ảo)\n  • huyetma (Đỏ Đen Ma Đạo)\n  • ngocbich (Xanh Ngọc Tiên Cảnh)\n💡 Ví dụ: !taoanhbox ngang neon`, threadID, messageID);
+  const mode = String(args[0] || "ngang").toLowerCase();
+  const theme = String(args[1] || "neon").toLowerCase();
+  if (!["ngang", "doc", "vuong"].includes(mode) || !THEMES[theme]) {
+    return api.sendSafe(
+      "🖼️ CIBO BOX POSTER • FULL AVATAR\\n" +
+      "Cú pháp: !taoanhbox <ngang/doc/vuong> <neon/hoangkim/galaxy/huyetma/ngocbich>\\n" +
+      "Ví dụ: !taoanhbox ngang neon\\n" +
+      "Lệnh thay thế: !boximg ngang neon hoặc !boxmap ngang neon",
+      threadID, messageID
+    );
   }
-  await api.sendSafe(`⏳ Đang tải 100% Avatar thành viên & dựng ảnh ${mode.toUpperCase()} hiệu ứng [${THEMES[eff].name}] siêu nét...`, threadID, messageID);
-  const img = path.join(__dirname, `../box_${Date.now()}.png`);
+  await api.sendSafe("⏳ Đang lấy danh sách thành viên và tải avatar từng người...", threadID, messageID);
+  const out = path.join(__dirname, `../box_poster_${Date.now()}.png`);
   try {
-    const ti = await new Promise((res, rej) => api.getThreadInfo(threadID, (e, d) => e ? rej(e) : res(d)));
-    const posterMode = mode === "vuong" ? "vuong" : mode;
-    const buf = await renderBoxPoster({ api, ti, threadID, group, botID: api.getCurrentUserID(), mode: posterMode, themeKey: eff });
-    fs.writeFileSync(img, buf);
-    const info = await api.sendSafe({ body: `🖼️ ẢNH THÀNH VIÊN BOX (${mode.toUpperCase()} • ${THEMES[eff].name})\n👑 Đầy đủ 100% Avatar Thành Viên & QTV!`, attachment: fs.createReadStream(img) }, threadID, messageID);
-    if (fs.existsSync(img)) fs.unlinkSync(img);
-    return info;
-  } catch (e) {
-    if (fs.existsSync(img)) fs.unlinkSync(img);
-    return api.sendSafe(`❌ Lỗi tạo ảnh box: ${e.message}`, threadID, messageID);
+    const ti = await new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error("Hết thời gian tải danh sách thành viên.")); } }, 10000);
+      try {
+        const ret = api.getThreadInfo(threadID, (err, info) => {
+          if (settled) return;
+          settled = true; clearTimeout(timer);
+          if (err || !info) reject(err || new Error("Không lấy được thông tin nhóm."));
+          else resolve(info);
+        });
+        if (ret && typeof ret.then === "function") ret.then(info => {
+          if (settled) return; settled = true; clearTimeout(timer);
+          if (info) resolve(info); else reject(new Error("Không lấy được thông tin nhóm."));
+        }).catch(err => {
+          if (settled) return; settled = true; clearTimeout(timer); reject(err);
+        });
+      } catch (err) {
+        if (!settled) { settled = true; clearTimeout(timer); reject(err); }
+      }
+    });
+    const buf = await renderBoxPoster({
+      api, ti, threadID, group, botID: api.getCurrentUserID(),
+      mode, themeKey: theme
+    });
+    fs.writeFileSync(out, buf);
+    return await api.sendSafe({
+      body: `🖼️ CIBO BOT VIP • BOX MEMBER POSTER\\n` +
+        `Khung: ${mode.toUpperCase()} • ${THEMES[theme].name}\\n` +
+        `Đã tải đủ avatar Owner, QTV và thành viên trong danh sách nhóm.`,
+      attachment: fs.createReadStream(out)
+    }, threadID, messageID);
+  } catch (err) {
+    return api.sendSafe(`❌ Không thể tạo poster đầy đủ avatar: ${err.message}\\nKhông xuất ảnh thiếu thành viên.`, threadID, messageID);
+  } finally {
+    if (fs.existsSync(out)) fs.unlink(out, () => {});
   }
-};
+}
+
+module.exports.commands.boximg = createBoxMemberPoster;
+module.exports.commands.boxmap = createBoxMemberPoster;
+module.exports.commands.taoanhbox = createBoxMemberPoster;

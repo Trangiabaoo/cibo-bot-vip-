@@ -22,7 +22,7 @@ function startDashboard() {
     if (!sameSecret(req.headers["x-pin"], PIN)) return res.status(401).json({ error: "Sai mã PIN Owner!" });
     return next();
   };
-  const validId = id => /^\\d{5,30}$/.test(String(id || ""));
+  const validId = id => /^\d{5,30}$/.test(String(id || ""));
   const isRecord = value => value && typeof value === "object" && !Array.isArray(value);
 
   app.get("/api/stats", (req, res) => {
@@ -54,7 +54,7 @@ function startDashboard() {
     if (!db.config) db.config = {};
     if (action === "prefix") {
       const prefix = String(val || "").trim();
-      if (!prefix || prefix.length > 5 || /\\s/.test(prefix)) return res.status(400).json({ error: "Prefix không hợp lệ." });
+      if (!prefix || prefix.length > 5 || /\s/.test(prefix)) return res.status(400).json({ error: "Prefix không hợp lệ." });
       db.config.prefix = prefix;
     } else if (action === "toggleGroup") {
       if (!validId(id) || !db.groups[id]) return res.status(404).json({ error: "Không tìm thấy box." });
