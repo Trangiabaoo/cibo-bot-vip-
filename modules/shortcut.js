@@ -53,24 +53,14 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
   } finally { if (fs.existsSync(f)) fs.unlink(f, () => {}); }
 }
 function collectMentionIds(event) {
-  const sources = [
-    event?.mentions, event?.mentionIDs, event?.mentionedIds, event?.mentioned_ids,
-    event?.taggedUsers, event?.message?.mentions, event?.data?.mentions,
-    event?.messageReply?.mentions, event?.mention, event?.taggedUserIDs,
-    event?.messageMetadata?.mentions, event?.messageMetadata?.mentionedIds,
-    event?.data?.message?.mentions, event?.data?.messageMetadata?.mentions
-  ];
-  const found = [];
-  for (const source of sources) {
-    found.push(...idsFrom(source));
-    if (source && typeof source === "object" && !Array.isArray(source)) {
-      for (const nested of Object.values(source)) if (nested && typeof nested === "object") {
-        found.push(...idsFrom(nested.userIDs), ...idsFrom(nested.userIds),
-          ...idsFrom(nested.participants), ...idsFrom(nested.mentionedUsers));
-      }
-    }
-  }
-  return [...new Set(found)];
+  // Shortcut Tag chỉ nhận mention thật do Messenger gửi trong event.mentions.
+  // Không đọc messageReply, nội dung text hoặc các trường suy đoán khác.
+  const mentions = event?.mentions;
+  if (!mentions || typeof mentions !== "object") return [];
+  if (Array.isArray(mentions)) return [...new Set(mentions.flatMap(item => idsFrom(item)))];
+  return [...new Set(Object.entries(mentions)
+    .filter(([id, value]) => /^\\d{6,}$/.test(String(id)) && value !== false && value != null)
+    .map(([id]) => String(id)) )];
 }
 function trackShortcutMessage(threadID, messageID) {
   const id = String(messageID || "");
