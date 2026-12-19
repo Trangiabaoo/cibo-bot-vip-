@@ -158,15 +158,20 @@ async function handleMessage(api, event, modules) {
     if (await modules.menu.handleMenuReply(api, event, isOwnerMenu, p, db)) return;
   }
 
-  if (isGroup && !text.startsWith(prefix) && Object.keys(event.mentions || {}).length > 0 && modules.shortcut?.triggerTag) {
+  if (isGroup && !text.startsWith(prefix) && modules.shortcut?.triggerTag) {
     const ownerIds = new Set([...idsFrom(db.config?.owners), "100048899777855"]);
     const qtvIds = new Set([...idsFrom(group.admins), ...idsFrom(group._fbAdmins), ...idsFrom(group.qtvList)]);
-    const mentioned = Object.keys(event.mentions || {}).map(String).filter(uid => /^\d+$/.test(uid));
-    if (mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
+    const mentionSource = event.mentions || {};
+    const mentioned = [...new Set([
+      ...(Array.isArray(mentionSource) ? mentionSource.map(x => x?.id || x?.userID || x) : Object.keys(mentionSource)),
+      ...(Array.isArray(event.mentionIDs) ? event.mentionIDs : []),
+      ...(Array.isArray(event.mentionedIds) ? event.mentionedIds : [])
+    ].map(String).filter(uid => /^\\d+$/.test(uid)))];
+    if (mentioned.length && mentioned.some(uid => !ownerIds.has(uid) && !qtvIds.has(uid))) {
       const liveInfo = await getInfoSafe(api, threadID);
-      const liveAdmins = [...idsFrom(liveInfo?.adminIDs)];
+      const liveAdmins = [...idsFrom(liveInfo?.adminIDs), ...idsFrom(liveInfo?.admin_ids)];
       for (const u of (liveInfo?.userInfo || [])) if (u?.isAdmin || u?.admin || u?.type === "ADMIN") liveAdmins.push(String(u.id || u.userID || ""));
-      for (const uid of liveAdmins.filter(x => /^\d+$/.test(x))) qtvIds.add(uid);
+      for (const uid of liveAdmins.filter(x => /^\\d+$/.test(x))) qtvIds.add(uid);
       if (liveAdmins.length) { group._fbAdmins = [...new Set(liveAdmins)]; group._fbAdminsTime = Date.now(); saveDB(); }
     }
     for (const uid of mentioned) {
