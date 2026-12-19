@@ -132,6 +132,7 @@ const COMMAND_GUIDES = {
   traloi: "Gửi đáp án cho câu hỏi đang mở.",
   topdiem: "Xem bảng điểm minigame.",
   poll: "Tạo và quản lý bình chọn riêng trong từng box; mỗi người một phiếu, có thể đổi lựa chọn.",
+  event: "Owner/QTV tạo sự kiện tùy ý cho box, tự đặt phần thưởng; thành viên tham gia/nộp bài khi sự kiện mở, kể cả lúc bot khóa lệnh thường. Dữ liệu và poster riêng từng box.",
   add: "Thêm thành viên theo UID hoặc thao tác QTV.",
   warn: "Ghi nhận cảnh cáo riêng trong box; không tự động kick.",
   warns: "Xem lịch sử cảnh cáo của thành viên trong box.",
