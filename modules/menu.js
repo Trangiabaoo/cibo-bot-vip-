@@ -48,6 +48,8 @@ function renderMain(isOwner, prefix, db) {
     if (c.id === 13) return `♛ 13  ›  ${label}\n       OWNER EXCLUSIVE`;
     return `✦ ${String(c.id).padStart(2, "0")}  ›  ${label}`;
   }).join("\n");
+  const ownerUid = db?.config?.owners?.[0] || "100048899777855";
+  const ownerContact = `♛ OWNER: Bảo Trần • UID: ${ownerUid}\\n☎️ 0943157274 • FB: https://www.facebook.com/share/1LFQh4kQmx/?mibextid=wwXIfr`;
   return `╔══════════════════════════╗
 ║       ♛ C I B O ♛        ║
 ║       B O T  V I P       ║
@@ -64,7 +66,9 @@ ${lines}
 ➤ ${prefix}menu tim <từ khóa> để tìm lệnh
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
        ♛ CIBO BOT VIP ♛
-       BEYOND THE LIMIT`;
+       BEYOND THE LIMIT
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+${ownerContact}`;
 }
 const COMMAND_GUIDES = {
   ping: "Kiểm tra bot có phản hồi và độ trễ.",
