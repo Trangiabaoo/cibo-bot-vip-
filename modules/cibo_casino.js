@@ -152,7 +152,7 @@ async function tx({ api, event, args, group, user }) {
   const wantsParity = ["chan", "chẵn", "le", "lẻ"].includes(pick);
   const chosen = ["tai", "tài"].includes(pick) ? "tai" : ["xiu", "xỉu"].includes(pick) ? "xiu" : ["chan", "chẵn"].includes(pick) ? "chan" : "le";
   const won = wantsParity ? chosen === even : (!isTriple && chosen === side);
-  const result = wantsParity ? even.toUpperCase() : (isTriple ? "BỘ BA – HÒA CỬA TÀI/XỈU" : side.toUpperCase());
+  const result = wantsParity ? (even === "chan" ? "CHẴN" : "LẺ") : (isTriple ? "BỘ BA – HÒA CỬA TÀI/XỈU" : side.toUpperCase());
   const stats = recordResult(group, user, "TÀI XỈU", won, dice.join("-") + " = " + total + " / " + result);
   const frames = Array.from({ length: 7 }, (_, i) => i === 6 ? dice : dice.map(() => 1 + Math.floor(Math.random() * 6)));
   const outcome = won ? "THẮNG" : "THUA";
