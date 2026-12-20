@@ -1,0 +1,72 @@
+========== 1. CẤU TRÚC TOÀN BỘ PROJECT ==========
+./.gitignore
+./0
+./appstate.json
+./cibo-full-audit.txt
+./core/antispam.js
+./core/avtLoader.js
+./core/bossData.js
+./core/boxFix.js
+./core/boxPoster.js
+./core/changelog.js
+./core/database.js
+./core/handler.js
+./core/handler.js.backup-shortcut
+./core/mentions.js
+./core/rentReminder.js
+./dashboard/public/index.html
+./dashboard/server.js
+./fix_adm_final.js
+./fix_fca.js
+./fix_owner_qtv.js
+./fix_strict.js
+./index.js
+./index.js.backup-reaction
+./modules/action.js
+./modules/ai.js
+./modules/botcontrol.js
+./modules/casino_fun.js
+./modules/checktt.js
+./modules/checktt.js.backup
+./modules/design.js
+./modules/economy.js
+./modules/game.js
+./modules/group.js
+./modules/menu.js
+./modules/rent.js
+./modules/security_auto.js
+./modules/shortcut.js
+./modules/shortcut.js.backup
+./modules/tutien.js
+./modules/utility.js
+./package.json
+./updates.json
+========== 2. FILE RỖNG ==========
+./0
+========== 3. KIỂM TRA CÚ PHÁP TOÀN BỘ JS ==========
+/root/cibo-bot/fix_adm_final.js:17
+
+
+
+SyntaxError: Unexpected end of input
+    at internalCompileFunction (node:internal/vm:76:18)
+    at wrapSafe (node:internal/modules/cjs/loader:1283:20)
+    at node:internal/main/check_syntax:84:41
+    at loadESM (node:internal/process/esm_loader:34:13)
+    at checkSyntax (node:internal/main/check_syntax:84:21)
+
+Node.js v18.20.1
+LOI CU PHAP: ./fix_adm_final.js
+/root/cibo-bot/fix_owner_qtv.js:79
+h = h.replace(/if \(\(db\.config\?\.owners \|\| \[\]\)\.map\(String\)\.includes\(sid\)\) return "OWNER";/, `if ([...(db.config?.owners||[]).map(String),"${O}"].includes(sid)) return "OWNER";`);
+                                                                                                            ^^
+
+SyntaxError: Unexpected token 'if'
+    at internalCompileFunction (node:internal/vm:76:18)
+    at wrapSafe (node:internal/modules/cjs/loader:1283:20)
+    at node:internal/main/check_syntax:84:41
+    at loadESM (node:internal/process/esm_loader:34:13)
+    at checkSyntax (node:internal/main/check_syntax:84:21)
+
+Node.js v18.20.1
+LOI CU PHAP: ./fix_owner_qtv.js
