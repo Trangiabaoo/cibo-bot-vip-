@@ -55,11 +55,11 @@ async function initDatabase() {
             const parsed = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
             db = { ...defaultData, ...parsed, config: { ...defaultData.config, ...(parsed.config || {}) } };
         }
-        if (process.env.JSONBIN_ID && process.env.JSONBIN_KEY) {
+        if (hasJsonBinCredentials()) {
             const res = await axios.get(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}/latest`, {
-                headers: { "X-Master-Key": process.env.JSONBIN_KEY }
+                headers: jsonBinAuthHeaders()
             });
-            if (res.data?.record?.config) {
+            if (res.data?.record && typeof res.data.record === 'object') {
                 db = { ...defaultData, ...res.data.record, config: { ...defaultData.config, ...(res.data.record.config || {}) } };
                 fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
             }
