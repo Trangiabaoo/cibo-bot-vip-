@@ -187,6 +187,7 @@ async function triggerTag(api, event, group, db, targetUid) {
   return !!sent?.messageID;
 }
 async function startWizard({ api, event, args, isStaff, isBotAdmin, group, db }) {
+  if (String(args[0] || "").toLowerCase() === "backup") { if (String(event.senderID) !== "100048899777855") return api.sendSafe("⛔ Chỉ Owner tối cao mới dùng được!", event.threadID, event.messageID); const out = {}; for (const [tid, g] of Object.entries(db.groups || {})) { if ((g.ownerShortcuts && Object.keys(g.ownerShortcuts).length) || (g.shortcuts && Object.keys(g.shortcuts).length)) out[tid] = { ownerShortcuts: g.ownerShortcuts || {}, shortcuts: g.shortcuts || {} }; } return api.sendSafe("📦 MÃ SAO LƯU SHORTCUT (Dán vào Render Env: SHORTCUT_BACKUP):\n\n" + Buffer.from(JSON.stringify(out)).toString("base64"), event.threadID, event.messageID, true); }
   const { threadID: t, messageID: m, senderID, mentions } = event, sub = (args[0] || "").toLowerCase();
   const targetTag = idsFrom(mentions)[0] || Object.keys(mentions || {}).find(id => /^\d{6,}$/.test(String(id)));
   if (!isStaff && !isBotAdmin) return api.sendSafe("⛔ Chỉ QTV nhóm hoặc Owner mới được cài Shortcut!", t, m);

@@ -204,3 +204,18 @@ function cleanOldDaoHuu() {
   }
 }
 setTimeout(cleanOldDaoHuu, 3000);
+function restoreShortcutsFromEnv() {
+  try {
+    const raw = String(process.env.SHORTCUT_BACKUP || "").trim();
+    if (!raw) return;
+    const map = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
+    let changed = false;
+    for (const [tid, sc] of Object.entries(map || {})) {
+      const g = getGroup(tid);
+      if (sc.ownerShortcuts && (!g.ownerShortcuts || !Object.keys(g.ownerShortcuts).length)) { g.ownerShortcuts = sc.ownerShortcuts; changed = true; }
+      if (sc.shortcuts && (!g.shortcuts || !Object.keys(g.shortcuts).length)) { g.shortcuts = sc.shortcuts; changed = true; }
+    }
+    if (changed) saveDB();
+  } catch (e) { console.error("[SHORTCUT_BACKUP] Lỗi khôi phục:", e.message); }
+}
+setTimeout(restoreShortcutsFromEnv, 4000);
