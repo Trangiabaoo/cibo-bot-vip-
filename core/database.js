@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const axios = require("axios");
+const zlib = require("zlib");
 const { ensureUserStore, getScopedUser } = require("./userScope");
 
 const DATA_DIR = path.join(__dirname, "../data");
@@ -14,6 +15,21 @@ function jsonBinAuthHeaders() {
 }
 function hasJsonBinCredentials() {
     return !!(String(process.env.JSONBIN_ID || "").trim() && (process.env.JSONBIN_ACCESS_KEY || process.env.JSONBIN_KEY));
+}
+function decodeCloudRecord(record) {
+    if (record && record._ciboStorage === "gzip-json-v1" && typeof record.payload === "string") {
+        const raw = zlib.gunzipSync(Buffer.from(record.payload, "base64")).toString("utf8");
+        return JSON.parse(raw);
+    }
+    return record;
+}
+function encodeCloudRecord(data) {
+    const compressed = zlib.gzipSync(Buffer.from(JSON.stringify(data), "utf8"));
+    return {
+        _ciboStorage: "gzip-json-v1",
+        payload: compressed.toString("base64"),
+        updatedAt: new Date().toISOString()
+    };
 }
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -59,9 +75,12 @@ async function initDatabase() {
             const res = await axios.get(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}/latest`, {
                 headers: jsonBinAuthHeaders()
             });
-            if (res.data?.record && typeof res.data.record === 'object') {
-                db = { ...defaultData, ...res.data.record, config: { ...defaultData.config, ...(res.data.record.config || {}) } };
+            const cloudData = decodeCloudRecord(res.data?.record);
+            if (cloudData && typeof cloudData === "object") {
+                db = { ...defaultData, ...cloudData, config: { ...defaultData.config, ...(cloudData.config || {}) } };
                 fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+                // Migrate legacy plain JSONBin records to compressed storage on the next autosave.
+                if (res.data.record?._ciboStorage !== "gzip-json-v1") remoteDirty = true;
             }
         }
     } catch (err) {
@@ -100,9 +119,9 @@ setInterval(async () => {
             isDirty = false;
         }
         if (remoteDirty && hasRemote && !remoteWriteBlocked && Date.now() >= remoteRetryAfter) {
-            await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, JSON.parse(snapshot), {
+            await axios.put(`https://api.jsonbin.io/v3/b/${process.env.JSONBIN_ID}`, encodeCloudRecord(JSON.parse(snapshot)), {
                 headers: { "Content-Type": "application/json", ...jsonBinAuthHeaders() },
-                timeout: 15000
+                timeout: 20000
             });
             remoteDirty = false;
             remoteFailureCount = 0;
