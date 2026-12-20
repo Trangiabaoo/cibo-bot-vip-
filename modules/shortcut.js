@@ -88,7 +88,19 @@ function collectMentionIds(event, threadInfo, group) {
 
   // Name matching is only a fallback when structured mention metadata is absent.
   const body = String(event?.body ?? event?.message?.body ?? "");
-  if (!out.size && body.includes("@") && threadInfo) {
+  if (!out.size && body.includes("@")) {
+    const lowBody = normalizeName(body);
+    const pool = new Map();
+    const put = (id, nm) => { const k = normalizeName(nm); if (id && k && k.length >= 2) pool.set(String(id), [...(pool.get(String(id)) || []), k]); };
+    for (const [id, v] of Object.entries(group?.ownerShortcuts || {})) put(id, v?.name);
+    for (const [id, v] of Object.entries(group?.shortcuts || {})) put(id, v?.name);
+    for (const [id, nm] of Object.entries(group?.interact?.names || {})) put(id, nm);
+    for (const [id, nm] of Object.entries(group?.nicknames || {})) put(id, nm);
+    for (const [id, nm] of Object.entries(threadInfo?.nicknames || {})) put(id, nm);
+    for (const u of (threadInfo?.userInfo || [])) put(u.id, u.name);
+    for (const [id, arr] of pool.entries()) if (arr.some(k => lowBody.includes(k))) out.add(id);
+  }
+  if (false && threadInfo) {
     const candidates = new Map();
     const add = (id, name) => {
       id = String(id || "").trim(); name = String(name || "").trim();
