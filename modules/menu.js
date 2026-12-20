@@ -15,18 +15,19 @@ const CATS = [
   { id: 8, name: "SHORTCUT & TƯƠNG TÁC", cmds: ["!shortcut", "!sc msg <nội dung>", "!sc video", "!sc xem", "!sc list", "!sc xoa", "!da @tag", "!dam @tag", "!tat @tag", "!om @tag", "!hon @tag", "!setaction <lệnh> <nội dung>"] },
   { id: 9, name: "THIẾT KẾ & ẢNH BOX", cmds: ["!design", "!ve", "!boximg ngang", "!boxmap ngang", "!taoanhbox ngang", "!taoanhbox doc", "!taoanhbox vuong"], note: "🖼️ Lệnh boximg, boxmap và taoanhbox dùng chung bộ dựng poster: lấy danh sách thành viên, phân tầng Owner/QTV và tải avatar từng UID. Có thể chọn hiệu ứng neon, hoangkim, galaxy, huyetma hoặc ngocbich." },
   { id: 10, name: "TRỢ LÝ AI", cmds: ["!ai", "!ask", "!imagine", "!summarize"] },
-  { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv <thời gian>", "!prefix <ký tự>"] }
+  { id: 11, name: "ĐIỀU KHIỂN BOT", cmds: ["!bot on", "!bot off", "!bot status", "!botontv <thời gian>", "!prefix <ký tự>"] },
+  { id: 12, name: "🎰 CIBO CASINO", cmds: ["!casino", "!tx <tài|xỉu>", "!slot", "!poker", "!blackjack", "!roulette", "!baccarat", "!soicau", "!soicau tx", "!soicau chanle", "!duDoan tx", "!lichsutx", "!casinotop"], note: "Trò chơi mô phỏng không đặt cược; kết quả thắng/thua và điểm thành tích không quy đổi. Hoạt ảnh xúc xắc hiển thị đúng kết quả đã xác định." }
 ];
-const RENT_CAT = { id: 12, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
+const RENT_CAT = { id: 13, name: "THUÊ BOT (CHỈ CHỦ BOT)", cmds: ["!thue check", "!thue add <ID> <ngày> <tên>", "!thue list", "!thue giahan <ID> <ngày>", "!thue del <ID>", "!thue history", "!thue stats"] };
 function getList(isOwner) {
-  const updateId = isOwner ? 13 : 12;
+  const updateId = isOwner ? 14 : 13;
   return [...CATS, ...(isOwner ? [RENT_CAT] : []), { id: updateId, name: "TRUNG TÂM CẬP NHẬT", isUpdate: true, cmds: [] }];
 }
 function renderMain(isOwner, prefix, db) {
   const list = getList(isOwner);
   const latest = loadAutoUpdates(db)[0];
   const commandCount = Number(global.BOT_COMMAND_COUNT || 0);
-  const icons = {1:"◈",2:"⚔",3:"◇",4:"✧",5:"♙",6:"⬡",7:"♛",8:"⌘",9:"▧",10:"✺",11:"⚙",12:"♜",13:"✦"};
+  const icons = {1:"◈",2:"⚔",3:"◇",4:"✧",5:"♙",6:"⬡",7:"♛",8:"⌘",9:"▧",10:"✺",11:"⚙",12:"🎰",13:"♜",14:"✦"};
   const rows = list.map(cat => {
     const id = String(cat.id).padStart(2, "0");
     const label = cat.name;
@@ -193,7 +194,18 @@ const COMMAND_GUIDES = {
   imagine: "Tạo yêu cầu hình ảnh từ mô tả.",
   summarize: "Tóm tắt nội dung được cung cấp.",
   thue: "Kiểm tra hoặc quản lý hợp đồng thuê bot (Owner).",
-  rent: "Lệnh tương thích cho hệ thống thuê bot."
+  rent: "Lệnh tương thích cho hệ thống thuê bot.",
+  casino: "Mở danh mục trò chơi mô phỏng CIBO CASINO.",
+  tx: "Chọn Tài hoặc Xỉu; bot lắc xúc xắc, phát hoạt ảnh và công bố thắng/thua.",
+  slot: "Quay máy Slot mô phỏng, không đặt cược.",
+  poker: "Chơi Poker mô phỏng và so kết quả bài.",
+  blackjack: "Chơi Blackjack mô phỏng, rút bài và so điểm.",
+  roulette: "Quay Roulette mô phỏng, không đặt cược.",
+  baccarat: "Chơi Baccarat mô phỏng, so điểm hai tay bài.",
+  soicau: "Thống kê lịch sử Tài/Xỉu và Chẵn/Lẻ; không đảm bảo dự đoán.",
+  duDoan: "Dự đoán tham khảo dựa trên tần suất lịch sử.",
+  lichsutx: "Xem lịch sử kết quả Tài/Xỉu trong box.",
+  casinotop: "Xem bảng thành tích Casino của box."
 };
 function renderSub(cat, prefix, db) {
   if (cat.isUpdate) {

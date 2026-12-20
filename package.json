@@ -14,7 +14,8 @@
     "https-proxy-agent": "^7.0.5",
     "moment-timezone": "^0.5.45",
     "qrcode": "^1.5.3",
-    "ws3-fca": "^1.0.15"
+    "ws3-fca": "^1.0.15",
+    "gifencoder": "^2.0.1"
   },
   "engines": {
     "node": "20.x"
