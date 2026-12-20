@@ -40,7 +40,7 @@ async function sendMedia(api, tid, mid, txt, url, ext = "mp4") {
   if (!url) { const info = await api.sendSafe(txt, tid, mid, true); if (info?.messageID) { trackShortcutMessage(tid, info.messageID); } return info; }
   const f = path.join(DIR, `sc_${Date.now()}_${Math.random().toString(36).slice(2,7)}.${ext}`);
   try {
-    const r = await axios.get(url, { responseType: "arraybuffer", timeout: 25000, maxContentLength: 35 * 1024 * 1024, maxBodyLength: 35 * 1024 * 1024 });
+    const ck = (typeof api.getAppState === "function" ? api.getAppState() : []).map(c => `${c.key}=${c.value}`).join("; "); const r = await axios.get(url, { responseType: "arraybuffer", timeout: 25000, headers: { "User-Agent": "Mozilla/5.0", ...(ck ? { Cookie: ck } : {}) }, maxContentLength: 35 * 1024 * 1024, maxBodyLength: 35 * 1024 * 1024 });
     if (!r.data || !r.data.length) throw new Error("Media rỗng");
     fs.writeFileSync(f, Buffer.from(r.data));
     const info = await api.sendSafe({ body: txt, attachment: fs.createReadStream(f) }, tid, mid, true);
