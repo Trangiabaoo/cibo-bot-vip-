@@ -100,7 +100,7 @@ function collectMentionIds(event, threadInfo, group) {
     for (const u of (threadInfo?.userInfo || [])) put(u.id, u.name);
     for (const [id, arr] of pool.entries()) if (arr.some(k => lowBody.includes(k))) out.add(id);
   }
-  if (false && threadInfo) {
+  if (threadInfo) {
     const candidates = new Map();
     const add = (id, name) => {
       id = String(id || "").trim(); name = String(name || "").trim();
