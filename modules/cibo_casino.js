@@ -39,7 +39,7 @@ function drawDie(ctx, x, y, value, scale = 1) {
   ctx.strokeStyle = "#c9a85d";
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(x, y, s, s, 13 * scale);
+  ctx.rect(x, y, s, s);
   ctx.fill();
   ctx.stroke();
   const dots = {
