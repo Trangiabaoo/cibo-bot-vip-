@@ -238,3 +238,18 @@ function restoreShortcutsFromEnv() {
   } catch (e) { console.error("[SHORTCUT_BACKUP] Lỗi khôi phục:", e.message); }
 }
 setTimeout(restoreShortcutsFromEnv, 4000);
+async function flushDBNow() {
+  try {
+    if (!hasJsonBinCredentials() || !remoteDirty || remoteWriteBlocked || isSaving) return;
+    isSaving = true;
+    const snap = JSON.stringify(db, null, 2);
+    fs.writeFileSync(DB_FILE, snap, "utf8");
+    isDirty = false;
+    await axios.put(`https://jsonbin.io{process.env.JSONBIN_ID}`, encodeCloudRecord(JSON.parse(snap)), {
+      headers: { "Content-Type": "application/json", ...jsonBinAuthHeaders() }, timeout: 10000
+    });
+    remoteDirty = false;
+  } catch (e) { console.error("[DATABASE] Flush error:", e.message); } finally { isSaving = false; }
+}
+process.on("SIGTERM", async () => { await flushDBNow(); process.exit(0); });
+process.on("SIGINT", async () => { await flushDBNow(); process.exit(0); });
